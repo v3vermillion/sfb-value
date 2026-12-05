@@ -1,0 +1,227 @@
+// The lookup: the specification's "begins with" list, and under it the smart fill (word order, plurals, sizes,
+// other names and brands, misspellings). Measured on entries nobody tuned the code to one by one:
+//   tests/lookup-entries.json : 384 entries from the December 2026 audit (a first set and a second, held-out one)
+//   mechanical misspellings   : every leading word of every name, damaged once in each of four ways
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+
+const require = createRequire(import.meta.url);
+const C = require("../core.js");
+const { items } = JSON.parse(readFileSync(new URL("../items.json", import.meta.url), "utf8"));
+const entries = JSON.parse(readFileSync(new URL("./lookup-entries.json", import.meta.url), "utf8"));
+const names = (list) => list.map((it) => it.name);
+const find = (typed) => C.search(items, typed);
+const sure = (r) => names(r.starts.concat(r.others));
+const offered = (r) => names(r.starts.concat(r.others, ...r.fixes.map((f) => f.items), r.closest));
+
+/** The rule of the first version, kept here to prove the first group never changes. */
+function beginsWith(typed) {
+  const q = C.norm(typed), lq = C.loose(typed);
+  if (!q) return names(C.sortItems(items));
+  return names(C.sortItems(items).filter((it) => C.norm(it.name).startsWith(q) || (lq && C.loose(it.name).startsWith(lq))));
+}
+
+test("spec example: 'cereal' or 'cer' shows the two cereals and nothing else", () => {
+  for (const q of ["cereal", "cer", "CER", "Cereal", "  cer", "cErEaL"]) {
+    const r = find(q);
+    assert.deepEqual(names(r.starts), ["Cereal - family -18-24oz", "Cereal - small 8-12oz"], q);
+    assert.equal(r.others.length + r.fixes.length + r.closest.length, 0, q);
+  }
+});
+
+test("spec example: 'C' shows the thirteen items of the spec; every row begins with C; nothing else is listed", () => {
+  const want = ["Carrots 1 lb", "Cereal - family -18-24oz", "Cereal - small 8-12oz", "Cheese - American 16 slices",
+    "Cheese - American 24 slices", "Cheese - shredded 16 oz bag", "Cheese - Shredded Bag 8 oz", "Chicken - can - 12.5 oz",
+    "Chicken Thighs 6/1lb", "Chicken Nugget", "Condiment", "Corn - 15 oz can", "Corn - 29 oz can"];
+  for (const q of ["C", "c"]) {
+    const r = find(q), got = names(r.starts);
+    for (const w of want) assert.ok(got.includes(w), w);
+    assert.ok(got.every((n) => /^c/i.test(n)));
+    assert.equal(got.length, 16);                 // + Cleanser, Clothes Detergent, Conditioner from the sheet's hygiene rows
+    assert.equal(r.others.length + r.fixes.length + r.closest.length, 0, "one letter lists only names that begin with it");
+  }
+});
+
+test("the 'begins with' group is exactly the first version's rule, for every beginning of every name and of every test entry", () => {
+  const inputs = new Set([""]);
+  for (const it of items) for (const s of [it.name, C.loose(it.name)]) for (let i = 1; i <= s.length; i++) inputs.add(s.slice(0, i));
+  for (const e of entries) for (let i = 1; i <= e.typed.length; i++) inputs.add(e.typed.slice(0, i));
+  for (const q of inputs) assert.deepEqual(names(find(q).starts), beginsWith(q), JSON.stringify(q));
+  assert.ok(inputs.size > 5000);
+});
+
+test("nothing typed lists everything in order; one item is never listed twice", () => {
+  const all = find("");
+  assert.deepEqual(names(all.starts), names(C.sortItems(items)));
+  for (const e of entries) { const got = offered(find(e.typed)); assert.equal(new Set(got).size, got.length, e.typed); }
+});
+
+test("test entries: the right product is among the first three rows offered", () => {
+  const score = {};
+  for (const e of entries) {
+    if (e.kind === "not-in-list" || e.kind === "brand-alone") continue;
+    const k = e.set + "/" + e.kind, s = (score[k] = score[k] || { n: 0, ok: 0, miss: [] });
+    s.n++;
+    if (offered(find(e.typed)).slice(0, 3).some((n) => e.expected.includes(n))) s.ok++; else s.miss.push(e.typed);
+  }
+  assert.equal(score["gold/prefix"].ok, score["gold/prefix"].n, "a correct beginning always finds its product");
+  for (const k of Object.keys(score)) assert.ok(score[k].ok / score[k].n >= 0.95, k + " " + score[k].ok + "/" + score[k].n + " missed: " + score[k].miss.join(", "));
+});
+
+test("a product that is not on the list is never shown as a match (at most as a labelled guess)", () => {
+  for (const e of entries.filter((x) => x.kind === "not-in-list")) assert.deepEqual(sure(find(e.typed)), [], e.typed);
+  for (const q of ["dog food", "coffee", "diapers", "sugar", "crackers", "cookies", "oil", "peanuts", "rice cakes", "corn starch"]) assert.deepEqual(offered(find(q)), [], q);
+});
+
+test("a real word for another product is never 'corrected' into a product of the list", () => {
+  for (const q of ["flour", "beer", "sour cream", "spices", "sardines", "sweets", "pepper", "salt", "ham"]) {
+    const r = find(q);
+    assert.deepEqual(offered(r), [], q);                // flour is not floor, beer is not beef
+    assert.ok(r.unlisted.length > 0, q);
+  }
+  assert.deepEqual(find("chocolate milk").unlisted, ["chocolate"]);
+  assert.deepEqual(names(find("chocolate milk").closest), ["Milk 1/2 gallon", "Milk Gallon"], "the part the list does know is still offered, labelled");
+  // the list always wins: once an item or an "also found by" word exists for it, it is found
+  const more = items.concat([{ id: 900, name: "Flour 5 lb bag", cents: 250, store: "", also: "sugar" }]);
+  assert.deepEqual(names(C.search(more, "flour").starts), ["Flour 5 lb bag"]);
+  assert.deepEqual(names(C.search(more, "sugar").others), ["Flour 5 lb bag"]);
+});
+
+test("a brand that spans several kinds of product names no price: alone it finds nothing; with the product it finds the product", () => {
+  for (const e of entries.filter((x) => x.kind === "brand-alone")) assert.deepEqual(sure(find(e.typed)), [], e.typed);
+  for (const [q, want, ignored] of [["kraft mac and cheese", "Macaroni and Cheese 7.25 oz box", ["kraft"]], ["del monte green beans", "Green Beans - 15 oz can", ["del", "monte"]],
+    ["kroger green beans", "Green Beans - 15 oz can", ["kroger"]], ["aldi peanut butter", "Peanut Butter - large - 50-65 oz", ["aldi"]], ["campbells tomato soup", "Soup - (Chicken/-or-Tomato) Large", ["campbells"]],
+    ["creamy peanut butter", "Peanut Butter - large - 50-65 oz", ["creamy"]], ["white bread", "Bread", ["white"]], ["chunk light tuna", "Tuna 5 oz can", ["chunk", "light"]]]) {
+    const r = find(q);
+    assert.deepEqual(sure(r), [], q + ": not a match");
+    assert.deepEqual(r.fixes, [], q);
+    assert.equal(names(r.closest)[0], want, q);
+    assert.deepEqual(r.ignored, ignored, q);
+  }
+  assert.deepEqual(names(find("whole milk").closest), ["Milk 1/2 gallon", "Milk Gallon"], "a size word in the name does not hide the rest of the family");
+  assert.deepEqual(names(find("foaming hand soap").closest), ["Hand (Liquid) Soap"]);
+});
+
+test("a misspelling is offered as a correction, never as a match", () => {
+  const r = find("ceral");
+  assert.deepEqual(sure(r), []);
+  assert.equal(r.fixes.length, 1);
+  assert.equal(r.fixes[0].text, "cereal");
+  assert.deepEqual(names(r.fixes[0].items), ["Cereal - family -18-24oz", "Cereal - small 8-12oz"]);
+  assert.equal(find("gren beans").fixes[0].text, "green beans");
+  assert.equal(find("penut butter").fixes[0].text, "peanut butter");
+  assert.equal(find("great value chiken").fixes[0].text, "great value chicken", "words that were right are left as typed");
+  const soop = find("soop");
+  assert.deepEqual(soop.fixes.map((f) => f.text), ["soup", "soap"], "two equally close words are two choices");
+  assert.deepEqual(find("jely").fixes.map((f) => f.text), ["jelly"], "a piece of a name ('jell' of Jell-O) is never offered");
+  assert.deepEqual(find("shave").fixes.map((f) => f.text), ["shaving"]);
+  assert.deepEqual(find("skipp").fixes.map((f) => f.text), ["skippy"], "most of a brand typed: offered, not assumed");
+  for (const q of ["ceral", "soop", "jely", "tuan", "grean beans", "yougurt"]) assert.deepEqual(sure(find(q)), [], q);
+});
+
+test("other names and brands lead to the standard item; a word of the list outranks a spelling guess", () => {
+  const first = (q) => sure(find(q));
+  assert.deepEqual(first("jelly"), ["Jam - regular 30-32 oz", "Jam -small - 18 oz"]);          // not Jell-O, one letter away
+  assert.deepEqual(find("jelly").fixes, []);
+  assert.deepEqual(first("jif"), ["Peanut Butter - large - 50-65 oz", "Peanut Butter - med -28- 40 oz", "Peanut Butter -small -16 oz"]);
+  assert.deepEqual(first("jiff"), first("jif"), "the usual misspelling of the brand, never the baking mix");
+  assert.deepEqual(first("jiffy"), ["Bakery (box/bag)- Large", "Bakery (box/bag) - medium", "Bakery (box/bag) - small"]);
+  assert.deepEqual(first("great value green beans"), ["Green Beans - 15 oz can", "Green Beans 28 oz can"]);
+  assert.deepEqual(first("can of green beans"), ["Green Beans - 15 oz can", "Green Beans 28 oz can"]);
+  assert.deepEqual(first("ketchup"), ["Condiment"]);
+  assert.deepEqual(first("tissues"), ["Kleenex"]);
+  assert.ok(first("granola bars").every((n) => /Snack/.test(n)) && first("granola bars").length === 6);
+  const spaghetti = find("spaghetti");                 // the canned meals begin with it; the dry pasta is listed under them
+  assert.deepEqual(names(spaghetti.starts), ["Spaghetti & Meatballs 15oz", "Spaghetti-O's 15 oz"]);
+  assert.deepEqual(names(spaghetti.others), ["Pasta 16 oz", "Pasta 32 oz"]);
+});
+
+test("word order, plurals, joined words and sizes", () => {
+  const first = (q) => sure(find(q));
+  assert.deepEqual(first("tomato soup"), ["Soup - (Chicken/-or-Tomato) Large", "Soup - (Tomato-based) - 10.75 oz can"]);
+  assert.deepEqual(first("soap"), ["Bar of Soap", "Dish Soap", "Hand (Liquid) Soap"]);
+  assert.deepEqual(first("paper towels"), ["Paper Towel"]);
+  assert.deepEqual(first("peanutbutter").length, 3);
+  assert.deepEqual(first("tooth brush"), ["Toothbrush"]);
+  assert.deepEqual(first("spaghettios"), ["Spaghetti-O's 15 oz"]);
+  assert.deepEqual(first("Corn 15 ounce can"), ["Corn - 15 oz can"]);
+  assert.deepEqual(first("corn 15oz"), ["Corn - 15 oz can"]);
+  assert.deepEqual(first("Peanut butter, 16 ounces."), ["Peanut Butter -small -16 oz"]);
+  assert.deepEqual(first("cereal 20 oz"), ["Cereal - family -18-24oz"], "a size inside the range written in the name");
+});
+
+test("what must never happen: part of a phrase, the beginning of a brand, a plural of a describing word, a guessed number, a corrected short word", () => {
+  assert.deepEqual(offered(find("cream of")), names(find("cream").starts.concat(find("cream").others)), "'of' adds nothing");
+  assert.deepEqual(sure(find("cocktail")), [], "'cocktail' alone is not 'fruit cocktail'");
+  assert.deepEqual(sure(find("glad")), [], "'glad' is not 'glade'");
+  assert.deepEqual(sure(find("frit")), [], "'frit' is not 'fritos'");
+  assert.deepEqual(sure(find("cheer")), [], "'cheer' is not 'cheerios'");
+  assert.deepEqual(offered(find("peanuts")), [], "peanuts are not peanut butter");
+  assert.deepEqual(sure(find("soups")).length, 7, "but soups are soup");
+  assert.deepEqual(sure(find("towels")), ["Paper Towel"]);
+  assert.deepEqual(sure(find("corn 16")), [], "15 is never read as 16");
+  assert.deepEqual(find("corn 16").fixes, []);
+  assert.deepEqual(sure(find("milk 1")), ["Milk 1/2 gallon"], "a number still being typed may begin one");
+  assert.deepEqual(offered(find("mlk")), [], "a word of three letters is never corrected");
+  assert.deepEqual(sure(find("hormel")), []);
+  const digits = find("12");
+  assert.equal(digits.digits, true);                    // the screen does not let Enter take a row for a bare number
+  assert.equal(find("corn 15").digits, false);
+});
+
+test("mechanical misspellings: one damaged letter still leads to the product", () => {
+  const VOW = "aeiou";
+  const kinds = [
+    (w) => [...w].map((_, i) => w.slice(0, i) + w.slice(i + 1)),                                             // dropped letter
+    (w) => [...w].map((c, i) => w.slice(0, i) + c + w.slice(i)),                                             // doubled letter
+    (w) => [...w].slice(1).map((_, i) => w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2)),                  // swapped letters
+    (w) => [].concat(...[...w].map((c, i) => (VOW.includes(c) ? [...VOW].filter((v) => v !== c).map((v) => w.slice(0, i) + v + w.slice(i + 1)) : []))),
+  ];
+  const STOP = new Set(["a", "an", "and", "or", "of", "the"]);
+  const heads = new Map();                              // "green beans" -> the items that lead with those words
+  for (const it of items) {
+    const h = C.words(String(it.name).split(/\s-|-\s|[(/]|\d/)[0]).filter((w) => !STOP.has(w)).join(" ");
+    if (h) heads.set(h, (heads.get(h) || []).concat(it.name));
+  }
+  const vocab = new Set([].concat(...items.map((it) => C.words(it.name))));
+  let n = 0, right = 0, wrongSure = 0;
+  for (const [h, expect] of heads) {
+    const ws = h.split(" ");
+    ws.forEach((w, k) => {
+      if (w.length < 4) return;
+      for (const gen of kinds) for (const v of new Set(gen(w))) {
+        if (v === w || vocab.has(v)) continue;          // the damaged word is itself a word of the list
+        const r = find(ws.map((x, i) => (i === k ? v : x)).join(" ")), rows = offered(r);
+        n++;
+        if (rows.slice(0, 3).some((x) => expect.includes(x))) right++;
+        else if (sure(r).length) wrongSure++;
+      }
+    });
+  }
+  assert.ok(n > 2500, "entries " + n);
+  assert.ok(right / n >= 0.97, "right " + right + " of " + n);
+  assert.ok(wrongSure <= 5, "shown as a match for another product: " + wrongSure);
+});
+
+test("the administrators' own words: any item can be given other names", () => {
+  const list = [{ id: 1, name: "Cat food - can", cents: 60, store: "", also: "friskies, fancy feast, wet cat food" }, { id: 2, name: "Rice 5 lb bag", cents: 350, store: "", also: "" }];
+  assert.deepEqual(names(C.search(list, "friskies").others), ["Cat food - can"]);
+  assert.deepEqual(names(C.search(list, "fancy").others), [], "all the words of a phrase are needed");
+  assert.deepEqual(names(C.search(list, "fancy feast").others), ["Cat food - can"]);
+  assert.deepEqual(names(C.search(list, "friskees").fixes[0].items), ["Cat food - can"]);
+  list[1] = Object.assign({}, list[1], { also: "uncle bens" });
+  assert.deepEqual(names(C.search(list, "uncle bens").others), ["Rice 5 lb bag"], "an edited item is read again");
+  assert.deepEqual(names(C.search(list, "friski").others), [], "an added word counts whole, not from its beginning");
+  assert.deepEqual(names(C.searchAll(list, "friski")), [], "and two letters short is not yet a guess: 'keep typing'");
+  assert.deepEqual(names(C.search(list, "friskie").others), ["Cat food - can"], "singular or plural is the same word");
+  assert.deepEqual(C.search(list, "friskes").fixes.map((f) => f.text), ["friskies"], "one letter short, it is offered as a correction");
+  assert.deepEqual(names(C.searchAll(list, "fris")), []);
+});
+
+test("fast enough to run on every key", () => {
+  const t0 = Date.now();
+  for (const e of entries) find(e.typed);
+  assert.ok((Date.now() - t0) / entries.length < 30, "ms per entry");
+});

@@ -6,9 +6,11 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const CONFIRM_OVER = 25;      // a quantity above this is confirmed with the user
+  const CONFIRM_OVER = 25;        // a quantity above this is confirmed with the user
   const MAX_QTY = 9999;
   const MAX_CENTS = 99999999;
+  const PRICE_ASK_OVER = 2500;    // a price above $25.00 (or of $0.00) is confirmed with the administrator
+  const ALSO_MAX = 400;
 
   /** Lower case, single spaces: "  Cereal -  Family " -> "cereal - family". */
   function norm(s) {
@@ -20,37 +22,255 @@
     return norm(s).replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   }
 
+  const order = new Intl.Collator("en", { numeric: true });
+  /** Alphabetical, numbers read as numbers: "Corn - 15 oz can" before "Corn - 29 oz can", "Applesauce 6-pack" before "Applesauce 24 oz". */
   function sortItems(items) {
-    return items.slice().sort((a, b) =>
-      loose(a.name).localeCompare(loose(b.name), "en", { numeric: true }) || a.name.localeCompare(b.name));
+    return items.map((it) => ({ it, k: loose(it.name) })).sort((a, b) => order.compare(a.k, b.k) || order.compare(a.it.name, b.it.name)).map((x) => x.it);
+  }
+
+  // ---- lookup -------------------------------------------------------------------------------------------------
+  // What the volunteer sees for what has been typed, in this order (docs/DECISIONS.md 2026-12-05, second entry):
+  //   starts  : names that BEGIN with the entry. The specification's rule; nothing else is ever mixed into it.
+  //   others  : every typed word is a word of the name or one of the item's "also found by" words, in any order.
+  //   fixes   : only when both are empty: the same after correcting a likely misspelling ("Did you mean").
+  //   closest : only when all three are empty: items named by some of the words, the rest ignored
+  //             ("kroger green beans": the brand is not in the list, the green beans are).
+  // Nothing here chooses an item: the screen offers rows and the volunteer picks one.
+
+  /** Words that say nothing about the product; ignored when anything else was typed. */
+  const STOP = new Set("a an and or of the with in n for great value brand walmart equate".split(" "));
+  /** Words of size and packing: they tell items of one family apart, they do not say what the product is. */
+  const SIZE = new Set("gallon large small medium med xlarge case pack packs roll container box bag can carton jar bottle individual regular family misc packets slices".split(" "));
+  /**
+   * Things people donate that are correctly spelled and are not misspellings of anything: a word here is never
+   * "corrected" into a product of the list (flour is not floor, beer is not beef). It only stops a guess: when the
+   * list has an item or an "also found by" word for it, that match comes first and this list is never consulted.
+   */
+  const OTHER = ("flour, sugar, coffee, tea, salt, pepper, spice, spices, seasoning, oil, vinegar, shortening, yeast, cocoa, honey, syrup, molasses, " +
+    "beer, wine, liquor, soda, pop, cola, water, lemonade, sardines, salmon, spam, ham, bacon, sausage, steak, ribs, roast, lamb, shrimp, crab, " +
+    "crackers, saltines, cookies, candy, sweets, chocolate, gum, mints, brownies, pancake, pancakes, waffles, grits, cornmeal, tortillas, croutons, " +
+    "pickles, olives, salsa, gravy, bouillon, tomatoes, beets, spinach, sauerkraut, mushrooms, asparagus, pumpkin, yams, lentils, " +
+    "peanuts, almonds, cashews, walnuts, nuts, seeds, popsicles, margarine, creamer, formula, diapers, litter, batteries, foil, napkins, plates, cups, " +
+    "utensils, forks, spoons, straws, sponges, bleach, pads, tampons, sunscreen, chapstick, perfume, cologne, comb, brush, socks, gloves, blanket, " +
+    "sour cream, cream cheese, cottage cheese, ice cream, whipped cream, baby food, pet food, dog food, cat food, cat litter, bird seed, tomato paste, " +
+    "sweet potatoes, pork chops, pop tarts, rice cakes, taco shells, trash bags, garbage bags, sandwich bags, paper plates, plastic cups, light bulbs, " +
+    "cotton balls, hair spray, hair gel, nail polish, pull ups, corn starch, cornstarch, baking soda, baking powder, olive oil").split(", ");
+
+  /** Spellings brought to the list's own. */
+  const SAME = { ounce: "oz", ounces: "oz", pound: "lb", pounds: "lb", lbs: "lb", canned: "can", cans: "can", dozen: "dz", count: "ct" };
+
+  /** The words of a text. "15oz" -> 15, oz; "12.5" and "1/2" stay whole; "0z" (a zero) is read as oz. */
+  function words(s) {
+    const t = norm(s).replace(/['’]/g, "").replace(/\b0z\b/g, "oz").replace(/(\d)([a-z])/g, "$1 $2").replace(/([a-z])(\d)/g, "$1 $2");
+    return (t.match(/\d+(?:[./]\d+)?|[a-z]+/g) || []).map((w) => SAME[w] || w);
+  }
+
+  /** Singular form, for comparing whole words: beans -> bean, peaches -> peach, potatoes -> potato. */
+  function stem(w) {
+    if (w.length > 4 && /(ch|sh|ss|x|o)es$/.test(w)) return w.slice(0, -2);
+    if (w.length > 3 && /[^s]s$/.test(w)) return w.slice(0, -1);
+    return w;
+  }
+  const same = (a, b) => a === b || stem(a) === stem(b);
+
+  /**
+   * Edits from a to b: a letter added, dropped or changed, or two neighbours swapped, count 1 each.
+   * With `start`, also the edits to the beginning of b (the word is still being typed).
+   */
+  function edits(a, b, max, start) {
+    const n = a.length, m = Math.min(b.length, n + max);
+    let prev2 = null, prev = Array.from({ length: m + 1 }, (_, j) => j), cur;
+    for (let i = 1; i <= n; i++) {
+      cur = [i];
+      for (let j = 1; j <= m; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], prev2[j - 2] + 1);
+      }
+      prev2 = prev; prev = cur;
+    }
+    const whole = b.length <= m ? prev[b.length] : max + 1;
+    return Math.min(whole, start && n >= 5 ? Math.min.apply(null, prev.slice(Math.max(0, n - max))) : max + 1);
   }
 
   /**
-   * Items for what has been typed. `starts`: names beginning with the entry (the list the volunteer chooses from).
-   * `words`: from the second letter on, other names in which a later word begins with it ("soap" -> Bar of Soap).
-   * Nothing typed: the whole list.
+   * 0 when t is not a likely misspelling of w, otherwise the number of edits.
+   * Words under 4 letters and numbers are never corrected; 4 to 7 letters allow one edit, 8 or more allow two;
+   * the first letter must be right in a word under 5 letters and whenever two edits are needed.
    */
-  function search(items, typed) {
-    const sorted = sortItems(items);
-    const q = norm(typed), lq = loose(typed);
-    if (!q) return { starts: sorted, words: [] };
-    const starts = [], words = [];
-    for (const it of sorted) {
-      const n = norm(it.name), ln = loose(it.name);
-      if (n.startsWith(q) || (lq && ln.startsWith(lq))) starts.push(it);
-      else if (lq.length >= 2 && (" " + ln).includes(" " + lq)) words.push(it);
-    }
-    return { starts, words };
+  function near(t, w, start, cap) {
+    if (t.length < 4 || w.length < 4 || /\d/.test(t + w)) return 0;
+    const max = Math.min(cap || 2, t.length >= 8 ? 2 : 1), d = edits(t, w, max, start);
+    return d > max || ((t.length < 5 || d === 2) && t[0] !== w[0]) ? 0 : d;
   }
 
-  /** "1.5", "$1.50", "1,000" -> cents; null when it is not a price. */
+  const indexed = new WeakMap();
+  function index(it) {
+    const had = indexed.get(it);
+    if (had && had.of === it.name + "\n" + (it.also || "")) return had;
+    const name = words(it.name), joined = [];
+    for (const c of norm(it.name).replace(/['’]/g, "").match(/[a-z]+(?:-[a-z]+)+/g) || []) joined.push({ w: c.replace(/-/g, ""), at: c.indexOf("-") });   // Beef-a-Roni -> beefaroni
+    for (let i = 0; i + 1 < name.length; i++) if (/^[a-z]+$/.test(name[i] + name[i + 1])) joined.push({ w: name[i] + name[i + 1], at: name[i].length });    // Paper Towel -> papertowel
+    const phrases = String(it.also || "").split(",").map((p) => words(p).filter((w) => !STOP.has(w))).filter((p) => p.length);
+    const ranges = [];
+    String(it.name).replace(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/g, (all, lo, hi) => { if (+lo < +hi) ranges.push([+lo, +hi]); return all; });
+    // What the item IS, without sizes and remarks: "Green Beans - 15 oz can" -> green, beans; "Hand (Liquid) Soap" -> hand, soap;
+    // "Milk Gallon" -> milk. A name that offers a choice is each of them: "Large Potato/Rice" -> potato | rice; "Bread or Buns" -> bread | buns.
+    const heads = String(it.name).replace(/\([^)]*\)/g, " ").split(/\s-|-\s|\d/)[0].split(/\/|\sor\s/i)
+      .map((part) => words(part).filter((w) => !STOP.has(w) && !SIZE.has(w))).filter((h) => h.length);
+    const head = [].concat.apply([], heads), lasts = new Set(heads.map((h) => h[h.length - 1]));
+    // Short pieces of a hyphenated name ("jell" of Jell-O, "roni" of Beef-a-Roni) are not words anyone means: never offered as a correction
+    const pieces = new Set();
+    for (const c of norm(it.name).replace(/['’]/g, "").match(/[a-z]+(?:-[a-z]+)+/g) || []) for (const w of c.split("-")) if (w.length < 5) pieces.add(w);
+    const ix = { of: it.name + "\n" + (it.also || ""), name, joined, phrases, ranges, head, heads, lasts, pieces };
+    indexed.set(it, ix);
+    return ix;
+  }
+
+  /**
+   * A typed word against a word of the name, as the same word. A plural names the thing itself, so a typed plural
+   * fits a singular only when that word is what the item is ("soups" is Soup; "peanuts" is not Peanut Butter).
+   */
+  function sameIn(x, t, ix) {
+    if (x === t) return true;
+    if (stem(x) !== stem(t)) return false;
+    return t.length <= x.length || !ix.head.length || ix.lasts.has(x) || !ix.head.includes(x);
+  }
+
+  /** How a typed word fits the item's NAME: c 3 = one of its words (whole, or its beginning), 1 = a likely misspelling, 0 = no. */
+  function fitName(t, ix, last, opt, pair) {
+    const num = /^\d/.test(t);
+    const whole = ix.name.find((x) => sameIn(x, t, ix));
+    if (whole) return { c: 3, w: whole, d: 0, whole: true };
+    const w = ix.name.find((x) => (num ? last : t.length >= 2 || last) && x.startsWith(t)) || ix.joined.find((x) => same(x.w, t) || (t.length >= x.at + 2 && x.w.startsWith(t)));
+    if (w) return { c: 3, w: w.w || w, d: 0 };
+    if (num) return ix.ranges.some((r) => +t >= r[0] && +t <= r[1]) ? { c: 3, w: t, d: 0 } : { c: 0 };   // "20" fits "18-24oz"; a number is never corrected
+    let best = { c: 0 };
+    if (opt.fuzzy !== false) {
+      for (const x of ix.name) {
+        if (ix.pieces.has(x) || stem(x) === stem(t)) continue;       // not a piece of a name, and not a plural the rule above refused
+        const d = near(t, x, !pair);
+        if (d && (!best.c || d < best.d)) best = { c: 1, w: x, d };
+      }
+      for (const x of ix.joined) { const d = near(t, x.w, false, pair ? 1 : 2); if (d && (!best.c || d < best.d)) best = { c: 1, w: x.w, d }; }
+    }
+    return best;
+  }
+
+  /**
+   * How a typed word fits one "also found by" word: 2 = that word, whole (never its beginning: "jiff" is not "jiffy",
+   * "glad" is not "glade"), 1 = a likely misspelling of it.
+   */
+  function fitAlso(t, w, opt) {
+    if (same(w, t)) return { c: 2, w, d: 0 };
+    const d = opt.fuzzy === false ? 0 : near(t, w, false);
+    return d ? { c: 1, w, d, also: true } : { c: 0 };
+  }
+
+  /** Every typed word against one item. An "also" phrase counts only when ALL of its words were typed ("soda" alone is not "soda crackers"). */
+  function fitItem(toks, ix, opt) {
+    const exact = { fuzzy: false }, keep = opt.keep || [];             // keep[i]: word i is never corrected
+    const end = toks.length - 1, fits = toks.map((t, i) => fitName(t, ix, i === end, keep[i] ? exact : opt));
+    for (let i = 0; i < end; i++) {                                    // "tooth brush" -> Toothbrush, "apple sauce" -> Applesauce
+      if (!/^[a-z]+$/.test(toks[i] + toks[i + 1])) continue;
+      const j = fitName(toks[i] + toks[i + 1], ix, i + 1 === end, keep[i] || keep[i + 1] ? exact : opt, true);
+      if (j.c > Math.min(fits[i].c, fits[i + 1].c) && (j.c > 1 || Math.min(toks[i].length, toks[i + 1].length) >= 3)) { fits[i] = j; fits[i + 1] = j; i++; }
+    }
+    let phrase = false;
+    for (const p of ix.phrases) {
+      const m = p.map((w) => toks.map((t, i) => Object.assign({ i }, fitAlso(t, w, keep[i] ? exact : opt))).sort((a, b) => b.c - a.c)[0]);
+      if (!m.every((x) => x.c)) continue;
+      if (m.every((x) => x.c === 2)) phrase = true;
+      for (const x of m) if (x.c > fits[x.i].c) fits[x.i] = x;
+    }
+    return { fits, phrase };
+  }
+
+  const otherOne = new Set(), otherMany = [];
+  for (const p of OTHER) { const w = words(p).map(stem); if (w.length === 1) otherOne.add(w[0]); else otherMany.push(w); }
+  /** For each typed word: true when it is (part of) a product that is known not to be a misspelling. */
+  function known(toks) {
+    const st = toks.map(stem), keep = st.map((w) => otherOne.has(w));
+    for (const p of otherMany) for (let i = 0; i + p.length <= st.length; i++) if (p.every((w, j) => st[i + j] === w)) for (let j = 0; j < p.length; j++) keep[i + j] = true;
+    return keep;
+  }
+
+  /**
+   * What to show for an entry:
+   *   { starts, others, fixes: [{ text, items }], closest, ignored, unlisted, digits }
+   * ignored: with `closest`, the typed words the list does not know; unlisted: typed words known to be other products.
+   */
+  function search(items, typed) {
+    const sorted = sortItems(items), q = norm(typed), lq = loose(typed);
+    const out = { starts: [], others: [], fixes: [], closest: [], ignored: [], unlisted: [], digits: /^[\d\s./-]+$/.test(q) };
+    if (!q) { out.starts = sorted; return out; }
+    const all = words(typed), kept = all.filter((w) => !STOP.has(w)), toks = kept.length ? kept : all;   // "or" alone is still a word
+    const rest = [];
+    for (const it of sorted) {
+      const n = norm(it.name), ln = loose(it.name);
+      if (n.startsWith(q) || (lq && ln.startsWith(lq))) out.starts.push(it);                   // the specification's rule, unchanged
+      else rest.push(it);
+    }
+    if (lq.length < 2 || !toks.length) return out;
+    const byKey = (a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1];
+    // First the certain matches. Misspellings are looked for only when there are none (a guess never sits beside a match).
+    const others = [];
+    rest.forEach((it, i) => {
+      const worst = Math.min.apply(null, fitItem(toks, index(it), { fuzzy: false }).fits.map((f) => f.c));
+      if (worst >= 2) others.push({ it, key: [3 - worst, i] });
+    });
+    out.others = others.sort(byKey).map((x) => x.it);
+    if (out.starts.length || out.others.length) return out;
+    const keep = known(toks), fixes = new Map(), closest = [], found = toks.map(() => false);
+    out.unlisted = toks.filter((w, i) => keep[i]);
+    const elsewhere = keep.every(Boolean);
+    rest.forEach((it, i) => {
+      const ix = index(it), r = fitItem(toks, ix, { keep }), fits = r.fits;
+      if (Math.min.apply(null, fits.map((f) => f.c)) === 1) {
+        let k = 0;                                     // the entry as typed, with only the misspelled words replaced
+        const said = all.map((w) => (kept.length && STOP.has(w) ? w : fits[k].c === 1 ? fits[k++].w : toks[k++]));
+        const text = said.filter((w, j) => w !== said[j - 1]).join(" "), d = fits.reduce((sum, f) => sum + (f.d || 0), 0);
+        const brand = fits.some((f) => f.c === 1 && f.also) ? 1 : 0;      // a correction to a word of a name comes before one to a brand
+        if (!fixes.has(text)) fixes.set(text, { text, d, brand, items: [] });
+        const f = fixes.get(text);
+        f.brand = Math.min(f.brand, brand);
+        f.items.push(it);
+      } else {
+        const got = fits.filter((f) => f.whole).map((f) => f.w);
+        if (elsewhere) return;                         // the whole entry is another product ("rice cakes"): nothing of the list is "close"
+        if (r.phrase || ix.heads.some((h) => h.every((x) => got.some((w) => same(w, x))))) closest.push({ it, fits, key: [-fits.filter((f) => f.c >= 2).length, i] });
+      }
+    });
+    out.fixes = Array.from(fixes.values()).sort((a, b) => a.brand - b.brand || a.d - b.d || b.items.length - a.items.length || a.text.localeCompare(b.text)).slice(0, 3)
+      .map((f) => ({ text: f.text, items: f.items }));
+    if (!out.fixes.length) {
+      out.closest = closest.sort(byKey).map((x) => x.it);
+      for (const c of closest) c.fits.forEach((f, i) => { if (f.c >= 2) found[i] = true; });
+      if (closest.length) out.ignored = toks.filter((w, i) => !found[i]);
+    }
+    return out;
+  }
+
+  /** Every item the lookup would offer for the entry, as one list (the administrator's Find box). */
+  function searchAll(items, typed) {
+    const r = search(items, typed), seen = new Set(), out = [];
+    for (const it of r.starts.concat(r.others, [].concat.apply([], r.fixes.map((f) => f.items)), r.closest)) if (!seen.has(it)) { seen.add(it); out.push(it); }
+    return out;
+  }
+
+  // ---- money and quantity -----------------------------------------------------------------------------------------
+  /**
+   * "1.5", "$1.50", "1,000.00", "2.820" -> cents (more than two decimals are rounded half up, as the starting list was);
+   * null when it is not a price. A comma is only a thousands separator: "1,25" is refused, not read as 125.00.
+   */
   function parsePrice(text) {
-    const t = String(text == null ? "" : text).replace(/[$,\s]/g, "");
-    if (!/^(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(t)) return null;
-    const [d, c = ""] = t.split(".");
-    const cents = Number(d || "0") * 100 + Number((c + "00").slice(0, 2));
+    const t = String(text == null ? "" : text).trim().replace(/^\$\s*/, "");
+    if (!/^(\d{1,3}(,\d{3})+|\d+)?(\.\d*)?$/.test(t) || !/\d/.test(t)) return null;
+    const parts = t.replace(/,/g, "").split("."), d = parts[0] || "0", c = (parts[1] || "") + "000";
+    if (d.length > 8) return null;
+    const cents = Number(d) * 100 + Number(c.slice(0, 2)) + (c[2] >= "5" ? 1 : 0);
     return cents <= MAX_CENTS ? cents : null;
   }
+  function priceNeedsConfirm(cents) { return cents === 0 || cents > PRICE_ASK_OVER; }
 
   function formatMoney(cents) {
     const n = Math.round(Number(cents) || 0), neg = n < 0, a = Math.abs(n);
@@ -68,69 +288,165 @@
 
   function needsConfirm(qty) { return qty > CONFIRM_OVER; }
 
-  /**
-   * Adds to the donation. The line keeps the name and price as they were when added, so a later edit of the
-   * list never changes a donation already under way. The same item again adds to its line, which moves to the top.
-   */
-  function addLine(lines, item, qty) {
-    const rest = lines.filter((l) => l.id !== item.id);
-    const old = lines.find((l) => l.id === item.id);
-    const total = Math.min(MAX_QTY, (old ? old.qty : 0) + qty);
-    return [{ id: item.id, name: item.name, cents: old ? old.cents : item.cents, qty: total }].concat(rest);
-  }
+  // ---- the donation ---------------------------------------------------------------------------------------------
+  // A line keeps the name and price it was added with, so the total always equals the lines on screen and a later
+  // edit of the list never changes a donation under way. A line is what it shows: the same product is added to a
+  // line only when its name AND price are the line's; anything else is a new line. Lines are addressed by their
+  // own key, never by the item's id (an id can come back after a delete, a loaded backup or a reset).
 
-  function setLineQty(lines, id, qty) { return lines.map((l) => (l.id === id ? Object.assign({}, l, { qty }) : l)); }
-  function removeLine(lines, id) { return lines.filter((l) => l.id !== id); }
+  function findLine(lines, item) { return lines.find((l) => l.name === item.name && l.cents === item.cents) || null; }
+
+  /** Adds to the donation; the line added to (or the new one) moves to the top. */
+  function addLine(lines, item, qty) {
+    const old = findLine(lines, item);
+    const key = old ? old.key : lines.reduce((m, l) => Math.max(m, l.key), 0) + 1;
+    return [{ key, id: item.id, name: item.name, cents: item.cents, qty: (old ? old.qty : 0) + qty }].concat(lines.filter((l) => l !== old));
+  }
+  /** False when the line would pass 9,999. */
+  function canAdd(lines, item, qty) { const old = findLine(lines, item); return (old ? old.qty : 0) + qty <= MAX_QTY; }
+  function setLineQty(lines, key, qty) { return lines.map((l) => (l.key === key ? Object.assign({}, l, { qty }) : l)); }
+  function removeLine(lines, key) { return lines.filter((l) => l.key !== key); }
   function lineTotal(l) { return l.cents * l.qty; }
   function donationTotal(lines) { return lines.reduce((s, l) => s + lineTotal(l), 0); }
   function donationCount(lines) { return lines.reduce((s, l) => s + l.qty, 0); }
 
+  const isTime = (v) => typeof v === "string" && v.length <= 40;
+  /**
+   * A stored donation, checked: { lines, started, changed, finished, listDate } or null.
+   * Also reads the first version's shape (a bare list of lines without keys).
+   */
+  function readDonation(v) {
+    const raw = Array.isArray(v) ? { lines: v } : v;
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.lines) || raw.lines.length > 5000) return null;
+    const lines = [], keys = new Set();
+    for (const l of raw.lines) {
+      if (!l || typeof l.name !== "string" || !l.name || !Number.isInteger(l.cents) || l.cents < 0 || l.cents > MAX_CENTS || !Number.isInteger(l.qty) || l.qty < 1 || l.qty > MAX_QTY) return null;
+      let key = Number.isInteger(l.key) && l.key > 0 && !keys.has(l.key) ? l.key : 0;
+      if (!key) { key = 1; while (keys.has(key) || raw.lines.some((x) => x && x.key === key)) key++; }
+      keys.add(key);
+      lines.push({ key, id: Number.isInteger(l.id) ? l.id : 0, name: l.name.slice(0, 80), cents: l.cents, qty: l.qty });
+    }
+    return { lines, started: isTime(raw.started) ? raw.started : "", changed: isTime(raw.changed) ? raw.changed : "",
+      finished: isTime(raw.finished) && raw.finished ? raw.finished : null, listDate: isTime(raw.listDate) ? raw.listDate : "" };
+  }
+
+  // ---- the price list ---------------------------------------------------------------------------------------------
+  const clean = (v) => String(v == null ? "" : v).replace(/\s+/g, " ").trim();
+
+  /** "Jelly,  preserves; Smuckers" -> "Jelly, preserves, Smuckers": the item's other names, brands and spellings. */
+  function cleanAlso(text) {
+    const seen = new Set(), out = [];
+    for (const p of String(text == null ? "" : text).split(/[,;\n]/)) {
+      const w = clean(p).slice(0, 40);
+      if (w && !seen.has(norm(w))) { seen.add(norm(w)); out.push(w); }
+    }
+    let s = out.join(", ");
+    while (s.length > ALSO_MAX) { out.pop(); s = out.join(", "); }
+    return s;
+  }
+
   /** Checks one entry of the list (add or modify). Returns { item } or { errors: {field: message} }. */
   function validateItem(input, items, editingId) {
-    const clean = (v) => String(v == null ? "" : v).replace(/\s+/g, " ").trim();
     const errors = {};
     const name = clean(input.name);
-    if (!name) errors.name = "Enter the item's description.";
+    if (!name) errors.name = "Type the item's description.";
     else if (name.length > 80) errors.name = "Keep the description under 80 characters.";
     else if (items.some((it) => it.id !== editingId && norm(it.name) === norm(name))) errors.name = "This item is already in the list.";
     const cents = parsePrice(input.price);
-    if (cents == null) errors.price = "Enter a price such as 1.25";
+    if (cents == null) errors.price = "Type the price as a number, for example 1.25";
     if (Object.keys(errors).length) return { errors };
-    return { item: { name, type: clean(input.type).slice(0, 40), group: clean(input.group).slice(0, 40), cents, store: clean(input.store).slice(0, 60) } };
+    return { item: { name, cents, store: clean(input.store).slice(0, 60), also: cleanAlso(input.also) } };
   }
 
-  function nextId(items) { return items.reduce((m, it) => Math.max(m, it.id), 0) + 1; }
+  /** The id for a new item: never one that was used before on this list. */
+  function nextId(items, counter) { return Math.max(Number.isInteger(counter) ? counter : 0, items.reduce((m, it) => Math.max(m, it.id), 0) + 1); }
+
+  function readItems(rawItems, keepIds) {
+    if (!Array.isArray(rawItems) || rawItems.length > 5000) return null;
+    const ids = new Set(rawItems.map((it) => it && it.id));
+    const idsOk = keepIds && ids.size === rawItems.length && rawItems.every((it) => it && Number.isInteger(it.id) && it.id > 0);
+    const items = [];
+    for (const raw of rawItems) {
+      if (!raw || typeof raw !== "object" || typeof raw.name !== "string" || !Number.isInteger(raw.cents) || raw.cents < 0 || raw.cents > MAX_CENTS) return { bad: raw && typeof raw.name === "string" ? raw.name : "" };
+      const name = clean(raw.name);
+      if (!name || name.length > 80 || items.some((it) => norm(it.name) === norm(name))) return { bad: name };
+      const it = { id: idsOk ? raw.id : items.length + 1, name, cents: raw.cents, store: clean(raw.store).slice(0, 60) };
+      if (typeof raw.also === "string") it.also = cleanAlso(raw.also);
+      items.push(it);
+    }
+    return { items };
+  }
+
+  /**
+   * A stored list, checked: { items, changed, stamp, nextId, backup, dirty } or null when it cannot be used
+   * (changed: the day of the last change; stamp: its exact time, "" when the list was saved before times were kept).
+   * An item saved before the search words existed takes the starting list's words when it is still that item.
+   */
+  function readList(v, seed) {
+    if (!v || typeof v !== "object") return null;
+    const r = readItems(v.items, true);
+    if (!r || !r.items) return null;
+    const bySeed = new Map((seed || []).map((it) => [it.id, it]));
+    for (const it of r.items) {
+      if (it.also !== undefined) continue;
+      const s = bySeed.get(it.id);
+      it.also = s && norm(s.name) === norm(it.name) ? s.also || "" : "";
+    }
+    return { items: r.items, changed: isTime(v.changed) ? v.changed.slice(0, 10) : "", stamp: isTime(v.stamp) ? v.stamp : "", nextId: nextId(r.items, v.nextId),
+      backup: isTime(v.backup) ? v.backup : "", dirty: v.dirty === true };
+  }
 
   function csvCell(v) {
-    const s = String(v == null ? "" : v);
+    let s = String(v == null ? "" : v);
+    if (/^[=+\-@]/.test(s)) s = "'" + s;                       // Excel would read it as a formula
     return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
 
   /** The list as a spreadsheet file (opens in Excel). */
   function toCSV(items) {
-    const rows = [["Description", "Type", "Group", "Price", "Store"]];
-    for (const it of sortItems(items)) rows.push([it.name, it.type, it.group, (it.cents / 100).toFixed(2), it.store]);
+    const rows = [["Description", "Price", "Store", "Also found by"]];
+    for (const it of sortItems(items)) rows.push([it.name, (it.cents / 100).toFixed(2), it.store, it.also]);
     return rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
   }
 
-  function makeBackup(items, listDate) {
-    return JSON.stringify({ app: "sfb-donation-inventory", version: 1, listDate: listDate || "", items }, null, 1);
+  function makeBackup(items, listDate, counter, stamp) {
+    return JSON.stringify({ app: "sfb-donation-inventory", version: 2, listDate: listDate || "", listStamp: stamp || "", nextId: nextId(items, counter),
+      items: items.map((it) => ({ id: it.id, name: it.name, cents: it.cents, store: it.store || "", also: it.also || "" })) }, null, 1);
   }
 
-  /** Reads a backup file. Returns { items, listDate } or { error }. Nothing in it is trusted. */
+  /** Reads a backup file. Returns { items, listDate, listStamp, nextId } or { error }. Nothing in it is trusted. */
   function parseBackup(text) {
     let data;
     try { data = JSON.parse(text); } catch (e) { return { error: "This is not a backup file from this app." }; }
     if (!data || data.app !== "sfb-donation-inventory" || !Array.isArray(data.items)) return { error: "This is not a backup file from this app." };
     if (data.items.length > 5000) return { error: "This backup holds too many items." };
-    const items = [];
-    for (const raw of data.items) {
-      if (!raw || typeof raw !== "object") return { error: "The backup file is damaged." };
-      const v = validateItem({ name: raw.name, type: raw.type, group: raw.group, store: raw.store, price: Number.isInteger(raw.cents) && raw.cents >= 0 ? (raw.cents / 100).toFixed(2) : "x" }, items, -1);
-      if (v.errors) return { error: "The backup file is damaged (" + String(raw.name || "an item").slice(0, 40) + ")." };
-      items.push(Object.assign({ id: items.length + 1 }, v.item));
+    const r = readItems(data.items, true);
+    if (!r || !r.items) return { error: "The backup file is damaged" + (r && r.bad ? " (" + String(r.bad).slice(0, 40) + ")." : ".") };
+    for (const it of r.items) if (it.also === undefined) it.also = "";
+    return { items: r.items, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "", listStamp: isTime(data.listStamp) ? data.listStamp : "", nextId: nextId(r.items, data.nextId) };
+  }
+
+  /** How list b differs from list a, item by item (by name): how many prices differ, how many items only one of them has. */
+  function listDiff(a, b) {
+    const A = new Map(a.map((it) => [norm(it.name), it])), B = new Map(b.map((it) => [norm(it.name), it]));
+    const d = { price: 0, onlyA: 0, onlyB: 0, other: 0 };
+    for (const [k, x] of A) {
+      const y = B.get(k);
+      if (!y) d.onlyA++;
+      else if (x.cents !== y.cents) d.price++;
+      else if (x.name !== y.name || (x.store || "") !== (y.store || "") || (x.also || "") !== (y.also || "")) d.other++;
     }
-    return { items, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "" };
+    for (const k of B.keys()) if (!A.has(k)) d.onlyB++;
+    return d;
+  }
+  /**
+   * Is the list of time/day "a" older than the one of "b"? true / false, or null when it cannot be told
+   * (the exact times are compared when both are known, otherwise the days; the same day without times says nothing).
+   */
+  function isOlder(aStamp, aDate, bStamp, bDate) {
+    if (aStamp && bStamp) return aStamp < bStamp;
+    if (!aDate || !bDate || aDate === bDate) return null;
+    return aDate < bDate;
   }
 
   // ---- administrator password: only a salted, repeated SHA-256 of it is kept ----
@@ -195,7 +511,8 @@
     return hex(d);
   }
 
-  function makeAuth(password, salt) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(password, salt, PW_ROUNDS) }; }
+  /** What is kept of the password: never the password itself. `set` is the day it was chosen, shown to the administrators. */
+  function makeAuth(password, salt, set) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(password, salt, PW_ROUNDS), set: set || "" }; }
 
   function checkPassword(password, auth) {
     if (!auth || typeof auth.salt !== "string" || typeof auth.hash !== "string") return false;
@@ -207,13 +524,22 @@
 
   function passwordProblem(pw, again) {
     if (String(pw).length < PW_MIN) return "Use at least " + PW_MIN + " characters.";
-    if (pw !== again) return "The two entries do not match.";
+    if (pw !== again) return "The two passwords are not the same. Type both again.";
     return "";
   }
 
+  /** The end of the file's address that clears a forgotten password, however it was typed: #reset-password, #Reset Password ... */
+  function isResetHash(hash) {
+    let h = String(hash || "");
+    try { h = decodeURIComponent(h); } catch (e) { /* as typed */ }
+    return /^#\s*reset[\s_-]*password\s*$/i.test(h);
+  }
+
   return {
-    CONFIRM_OVER, MAX_QTY, norm, loose, sortItems, search, parsePrice, formatMoney, parseQty, needsConfirm,
-    addLine, setLineQty, removeLine, lineTotal, donationTotal, donationCount, validateItem, nextId,
-    toCSV, makeBackup, parseBackup, sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem,
+    CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,
+    parsePrice, priceNeedsConfirm, formatMoney, parseQty, needsConfirm,
+    findLine, addLine, canAdd, setLineQty, removeLine, lineTotal, donationTotal, donationCount, readDonation,
+    cleanAlso, validateItem, nextId, readList, toCSV, makeBackup, parseBackup, listDiff, isOlder,
+    sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash,
   };
 });

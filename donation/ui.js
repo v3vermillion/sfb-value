@@ -3,49 +3,13 @@
   "use strict";
   const C = window.SFBCore;
   const $ = (id) => document.getElementById(id);
-  const KEY = { list: "sfbdi.list.v1", auth: "sfbdi.auth.v1", donation: "sfbdi.donation.v1" };
-
-  // ---- storage: this browser on this computer; falls back to memory (with a warning) when it is blocked ----
-  const memory = {};
-  let storageOk = true;
-  function load(key) {
-    try { const v = localStorage.getItem(key); return v == null ? null : JSON.parse(v); }
-    catch (e) { return key in memory ? JSON.parse(memory[key]) : null; }
-  }
-  function save(key, value) {
-    const text = JSON.stringify(value);
-    memory[key] = text;
-    try { localStorage.setItem(key, text); } catch (e) { storageOk = false; $("storage-warning").hidden = false; }
-  }
-  function drop(key) { delete memory[key]; try { localStorage.removeItem(key); } catch (e) { /* nothing kept */ } }
-  try { localStorage.setItem("sfbdi.probe", "1"); localStorage.removeItem("sfbdi.probe"); }
-  catch (e) { storageOk = false; $("storage-warning").hidden = false; }
-
-  // ---- state ----
-  const original = JSON.parse($("default-list").textContent);
-  function validList(v) {
-    return v && Array.isArray(v.items) && v.items.every((it) => it && Number.isInteger(it.id) && typeof it.name === "string" && Number.isInteger(it.cents));
-  }
-  let list = load(KEY.list);
-  if (!validList(list)) list = { items: original.items.slice(), changed: original.listDate };
-  let lines = load(KEY.donation);
-  if (!Array.isArray(lines) || !lines.every((l) => l && Number.isInteger(l.id) && typeof l.name === "string" && Number.isInteger(l.cents) && Number.isInteger(l.qty))) lines = [];
-  let unlocked = false;       // the administrator area; never kept past this window
-  let picked = null;          // the item chosen, waiting for its quantity
-  let shown = [];             // the items listed under the search box, in order
-  let active = 0;             // the highlighted one
-
-  function today() {
-    const d = new Date(), p = (n) => String(n).padStart(2, "0");
-    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
-  }
-  function longDate(iso) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
-    if (!m) return "";
-    return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-  }
-  function saveList() { list.changed = today(); save(KEY.list, list); }
-  function saveLines() { if (lines.length) save(KEY.donation, lines); else drop(KEY.donation); }
+  const KEY = {
+    list: "sfbdi.list.v1", auth: "sfbdi.auth.v1", donation: "sfbdi.donation.v2", donationV1: "sfbdi.donation.v1",
+    last: "sfbdi.last.v1", damaged: "sfbdi.list.damaged", before: "sfbdi.list.before",
+  };
+  const IDLE_MS = 10 * 60 * 1000;      // the price list locks itself after this long without use
+  const VERSION = document.body.getAttribute("data-version") || "";
+  $("no-start").remove();              // the page's own "could not start" line: the script is running
 
   function el(tag, props, kids) {
     const n = document.createElement(tag);
@@ -54,226 +18,598 @@
     return n;
   }
 
-  // ---- screens ----
-  const screens = ["home", "donation", "finish", "login", "admin"];
+  // ---- messages that stay at the top of the window ----
+  const warnings = new Map();
+  function drawWarnings() {
+    const w = $("warning");
+    w.textContent = "";
+    for (const t of warnings.values()) w.appendChild(el("span", { text: t }));
+    w.hidden = !warnings.size;
+  }
+  function warn(id, text) { if (warnings.get(id) !== text) { warnings.set(id, text); drawWarnings(); } }
+  function unwarn(id) { if (warnings.delete(id)) drawWarnings(); }
+
+  // ---- storage: this browser on this computer. A value that could not be written is kept in memory, with a warning. ----
+  const memory = {}, unsaved = new Set();
+  let storageOk = true;
+  let seen = null;             // what storage held when this window last read or wrote it (see reread)
+  function storageFailed() {
+    storageOk = false;
+    warn("storage", "This browser is not saving anything: the donation and any change to the price list are lost when this window is closed. Tell an administrator.");
+  }
+  function rawGet(key) {
+    if (!unsaved.has(key)) { try { return localStorage.getItem(key); } catch (e) { storageFailed(); } }
+    return key in memory ? memory[key] : null;
+  }
+  function load(key) {
+    const t = rawGet(key);
+    if (t == null) return null;
+    try { return JSON.parse(t); } catch (e) { return null; }
+  }
+  function save(key, value) {
+    const text = JSON.stringify(value);
+    try { localStorage.setItem(key, text); unsaved.delete(key); delete memory[key]; }
+    catch (e) { memory[key] = text; unsaved.add(key); storageFailed(); }
+    remember();
+  }
+  function drop(key) {
+    try { localStorage.removeItem(key); unsaved.delete(key); delete memory[key]; }
+    catch (e) { delete memory[key]; unsaved.add(key); storageFailed(); }
+    remember();
+  }
+  const stored = () => [KEY.list, KEY.auth, KEY.donation, KEY.donationV1, KEY.last, KEY.before].map(rawGet).join("\u0001");
+  function remember() { if (seen !== null) seen = stored(); }
+  try { localStorage.setItem("sfbdi.probe", "1"); localStorage.removeItem("sfbdi.probe"); } catch (e) { storageFailed(); }
+
+  // ---- dates ----
+  const p2 = (n) => String(n).padStart(2, "0");
+  const nowISO = () => new Date().toISOString();
+  function today() { const d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+  /** "2026-11-01" -> "November 1, 2026" */
+  function longDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    if (!m) return "";
+    return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  }
+  /** A saved moment in words: "today at 3:42 PM", "yesterday at 9:05 AM", "December 4, 2026 at 3:42 PM". */
+  function when(iso) {
+    const d = new Date(iso || "");
+    if (isNaN(d.getTime())) return "";
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const days = Math.round((day(new Date()) - day(d)) / 86400000);
+    const t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    if (days === 0) return "today at " + t;
+    if (days === 1) return "yesterday at " + t;
+    return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) + " at " + t;
+  }
+  const items = (n) => n.toLocaleString("en-US") + (n === 1 ? " item" : " items");
+
+  // ---- state ----
+  const original = JSON.parse($("default-list").textContent);
+  const startingList = () => ({ items: original.items.map((it) => Object.assign({}, it)), changed: original.listDate, stamp: "", nextId: C.nextId(original.items, 0), backup: "", dirty: false });
+  let listStored = false;      // false: nothing is saved on this computer yet, the starting list is shown
+  function readListNow() {
+    const text = rawGet(KEY.list);
+    if (text == null) { listStored = false; unwarn("damaged"); return startingList(); }
+    let l = null;
+    try { l = C.readList(JSON.parse(text), original.items); } catch (e) { l = null; }
+    if (!l) {
+      listStored = false;
+      if (rawGet(KEY.damaged) == null) { try { localStorage.setItem(KEY.damaged, text); } catch (e) { /* kept where it is */ } }
+      warn("damaged", "The price list saved on this computer could not be read, so the starting list of " + longDate(original.listDate) + " is shown. Tell an administrator: the unreadable copy was kept, and a backup copy can be loaded.");
+      return startingList();
+    }
+    listStored = true;
+    unwarn("damaged");
+    return l;
+  }
+  function readDonNow() {
+    const d = C.readDonation(load(KEY.donation));
+    if (d) return d;
+    if (rawGet(KEY.donationV1) == null) return null;
+    const old = C.readDonation(load(KEY.donationV1));          // a donation left by the first version of the app
+    drop(KEY.donationV1);
+    if (!old || !old.lines.length) return null;
+    old.started = old.changed = nowISO();
+    old.listDate = list.changed;
+    save(KEY.donation, old);
+    return old;
+  }
+  let list = readListNow();
+  let don = readDonNow();                       // the donation under way, or the one just finished; null when there is none
+  let last = C.readDonation(load(KEY.last));    // the donation finished before it
+  let unlocked = false;        // the administrator area; never kept past this window
+  let picked = null;           // the item chosen, waiting for its quantity
+  let shown = [];              // the items listed under the search box, in order
+  let active = -1;             // the one Enter would choose; -1: none
+  let onlyFix = "";            // the single spelling correction on offer, which Enter writes into the box
+  let noAuto = false;          // a correction was just accepted: nothing is marked until the volunteer points or types
+  let undo = null;             // { lines }: the donation as it was before the last change
+  let viewLast = false;        // the Finish screen shows the donation before the current one
+  let homeNote = "";
   let current = "home";
+
+  const inProgress = () => !!(don && !don.finished && don.lines.length);
+  const lastDone = () => (don && don.finished ? don : last);
+  function saveDon() { if (don) save(KEY.donation, don); else drop(KEY.donation); }
+  /** An edit of the list (add, change, delete). The one-step "Undo" of a replaced list ends here. */
+  function saveList() { list.changed = today(); list.stamp = nowISO(); list.dirty = true; save(KEY.list, list); listStored = true; drop(KEY.before); }
+  /** The whole list is about to be replaced (a backup copy loaded, the starting list put back): what it was is kept for one Undo. */
+  function keepBefore() { save(KEY.before, { items: list.items, changed: list.changed, stamp: list.stamp, nextId: list.nextId, backup: list.backup, dirty: list.dirty }); }
+  const readBefore = () => C.readList(load(KEY.before), original.items);
+
+  // ---- screens ----
+  const screens = ["home", "donation", "finish", "login", "admin", "guide", "help"];
   function show(name) {
     current = name;
     for (const s of screens) $("s-" + s).hidden = s !== name;
     $("home-btn").hidden = name === "home";
-    if (name !== "admin") unlocked = false;
+    if (name !== "admin" && name !== "guide") unlocked = false;
+    if (name !== "home") homeNote = "";
     window.scrollTo(0, 0);
     if (name === "home") renderHome();
     if (name === "donation") { renderLines(); backToSearch(false); }
-    if (name === "finish") renderFinish();
+    if (name === "finish") { renderFinish(); $("finish-title").focus(); }    // never a button: a stray Enter or Space must do nothing here
     if (name === "login") renderLogin();
-    if (name === "admin") { $("admin-q").value = ""; $("admin-status").textContent = ""; renderAdmin(); }
+    if (name === "admin") renderAdmin();
+    if (name === "guide") { facts($("guide-computer")); $("guide-back").focus(); }
+    if (name === "help") { facts($("help-computer")); $("help-back").focus(); }
   }
 
-  // ---- questions (Yes / No) ----
-  let askDone = null;
-  function ask(title, text, yes, no, danger) {
-    $("ask-title").textContent = title;
-    $("ask-text").textContent = text;
-    $("ask-yes").textContent = yes;
-    $("ask-no").textContent = no;
-    $("ask-yes").className = (danger ? "danger" : "primary") + " big";
+  // ---- questions ("No, ..." / "Yes, ...") ----
+  let askDone = null, askKeys = false, askAt = 0;
+  /** opts: { title, text, yes, no, danger, focus: "yes", keys: true (the Y and N keys answer) } -> Promise of true (yes) or false. */
+  function ask(opts) {
+    answer(false);
+    $("ask-title").textContent = opts.title;
+    $("ask-text").textContent = opts.text || "";
+    $("ask-yes").textContent = opts.yes;
+    $("ask-no").textContent = opts.no;
+    $("ask-yes").className = (opts.danger ? "danger" : "primary") + " big";
+    askKeys = !!opts.keys;
+    askAt = Date.now();
     return new Promise((resolve) => {
       askDone = resolve;
       $("ask").showModal();
-      $("ask-no").focus();
+      $(opts.focus === "yes" ? "ask-yes" : "ask-no").focus();
     });
   }
   function answer(v) { const f = askDone; askDone = null; if ($("ask").open) $("ask").close(); if (f) f(v); }
   $("ask-yes").addEventListener("click", () => answer(true));
   $("ask-no").addEventListener("click", () => answer(false));
-  $("ask").addEventListener("close", () => answer(false));
+  $("ask").addEventListener("close", () => { if (!$("ask").open) answer(false); });   // Esc; not the close of an earlier question that arrives late
+  $("ask").addEventListener("keydown", (e) => {
+    if (!askKeys || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    const k = e.key.toLowerCase();
+    if (k === "n") { e.preventDefault(); answer(false); }
+    else if (k === "y" && Date.now() - askAt > 300) { e.preventDefault(); answer(true); }   // not a letter typed ahead of the question
+  });
+  function closeDialogs() { answer(false); for (const d of document.querySelectorAll("dialog[open]")) d.close(); }
+
+  // ---- slips of the hand ----
+  // The second click of a double-click lands on whatever the first one put under the pointer: it is never an order.
+  document.addEventListener("click", (e) => {
+    if (e.detail < 2 || !e.target.closest) return;
+    if (e.target.closest("button") && !e.target.closest('[data-act="plus"],[data-act="minus"]')) { e.preventDefault(); e.stopPropagation(); }
+    if (current === "donation" && !document.querySelector("dialog[open]") && !e.target.closest("input,button")) focusBox();   // the extra click took the cursor out of the box
+  }, true);
+  // A key held down repeats; a repeated Enter is never an order either.
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.repeat) { e.preventDefault(); e.stopPropagation(); } }, true);
+  // Typing with the pointer parked somewhere else goes to the box that is waiting for it.
+  document.addEventListener("keydown", (e) => {
+    if (current !== "donation" || document.querySelector("dialog[open]") || e.ctrlKey || e.altKey || e.metaKey) return;
+    const t = e.target, tag = t && t.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (e.key === "Backspace" || (e.key.length === 1 && !(e.key === " " && tag === "BUTTON"))) focusBox();
+  });
 
   // ---- home ----
   function renderHome() {
-    const r = $("resume-btn");
-    r.hidden = !lines.length;
-    if (lines.length) r.textContent = "Continue the donation in progress (" + C.formatMoney(C.donationTotal(lines)) + ")";
-    $("home-list-info").textContent = list.items.length + " items in the price list · last changed " + longDate(list.changed);
+    const auth = load(KEY.auth), note = $("setup-notice");
+    note.hidden = !!auth;
+    if (!auth) {
+      note.textContent = listStored
+        ? "No administrator password is set on this computer. An administrator should open the price list and choose one."
+        : "Set-up is not finished on this computer: no administrator password has been chosen, and this is the starting price list of " + longDate(original.listDate) + ", without any later price changes. If the food bank already uses this app on this computer, tell an administrator before going on.";
+    }
+    $("home-note").hidden = !homeNote;
+    $("home-note").textContent = homeNote;
+    const going = inProgress();
+    $("resume-btn").hidden = !going;
+    $("start-btn").className = going ? "secondary big" : "primary huge";
+    if (going) $("resume-info").textContent = items(C.donationCount(don.lines)) + ", " + C.formatMoney(C.donationTotal(don.lines)) + (don.changed ? ", last changed " + when(don.changed) : "");
+    const d = lastDone();
+    $("home-last").hidden = !(d && d.lines.length);
+    if (d && d.lines.length) $("home-last-text").textContent = "Last donation: " + C.formatMoney(C.donationTotal(d.lines)) + (d.finished ? ", finished " + when(d.finished) : "") + ".";
+    $("home-list-info").textContent = items(list.items.length) + " in the price list · last changed " + longDate(list.changed);
+    $("home-version").textContent = VERSION ? "Version " + VERSION : "";
+  }
+  function startFresh() {
+    if (don && don.finished && don.lines.length) { last = don; save(KEY.last, last); }
+    const t = nowISO();
+    don = { lines: [], started: t, changed: t, finished: null, listDate: list.changed };
+    saveDon();
+    undo = null; viewLast = false;
+    say("");
+    show("donation");
   }
   $("start-btn").addEventListener("click", async () => {
-    if (lines.length && !(await ask("Start a new donation?", "A donation of " + C.formatMoney(C.donationTotal(lines)) + " is still in progress. Starting a new one clears it.", "Start new", "Keep it"))) return;
-    lines = []; saveLines();
-    show("donation");
+    reread();
+    if (inProgress() && !(await ask({
+      title: "Start a new donation?",
+      text: "A donation of " + C.formatMoney(C.donationTotal(don.lines)) + " (" + items(C.donationCount(don.lines)) + ") was not finished. Starting a new one erases what was entered for it.",
+      yes: "Yes, start new", no: "No, keep it", danger: true }))) return;
+    startFresh();
   });
-  $("resume-btn").addEventListener("click", () => show("donation"));
-  $("home-btn").addEventListener("click", () => show("home"));
+  $("resume-btn").addEventListener("click", () => { reread(); if (inProgress()) show("donation"); else renderHome(); });
+  function showLast() {
+    reread();
+    if (don && don.finished) { viewLast = false; show("finish"); return; }
+    if (!last) { if (current === "home") renderHome(); return; }
+    if (inProgress()) { viewLast = true; show("finish"); return; }
+    don = last; last = null;                                   // nothing is under way: the last one is the current one again
+    drop(KEY.last); saveDon();
+    viewLast = false;
+    show("finish");
+  }
+  $("home-last-show").addEventListener("click", showLast);
+  $("don-last-show").addEventListener("click", async () => { if (await pendingOk("Leave")) showLast(); else $("qty").focus(); });
+  $("home-btn").addEventListener("click", async () => {
+    if (current === "admin" || current === "guide") { leaveAdmin(); return; }
+    if (current === "donation") {
+      if (!(await pendingOk("Leave"))) { $("qty").focus(); return; }
+      if (don && !don.lines.length) { don = null; saveDon(); }
+    }
+    show("home");
+  });
+  $("help-btn").addEventListener("click", () => show("help"));
+  $("help-back").addEventListener("click", () => show("home"));
 
   // ---- donation: find the product ----
-  function renderResults() {
+  function resultRow(it, i) {
+    return el("button", { type: "button", class: "result", role: "option", id: "r-" + i, tabindex: "-1", "aria-selected": "false", "data-i": String(i) },
+      [el("span", { text: it.name }), el("span", { class: "price", text: C.formatMoney(it.cents) })]);
+  }
+  function markActive() {
     const box = $("results");
-    box.textContent = "";
-    const r = C.search(list.items, $("q").value);
-    shown = r.starts.concat(r.words);
-    if (active >= shown.length) active = 0;
-    if (!shown.length) {
-      box.appendChild(el("p", { class: "results-none", text: list.items.length ? "No product begins with “" + $("q").value.trim() + "”. Check the spelling, or press Clear." : "The price list is empty." }));
-      return;
+    for (const b of box.querySelectorAll(".result")) {
+      const on = Number(b.getAttribute("data-i")) === active;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
     }
-    const row = (it, i) => {
-      const b = el("button", { type: "button", class: "result" + (i === active ? " active" : ""), role: "option", "aria-selected": i === active ? "true" : "false", "data-i": String(i) },
-        [el("span", { text: it.name }), el("span", { class: "price", text: C.formatMoney(it.cents) })]);
-      box.appendChild(b);
-    };
-    if (!r.starts.length) box.appendChild(el("p", { class: "results-note", text: "No product begins with “" + $("q").value.trim() + "”. Products with that word:" }));
-    r.starts.forEach((it, i) => row(it, i));
-    if (r.starts.length && r.words.length) box.appendChild(el("p", { class: "results-note", text: "Other products with that word" }));
-    r.words.forEach((it, i) => row(it, r.starts.length + i));
+    if (active >= 0) $("q").setAttribute("aria-activedescendant", "r-" + active); else $("q").removeAttribute("aria-activedescendant");
+  }
+  function fitResults() {            // the list ends at the bottom of the window, so the page itself does not have to scroll to read it
+    const box = $("results");
+    if ($("s-donation").hidden || $("find").hidden) return;
+    box.style.maxHeight = Math.max(220, window.innerHeight - (box.getBoundingClientRect().top + window.scrollY) - 14) + "px";
+  }
+  function renderResults() {
+    const box = $("results"), typed = $("q").value, said = typed.trim().replace(/\s+/g, " ");
+    box.textContent = "";
+    shown = []; onlyFix = "";
+    const note = (text, amber) => box.appendChild(el("p", { class: "results-note" + (amber ? " amber" : ""), text }));
+    const rows = (list) => { for (const it of list) { box.appendChild(resultRow(it, shown.length)); shown.push(it); } };
+    const quoted = (list) => list.map((w) => "“" + w + "”").join(", ");
+    if (!list.items.length) { note("The price list is empty. An administrator can add items."); active = -1; markActive(); return; }
+    const r = C.search(list.items, typed);
+    const sure = r.starts.length + r.others.length;
+    if (r.digits) note("That looks like a quantity. Choose the product first, then type how many.", true);
+    if (r.starts.length) rows(r.starts);
+    if (r.others.length) { note(r.starts.length ? "Other products that match" : "No product begins with “" + said + "”. Products that match:"); rows(r.others); }
+    if (!sure && r.fixes.length) {
+      // Corrections are offered, never assumed: all of them stay in view at the top, and none is a chosen product.
+      note("No product matches “" + said + "”. Did you mean:", true);
+      if (r.fixes.length === 1) onlyFix = r.fixes[0].text;
+      const bar = box.appendChild(el("div", { class: "fixes" }));
+      for (const f of r.fixes) {
+        bar.appendChild(el("button", { type: "button", class: "fix", tabindex: "-1", "data-fix": f.text }, [el("span", { class: "fix-text", text: f.text }), el("span", { class: "fix-hint", text: onlyFix ? "press Enter or click" : "click to use it" })]));
+      }
+      for (const f of r.fixes) { note("Products for “" + f.text + "”:"); rows(f.items); }
+    } else if (!sure && r.closest.length) {
+      // Words the price list does not know (a brand, a flavour) are named, and the products for the rest are offered.
+      const drop = new Set(r.ignored);
+      const rest = said.split(" ").filter((w) => { const ws = C.words(w); return !ws.length || !ws.every((x) => drop.has(x)); }).join(" ");
+      note(r.ignored.length && rest ? "Not in the price list: " + quoted(r.ignored) + ". Products for “" + rest + "”:"
+        : "No product has all the words of “" + said + "”. Products for some of the words:", true);
+      rows(r.closest);
+    } else if (!sure && !r.digits) {
+      if (r.unlisted.length) note(quoted(r.unlisted) + (r.unlisted.length > 1 ? " are" : " is") + " not on the price list.", true);
+      else note("Nothing in the price list matches “" + said + "” so far. Keep typing, check the spelling, or type what the product is (“green beans”), not the brand.");
+      note("If the product is not on the price list, ask an administrator what to do.");
+    }
+    // Enter alone chooses a product only when there is no choice to make: exactly one product begins with what was
+    // typed and nothing else is listed. Never the first of several (that is the largest size), never a guess,
+    // never right after a correction was accepted. Otherwise the volunteer points: a click, or the arrow keys.
+    const single = Boolean(said) && !r.digits && !noAuto && r.starts.length === 1 && shown.length === 1;
+    if (active >= shown.length) active = -1;
+    if (active < 0 && single) active = 0;
+    $("q-help").textContent = !shown.length ? "Type the name of the product."
+      : active === 0 && single ? "Press Enter or click to choose this product."
+      : "Click the product, or press ↓ to mark it, then Enter.";
+    $("q-help").classList.remove("nudge");
+    markActive();
+    fitResults();
   }
   function moveActive(step) {
     if (!shown.length) return;
-    active = (active + step + shown.length) % shown.length;
-    renderResults();
+    active = active < 0 ? (step > 0 ? 0 : shown.length - 1) : (active + step + shown.length) % shown.length;
+    markActive();
     const a = $("results").querySelector(".active");
     if (a && a.scrollIntoView) a.scrollIntoView({ block: "nearest" });
   }
+  function showHave() {
+    const have = picked && don ? C.findLine(don.lines, picked) : null;
+    $("pick-have").hidden = !have;
+    if (have) $("pick-have").textContent = "Already in this donation: " + have.qty + ". What you enter is added to it.";
+  }
   function pick(it) {
+    if (!it || !don) return;
     picked = it;
     $("find").hidden = true;
     $("pick").hidden = false;
     $("pick-name").textContent = it.name;
     $("pick-price").textContent = C.formatMoney(it.cents) + " each";
     $("qty-error").textContent = "";
-    $("qty").value = "1";
+    $("qty").value = "";                 // empty, so a number typed is the whole quantity and not added to a "1" already there
+    showHave();
     $("qty").focus();
-    $("qty").select();
   }
   function backToSearch(keepText) {
     picked = null;
     $("pick").hidden = true;
     $("find").hidden = false;
-    if (!keepText) { $("q").value = ""; active = 0; }
+    if (!keepText) $("q").value = "";
+    active = -1; noAuto = false;
+    renderResults();
+    $("q").focus({ preventScroll: true });
+    renderDonLast();
+  }
+  function focusBox() { (picked ? $("qty") : $("q")).focus({ preventScroll: true }); }
+  function useFix(text) {
+    $("q").value = text;
+    active = -1;
+    noAuto = true;                       // the words are now the app's, not the volunteer's: nothing is marked until they point
     renderResults();
     $("q").focus();
   }
-  $("q").addEventListener("input", () => { active = 0; $("added").textContent = ""; renderResults(); });
+  $("q").addEventListener("input", () => { active = -1; noAuto = false; renderResults(); });
   $("q").addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") { e.preventDefault(); moveActive(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); moveActive(-1); }
-    else if (e.key === "Enter") { e.preventDefault(); if (shown[active]) pick(shown[active]); }
-    else if (e.key === "Escape") { e.preventDefault(); backToSearch(false); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (active >= 0 && shown[active]) pick(shown[active]);
+      else if (onlyFix) useFix(onlyFix);       // a correction is put in the box; it never chooses an item by itself
+      else if (shown.length) $("q-help").classList.add("nudge");   // several products: Enter does not choose for the volunteer
+    }
+    else if (e.key === "Escape" && $("q").value) { e.preventDefault(); backToSearch(false); }
   });
   $("q-clear").addEventListener("click", () => backToSearch(false));
   $("results").addEventListener("click", (e) => {
+    const f = e.target.closest(".fix");
+    if (f) { useFix(f.getAttribute("data-fix")); return; }
     const b = e.target.closest(".result");
     if (b) pick(shown[Number(b.getAttribute("data-i"))]);
   });
+  window.addEventListener("resize", fitResults);
 
   // ---- donation: quantity and add ----
+  function say(text) {
+    $("added").textContent = text || "";
+    $("undo-btn").hidden = !undo;
+  }
+  /** Every change to the donation goes through here: it is saved, shown, and can be taken back once. */
+  function setLines(lines, text) {
+    undo = { lines: don.lines };
+    don.lines = lines;
+    don.changed = nowISO();
+    saveDon();
+    renderLines();
+    say(text);
+  }
   $("pick-back").addEventListener("click", () => backToSearch(true));
   $("qty").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); backToSearch(true); } });
+  $("qty").addEventListener("input", () => {
+    const v = $("qty").value, digits = v.replace(/\D/g, "");
+    if (digits !== v) { $("qty").value = digits; $("qty-error").textContent = "Numbers only. Type how many, for example 3."; }
+    else $("qty-error").textContent = "";
+  });
+  let adding = false;
   $("pick").addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!picked) return;
-    const item = picked, qty = C.parseQty($("qty").value);
-    if (qty == null) {
-      $("qty-error").textContent = "Enter a whole number, 1 or more.";
-      $("qty").focus(); $("qty").select();
-      return;
+    if (!picked || !don || adding) return;
+    const item = picked, text = $("qty").value.trim(), qty = C.parseQty(text);
+    const retry = (message) => { $("qty-error").textContent = message; $("qty").focus(); $("qty").select(); };
+    if (qty == null) { retry(text ? "Type a whole number from 1 to 9,999." : "Type how many, for example 3."); return; }
+    if (!C.canAdd(don.lines, item, qty)) { retry("That would make more than 9,999 of this item on the donation. Type a smaller number."); return; }
+    if (C.needsConfirm(qty)) {
+      adding = true;
+      const ok = await ask({ title: "Is " + qty + " correct?", text: "You entered a quantity of " + qty + " for " + item.name + ".", yes: "Yes, add " + qty, no: "No, change it", keys: true });
+      adding = false;
+      if (picked !== item || !don || current !== "donation") return;
+      if (!ok) { retry(""); return; }
+      if (!C.canAdd(don.lines, item, qty)) { retry("That would make more than 9,999 of this item on the donation. Type a smaller number."); return; }
     }
-    if (C.needsConfirm(qty) && !(await ask("Is " + qty + " correct?", "You entered a quantity of " + qty + " for " + item.name + ".", "Yes, add " + qty, "No, change it"))) {
-      $("qty").focus(); $("qty").select();
-      return;
-    }
-    lines = C.addLine(lines, item, qty);
-    saveLines();
-    renderLines();
+    const had = C.findLine(don.lines, item);
+    const money = C.formatMoney(item.cents * qty);
+    setLines(C.addLine(don.lines, item, qty), had
+      ? "Added " + qty + " more × " + item.name + " (" + money + "): " + had.qty + " + " + qty + " = " + (had.qty + qty) + " on this donation."
+      : "Added " + qty + " × " + item.name + " (" + money + ").");
     backToSearch(false);
-    $("added").textContent = "Added " + qty + " × " + item.name + " (" + C.formatMoney(item.cents * qty) + ")";
+  });
+  $("undo-btn").addEventListener("click", () => {
+    if (!undo || !don) return;
+    const before = undo.lines;
+    undo = null;
+    don.lines = before;
+    don.changed = nowISO();
+    saveDon();
+    renderLines();
+    say("Taken back: the donation is as it was before.");
+    showHave();
+    focusBox();
   });
 
   // ---- donation: the lines and the running total ----
   function renderLines() {
-    const body = $("lines").tBodies[0];
-    body.textContent = "";
+    const box = $("lines"), lines = don ? don.lines : [];
+    box.textContent = "";
     for (const l of lines) {
-      const minus = el("button", { type: "button", class: "secondary", "data-act": "minus", "data-id": String(l.id), "aria-label": "One less " + l.name, text: "−" });
-      const plus = el("button", { type: "button", class: "secondary", "data-act": "plus", "data-id": String(l.id), "aria-label": "One more " + l.name, text: "+" });
+      const minus = el("button", { type: "button", class: "secondary", "data-act": "minus", "data-key": String(l.key), "aria-label": "One less " + l.name, text: "−" });
+      const plus = el("button", { type: "button", class: "secondary", "data-act": "plus", "data-key": String(l.key), "aria-label": "One more " + l.name, text: "+" });
       if (l.qty <= 1) minus.disabled = true;
-      body.appendChild(el("tr", null, [
-        el("td", { text: l.name }),
-        el("td", { class: "num" }, [el("span", { class: "qty-ctl" }, [minus, el("span", { text: String(l.qty) }), plus])]),
-        el("td", { class: "num", text: C.formatMoney(l.cents) }),
-        el("td", { class: "num", text: C.formatMoney(C.lineTotal(l)) }),
-        el("td", null, [el("button", { type: "button", class: "secondary small", "data-act": "remove", "data-id": String(l.id), "aria-label": "Remove " + l.name, text: "Remove" })]),
+      if (l.qty >= C.MAX_QTY) plus.disabled = true;
+      box.appendChild(el("li", null, [
+        el("div", { class: "line-name", text: l.name }),
+        el("div", { class: "line-row" }, [
+          el("span", { class: "qty-ctl" }, [minus, el("span", { class: "line-qty", text: String(l.qty) }), plus]),
+          el("span", { class: "line-math" }, ["× " + C.formatMoney(l.cents) + " = ", el("b", { text: C.formatMoney(C.lineTotal(l)) })]),
+          el("button", { type: "button", class: "secondary", "data-act": "remove", "data-key": String(l.key), "aria-label": "Remove " + l.name, text: "Remove" }),
+        ]),
       ]));
     }
-    $("lines").hidden = !lines.length;
     $("lines-empty").hidden = !!lines.length;
     $("running-total").textContent = C.formatMoney(C.donationTotal(lines));
     const n = C.donationCount(lines);
-    $("running-count").textContent = n ? n + (n === 1 ? " item" : " items") : "";
+    $("running-count").textContent = n ? items(n) : "";
+    fitResults();
+  }
+  function renderDonLast() {
+    $("don-last").hidden = !(last && last.lines.length);
+    if (last && last.lines.length) $("don-last-text").textContent = "Last donation: " + C.formatMoney(C.donationTotal(last.lines)) + (last.finished ? ", finished " + when(last.finished) : "") + ".";
   }
   $("lines").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-act]");
-    if (!b) return;
-    const id = Number(b.getAttribute("data-id")), l = lines.find((x) => x.id === id);
+    if (!b || !don) return;
+    const key = Number(b.getAttribute("data-key")), l = don.lines.find((x) => x.key === key), act = b.getAttribute("data-act");
     if (!l) return;
-    const act = b.getAttribute("data-act");
-    if (act === "remove") lines = C.removeLine(lines, id);
-    else if (act === "plus" && l.qty < C.MAX_QTY) lines = C.setLineQty(lines, id, l.qty + 1);
-    else if (act === "minus" && l.qty > 1) lines = C.setLineQty(lines, id, l.qty - 1);
-    saveLines();
-    renderLines();
-    $("added").textContent = "";
+    if (act === "remove") setLines(C.removeLine(don.lines, key), "Removed " + l.qty + " × " + l.name + ".");
+    else if (act === "plus" && l.qty < C.MAX_QTY) setLines(C.setLineQty(don.lines, key, l.qty + 1), l.name + ": now " + (l.qty + 1) + ".");
+    else if (act === "minus" && l.qty > 1) setLines(C.setLineQty(don.lines, key, l.qty - 1), l.name + ": now " + (l.qty - 1) + ".");
+    else return;
+    showHave();
+    if (e.detail === 0) {              // pressed with the keyboard: stay on the same button
+      const same = $("lines").querySelector('button[data-act="' + act + '"][data-key="' + key + '"]');
+      if (same && !same.disabled) { same.focus(); return; }
+    }
+    focusBox();                        // clicked with the mouse: the next key typed belongs to the box, not to this button
   });
+  /** An item was chosen but never added: leaving the step is asked about. True when it is fine to go on. */
+  function pendingOk(verb) {
+    if (!picked || current !== "donation") return Promise.resolve(true);
+    return ask({ title: verb + " without “" + picked.name + "”?", text: "It was chosen but not added: no quantity was entered for it.", yes: "Yes, " + verb.toLowerCase() + " without it", no: "No, go back to it" });
+  }
   $("cancel-btn").addEventListener("click", async () => {
-    if (lines.length && !(await ask("Cancel this donation?", "Everything added so far (" + C.formatMoney(C.donationTotal(lines)) + ") will be cleared.", "Cancel donation", "Keep going", true))) return;
-    lines = []; saveLines();
+    if (!don) { show("home"); return; }
+    if (don.lines.length && !(await ask({
+      title: "Erase everything entered for this donation?",
+      text: "The " + items(C.donationCount(don.lines)) + " (" + C.formatMoney(C.donationTotal(don.lines)) + ") entered so far will be removed from the screen and not counted.",
+      yes: "Yes, erase it", no: "No, keep it", danger: true }))) { focusBox(); return; }
+    const had = don.lines.length;
+    don = null; saveDon();
+    undo = null; say("");
     show("home");
+    if (had) { homeNote = "Everything entered for that donation was erased."; renderHome(); }
   });
   $("finish-btn").addEventListener("click", async () => {
-    if (!lines.length) {
-      if (await ask("Nothing was added", "End this donation with no items?", "End it", "Keep going")) show("home");
+    if (!don) { show("home"); return; }
+    if (!(await pendingOk("Finish"))) { $("qty").focus(); return; }
+    if (!don || current !== "donation") return;
+    if (!don.lines.length) {
+      if (await ask({ title: "Nothing was added", text: "End this donation with no items?", yes: "Yes, end it", no: "No, keep going" })) { don = null; saveDon(); show("home"); }
+      else focusBox();
       return;
     }
+    don.finished = nowISO();
+    saveDon();
+    undo = null; viewLast = false;
+    say("");
     show("finish");
   });
 
   // ---- finished ----
   function renderFinish() {
-    $("finish-total").textContent = C.formatMoney(C.donationTotal(lines));
-    const n = C.donationCount(lines);
-    $("finish-count").textContent = n + (n === 1 ? " item" : " items");
+    const d = viewLast ? last : don;
+    if (!d) return;
+    $("finish-title").textContent = viewLast ? "Last donation" : "Donation total";
+    $("finish-total").textContent = C.formatMoney(C.donationTotal(d.lines));
+    $("finish-count").textContent = items(C.donationCount(d.lines));
+    $("again-btn").hidden = viewLast;
+    $("finish-back").textContent = viewLast ? "← Back to the donation in progress" : "← Go back to this donation";
     const body = $("finish-lines").tBodies[0];
     body.textContent = "";
-    for (const l of lines) body.appendChild(el("tr", null, [el("td", { text: l.name }), el("td", { class: "num", text: String(l.qty) }), el("td", { class: "num", text: C.formatMoney(l.cents) }), el("td", { class: "num", text: C.formatMoney(C.lineTotal(l)) })]));
-    $("again-btn").focus();
+    for (const l of d.lines) body.appendChild(el("tr", null, [el("td", { text: l.name }), el("td", { class: "num", text: String(l.qty) }), el("td", { class: "num", text: C.formatMoney(l.cents) }), el("td", { class: "num", text: C.formatMoney(C.lineTotal(l)) })]));
+    $("finish-list").textContent = [d.finished ? "Finished " + when(d.finished) : "", d.listDate ? "price list of " + longDate(d.listDate) : ""].filter(Boolean).join(" · ");
   }
-  $("finish-back").addEventListener("click", () => show("donation"));
-  $("again-btn").addEventListener("click", () => { lines = []; saveLines(); show("donation"); });
-  $("finish-print").addEventListener("click", () => {
-    const rows = lines.map((l) => [l.name, String(l.qty), C.formatMoney(l.cents), C.formatMoney(C.lineTotal(l))]);
-    printTable("Donation", new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }), ["Item", "Qty", "Each", "Total"], rows, [1, 2, 3],
-      ["Donation total", String(C.donationCount(lines)), "", C.formatMoney(C.donationTotal(lines))]);
+  $("finish-back").addEventListener("click", () => {
+    if (viewLast) { viewLast = false; show(inProgress() ? "donation" : "home"); return; }
+    if (!don) { show("home"); return; }
+    don.finished = null;
+    don.changed = nowISO();
+    saveDon();
+    show("donation");
   });
+  $("again-btn").addEventListener("click", () => { reread(); if (current === "finish" && !viewLast) startFresh(); });
+  $("finish-print").addEventListener("click", () => printNow("donation"));
 
-  // ---- printing ----
-  function printTable(title, sub, heads, rows, numCols, foot) {
+  // ---- printing: the page to print is made when printing starts (also from Ctrl+P) and removed afterwards ----
+  let printJob = "";
+  function fillPrint() {
     const area = $("print-area");
     area.textContent = "";
-    const cell = (tag, text, i) => el(tag, numCols.includes(i) ? { class: "num", text } : { text });
-    area.appendChild(el("h1", { text: "Strongsville Emergency Food Bank — " + title }));
-    area.appendChild(el("p", { text: sub }));
-    const t = el("table", null, [el("thead", null, [el("tr", null, heads.map((h, i) => cell("th", h, i)))]), el("tbody", null, rows.map((r) => el("tr", null, r.map((v, i) => cell("td", v, i)))))]);
-    if (foot) t.appendChild(el("tfoot", null, [el("tr", null, foot.map((v, i) => cell("td", v, i)))]));
-    area.appendChild(t);
-    window.print();
+    const job = printJob || { admin: "list", guide: "guide", finish: "donation", donation: "donation" }[current] || "";
+    const head = (title, sub) => { area.appendChild(el("h1", { text: "Strongsville Emergency Food Bank: " + title })); area.appendChild(el("p", { text: sub })); };
+    if (job === "list" && unlocked) {
+      head("donation price list", items(list.items.length) + " · last changed " + longDate(list.changed) + " · printed " + longDate(today()));
+      area.appendChild(el("div", { class: "plist" }, C.sortItems(list.items).map((it) => el("div", { class: "prow" }, [el("span", { text: it.name }), el("span", { class: "num", text: C.formatMoney(it.cents) })]))));
+    } else if (job === "guide" && unlocked) {
+      area.appendChild($("guide-text").cloneNode(true));
+      for (const n of area.querySelectorAll("[id]")) n.removeAttribute("id");
+    } else if (job === "donation") {
+      const d = current === "finish" && viewLast ? last : don;
+      if (d && d.lines.length) {
+        head(d.finished ? "donation" : "donation in progress", [d.finished ? "Finished " + new Date(d.finished).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) : "Not finished · printed " + new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }), d.listDate ? "price list of " + longDate(d.listDate) : ""].filter(Boolean).join(" · "));
+        const cell = (tag, text, num) => el(tag, num ? { class: "num", text } : { text });
+        area.appendChild(el("table", null, [
+          el("thead", null, [el("tr", null, [cell("th", "Item"), cell("th", "Qty", 1), cell("th", "Each", 1), cell("th", "Total", 1)])]),
+          el("tbody", null, d.lines.map((l) => el("tr", null, [cell("td", l.name), cell("td", String(l.qty), 1), cell("td", C.formatMoney(l.cents), 1), cell("td", C.formatMoney(C.lineTotal(l)), 1)]))),
+          el("tfoot", null, [el("tr", null, [cell("td", "Donation total"), cell("td", String(C.donationCount(d.lines)), 1), cell("td", ""), cell("td", C.formatMoney(C.donationTotal(d.lines)), 1)])]),
+        ]));
+      }
+    }
+    document.body.classList.toggle("print-job", area.childNodes.length > 0);   // nothing made: the screen prints as it is
+  }
+  window.addEventListener("beforeprint", fillPrint);
+  window.addEventListener("afterprint", () => { printJob = ""; $("print-area").textContent = ""; document.body.classList.remove("print-job"); });
+  function printNow(job) { printJob = job; fillPrint(); window.print(); }
+
+  // ---- this computer (Help, and the administrators' instructions) ----
+  function facts(box) {
+    const ua = navigator.userAgent, auth = load(KEY.auth);
+    const browser = /Edg\//.test(ua) ? "Microsoft Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Google Chrome" : /Safari\//.test(ua) ? "Safari" : "another browser";
+    const lines = [
+      "Browser: " + browser + ".",
+      "Saving on this computer: " + (storageOk ? "works." : "DOES NOT WORK. Nothing is kept when this window is closed."),
+      "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the starting list; nothing is saved on this computer yet."),
+      "Last backup copy: " + (list.backup ? when(list.backup) + (list.dirty ? ", and the list was changed since." : ".") : "never."),
+      "Administrator password: " + (auth ? (auth.set ? "set " + longDate(auth.set) + "." : "set.") : "not set."),
+      "Opened from: " + (location.protocol === "file:" ? "a file on this computer." : "a web address.") + (VERSION ? " Version " + VERSION + "." : ""),
+    ];
+    box.textContent = "";
+    lines.forEach((t, i) => { if (i) box.appendChild(el("br")); box.appendChild(document.createTextNode(t)); });
   }
 
   // ---- administrator: sign in ----
   let wrong = 0, lockedUntil = 0;
   function renderLogin() {
     const first = !load(KEY.auth);
-    $("login-title").textContent = first ? "Create the administrator password" : "Administrator";
-    $("login-lead").textContent = first ? "The item list can only be changed with this password. Choose one now and keep it somewhere safe." : "Enter the administrator password to change or print the item list.";
+    $("login-title").textContent = first ? "Choose the administrator password" : "Administrator";
+    $("login-lead").textContent = first ? "The price list can only be changed with this password. Choose one now and keep it somewhere safe." : "Enter the administrator password to change or print the price list.";
+    $("login-first").hidden = !first;
     $("pw2-wrap").hidden = !first;
-    $("login-submit").textContent = first ? "Save password and open the list" : "Open the item list";
+    $("login-submit").textContent = first ? "Save the password and open the price list" : "Open the price list";
     $("login-forgot").hidden = first;
     $("pw").value = ""; $("pw2").value = ""; $("login-error").textContent = "";
     $("pw").focus();
@@ -286,12 +622,16 @@
   $("admin-btn").addEventListener("click", () => show("login"));
   $("login-form").addEventListener("submit", (e) => {
     e.preventDefault();
+    reread();
     const auth = load(KEY.auth), pw = $("pw").value;
     if (!auth) {
+      if ($("pw2-wrap").hidden) { renderLogin(); return; }       // the password was cleared in the meantime: show the right form
       const problem = C.passwordProblem(pw, $("pw2").value);
-      if (problem) { $("login-error").textContent = problem; return; }
-      save(KEY.auth, C.makeAuth(pw, newSalt()));
+      if (problem) { $("login-error").textContent = problem; $("pw").focus(); return; }
+      save(KEY.auth, C.makeAuth(pw, newSalt(), today()));
+      save(KEY.list, list); listStored = true;                   // from now on the list and the password are kept together
     } else {
+      if (!$("pw2-wrap").hidden) { renderLogin(); return; }      // a password was chosen in another window meanwhile
       const wait = Math.ceil((lockedUntil - Date.now()) / 1000);
       if (wait > 0) { $("login-error").textContent = "Too many wrong tries. Wait " + wait + " seconds."; return; }
       if (!C.checkPassword(pw, auth)) {
@@ -304,59 +644,80 @@
       wrong = 0;
     }
     $("pw").value = ""; $("pw2").value = "";
-    show("admin");
     unlocked = true;
+    lastUse = Date.now();
+    $("admin-q").value = ""; said("");
+    show("admin");
   });
 
   // ---- administrator: the list ----
   function renderAdmin() {
-    const body = $("admin-table").tBodies[0];
+    const body = $("admin-table").tBodies[0], auth = load(KEY.auth);
     body.textContent = "";
-    const r = C.search(list.items, $("admin-q").value);
-    for (const it of r.starts.concat(r.words)) {
+    const found = C.searchAll(list.items, $("admin-q").value);
+    for (const it of found) {
       body.appendChild(el("tr", null, [
-        el("td", { text: it.name }), el("td", { text: it.type || "" }), el("td", { text: it.group || "" }),
-        el("td", { class: "num", text: C.formatMoney(it.cents) }), el("td", { text: it.store || "" }),
-        el("td", null, [
-          el("button", { type: "button", class: "secondary small", "data-act": "edit", "data-id": String(it.id), "aria-label": "Change " + it.name, text: "Change" }), " ",
-          el("button", { type: "button", class: "danger small", "data-act": "delete", "data-id": String(it.id), "aria-label": "Delete " + it.name, text: "Delete" }),
+        el("td", { text: it.name }), el("td", { class: "num", text: C.formatMoney(it.cents) }), el("td", { text: it.store || "" }), el("td", { class: "also", text: it.also || "" }),
+        el("td", { class: "acts" }, [
+          el("button", { type: "button", class: "secondary", "data-act": "edit", "data-id": String(it.id), "aria-label": "Change " + it.name, text: "Change" }),
+          el("button", { type: "button", class: "danger", "data-act": "delete", "data-id": String(it.id), "aria-label": "Delete " + it.name, text: "Delete" }),
         ]),
       ]));
     }
-    $("admin-info").textContent = list.items.length + " items · last changed " + longDate(list.changed);
-    const fill = (id, key) => {
-      const dl = $(id); dl.textContent = "";
-      for (const v of Array.from(new Set(list.items.map((it) => it[key]).filter(Boolean))).sort()) dl.appendChild(el("option", { value: v }));
-    };
-    fill("types", "type"); fill("groups", "group"); fill("stores", "store");
+    if (!found.length) body.appendChild(el("tr", null, [el("td", { colspan: "5", text: list.items.length ? "No item matches." : "The price list is empty." })]));
+    $("admin-info").textContent = items(list.items.length) + " · last changed " + longDate(list.changed) + " · last backup copy: " + (list.backup ? when(list.backup) : "never")
+      + " · password set " + (auth && auth.set ? longDate(auth.set) : "before this version");
+    $("admin-backup").hidden = !list.dirty;
+    $("list-undo").hidden = !readBefore();
+    $("reset-date").textContent = longDate(original.listDate);
+    const dl = $("stores");
+    dl.textContent = "";
+    for (const v of Array.from(new Set(list.items.map((it) => it.store).filter(Boolean))).sort()) dl.appendChild(el("option", { value: v }));
   }
   function said(text) { $("admin-status").textContent = text; }
   $("admin-q").addEventListener("input", renderAdmin);
 
-  let editingId = -1;
+  let editingId = -1, saving = false;
   function openEdit(it) {
     editingId = it ? it.id : -1;
     $("edit-title").textContent = it ? "Change an item" : "Add an item";
     $("e-name").value = it ? it.name : "";
     $("e-price").value = it ? (it.cents / 100).toFixed(2) : "";
-    $("e-type").value = it ? it.type || "" : "";
-    $("e-group").value = it ? it.group || "" : "";
     $("e-store").value = it ? it.store || "" : "";
+    $("e-also").value = it ? it.also || "" : "";
     $("e-name-error").textContent = ""; $("e-price-error").textContent = "";
     $("edit").showModal();
+    $("edit").scrollTop = 0;
     $("e-name").focus();
   }
   $("item-add").addEventListener("click", () => { if (unlocked) openEdit(null); });
   $("edit-cancel").addEventListener("click", () => $("edit").close());
-  $("edit-form").addEventListener("submit", (e) => {
+  $("edit-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!unlocked) return;
-    const v = C.validateItem({ name: $("e-name").value, price: $("e-price").value, type: $("e-type").value, group: $("e-group").value, store: $("e-store").value }, list.items, editingId);
+    if (!unlocked || saving) return;
+    reread();                                           // another window may have changed the list: the change is made to the list as it is now
+    const v = C.validateItem({ name: $("e-name").value, price: $("e-price").value, store: $("e-store").value, also: $("e-also").value }, list.items, editingId);
     $("e-name-error").textContent = (v.errors && v.errors.name) || "";
     $("e-price-error").textContent = (v.errors && v.errors.price) || "";
     if (v.errors) { $(v.errors.name ? "e-name" : "e-price").focus(); return; }
-    if (editingId === -1) { list.items.push(Object.assign({ id: C.nextId(list.items) }, v.item)); said("Added " + v.item.name + "."); }
-    else { list.items = list.items.map((it) => (it.id === editingId ? Object.assign({ id: it.id }, v.item) : it)); said("Saved " + v.item.name + "."); }
+    if (editingId !== -1 && !list.items.some((it) => it.id === editingId)) { $("e-name-error").textContent = "This item is no longer in the list (it was deleted in another window). Press Cancel."; return; }
+    const price = C.formatMoney(v.item.cents);
+    if (C.priceNeedsConfirm(v.item.cents)) {
+      saving = true;
+      const ok = await ask({ title: "Is " + price + " each correct?", text: v.item.cents === 0 ? "At $0.00 the item adds nothing to a donation’s total." : "That is more than $25.00 for one “" + v.item.name + "”.", yes: "Yes, save it", no: "No, change it" });
+      saving = false;
+      if (!unlocked || !$("edit").open) return;
+      if (!ok) { $("e-price").focus(); $("e-price").select(); return; }
+    }
+    if (editingId === -1) {
+      const id = C.nextId(list.items, list.nextId);
+      list.items.push(Object.assign({ id }, v.item));
+      list.nextId = id + 1;
+      said("Added " + v.item.name + " at " + price + ".");
+    } else {
+      list.items = list.items.map((it) => (it.id === editingId ? Object.assign({ id: it.id }, v.item) : it));
+      said("Saved " + v.item.name + " at " + price + ".");
+    }
     saveList();
     $("edit").close();
     renderAdmin();
@@ -364,48 +725,124 @@
   $("admin-table").addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-act]");
     if (!b || !unlocked) return;
-    const it = list.items.find((x) => x.id === Number(b.getAttribute("data-id")));
+    const id = Number(b.getAttribute("data-id")), it = list.items.find((x) => x.id === id);
     if (!it) return;
     if (b.getAttribute("data-act") === "edit") { openEdit(it); return; }
-    if (!(await ask("Delete this item?", it.name + " (" + C.formatMoney(it.cents) + ") will be removed from the list.", "Delete", "Keep it", true))) return;
-    list.items = list.items.filter((x) => x.id !== it.id);
-    saveList(); renderAdmin(); said("Deleted " + it.name + ".");
+    if (!(await ask({ title: "Delete this item?", text: it.name + " (" + C.formatMoney(it.cents) + ") is removed from the price list.", yes: "Yes, delete it", no: "No, keep it", danger: true }))) return;
+    if (!unlocked) return;
+    reread();
+    if (!list.items.some((x) => x.id === id)) { renderAdmin(); return; }
+    list.items = list.items.filter((x) => x.id !== id);
+    saveList();
+    renderAdmin();
+    said("Deleted " + it.name + ".");
   });
 
-  $("list-print").addEventListener("click", () => {
-    const rows = C.sortItems(list.items).map((it) => [it.name, it.type || "", it.group || "", C.formatMoney(it.cents), it.store || ""]);
-    printTable("Donation price list", list.items.length + " items · last changed " + longDate(list.changed), ["Description", "Type", "Group", "Price", "Store"], rows, [3]);
-  });
   function download(name, text, type) {
     const url = URL.createObjectURL(new Blob([text], { type }));
     const a = el("a", { href: url, download: name });
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
-  $("list-csv").addEventListener("click", () => { download("SEFB-price-list-" + today() + ".csv", "﻿" + C.toCSV(list.items), "text/csv"); said("Saved the list as a spreadsheet file (look in Downloads)."); });
-  $("list-backup").addEventListener("click", () => { download("SEFB-price-list-backup-" + today() + ".json", C.makeBackup(list.items, list.changed), "application/json"); said("Saved a backup file (look in Downloads)."); });
+  const AWAY = "Now email that file to yourself or copy it to a USB stick: a copy that stays on this computer does not help if the computer breaks.";
+  function saveBackup() {
+    const d = new Date();                // the time is in the name, so two copies of one day can be told apart
+    download("SEFB-price-list-backup-" + today() + "-" + p2(d.getHours()) + p2(d.getMinutes()) + ".json", C.makeBackup(list.items, list.changed, list.nextId, list.stamp), "application/json");
+    list.backup = nowISO();
+    list.dirty = false;
+    save(KEY.list, list); listStored = true;
+  }
+  $("list-print").addEventListener("click", () => { if (unlocked) printNow("list"); });
+  $("list-csv").addEventListener("click", () => {
+    if (!unlocked) return;
+    download("SEFB-price-list-" + today() + ".csv", "﻿" + C.toCSV(list.items), "text/csv");
+    said("Made an Excel copy in the Downloads folder. It is for reading only: it is not a backup and cannot be loaded back.");
+  });
+  $("list-backup").addEventListener("click", () => { if (!unlocked) return; reread(); saveBackup(); renderAdmin(); said("Saved a backup copy in the Downloads folder. " + AWAY); });
   $("list-restore").addEventListener("click", () => { if (unlocked) { $("restore-file").value = ""; $("restore-file").click(); } });
   $("restore-file").addEventListener("change", () => {
     const f = $("restore-file").files[0];
     if (!f || !unlocked) return;
-    if (f.size > 2000000) { said("That file is too large to be a backup."); return; }
+    if (f.size > 2000000) { said("That file is too large to be a backup copy."); return; }
     const reader = new FileReader();
     reader.onload = async () => {
       const r = C.parseBackup(String(reader.result));
       if (r.error) { said(r.error); return; }
-      if (!(await ask("Load this backup?", "The list on this computer (" + list.items.length + " items) will be replaced by the backup (" + r.items.length + " items).", "Replace the list", "Cancel", true))) return;
-      list.items = r.items; saveList(); renderAdmin(); said("Loaded the backup: " + r.items.length + " items.");
+      reread();
+      // Both lists are described, so a copy picked by mistake (an older one among look-alike files) is seen before it replaces anything.
+      const diff = C.listDiff(list.items, r.items), older = C.isOlder(r.listStamp, r.listDate, list.stamp, list.changed);
+      const parts = [];
+      if (diff.price) parts.push(items(diff.price) + " with a different price");
+      if (diff.onlyB) parts.push(items(diff.onlyB) + " only in the backup copy");
+      if (diff.onlyA) parts.push(items(diff.onlyA) + " only on this computer (" + (diff.onlyA === 1 ? "it" : "they") + " will be removed)");
+      if (diff.other) parts.push(items(diff.other) + " with a different store or other names");
+      // the time of day is given when both are known: two copies of one day are otherwise told apart by nothing
+      const both = r.listStamp && list.stamp, changed = (stamp, date) => (both ? when(stamp) : longDate(date));
+      const text = "The backup copy: " + items(r.items.length) + (r.listDate ? ", last changed " + changed(r.listStamp, r.listDate) : "") + ".\n"
+        + "On this computer: " + items(list.items.length) + ", last changed " + changed(list.stamp, list.changed) + ".\n"
+        + (parts.length ? "The backup copy differs: " + parts.join("; ") + "." : "The two lists are the same: loading changes nothing.")
+        + (older && parts.length ? "\nThis backup copy is OLDER than the list on this computer: loading it undoes the changes made since." : "");
+      if (!(await ask({ title: older && parts.length ? "Load this OLDER backup copy?" : "Load this backup copy?", text, yes: "Yes, replace the list", no: "No, keep the list", danger: true }))) return;
+      if (!unlocked) return;
+      reread();
+      keepBefore();
+      list.items = r.items;
+      list.nextId = Math.max(list.nextId, r.nextId);          // an id is never given twice, whatever was loaded
+      list.changed = r.listDate || today();                   // the backup's own date: the list is as old as the copy is
+      list.stamp = r.listStamp;
+      list.backup = nowISO();
+      list.dirty = false;
+      save(KEY.list, list); listStored = true;
+      renderAdmin();
+      said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + ".");
     };
     reader.onerror = () => said("That file could not be read.");
     reader.readAsText(f);
   });
   $("list-reset").addEventListener("click", async () => {
     if (!unlocked) return;
-    if (!(await ask("Put back the original list?", "Every change made on this computer will be lost. Save a backup first if unsure.", "Put it back", "Cancel", true))) return;
-    list.items = original.items.slice(); saveList(); list.changed = original.listDate; save(KEY.list, list);
-    renderAdmin(); said("The original list is back.");
+    if (!(await ask({ title: "Put back the starting list?", text: "The price list becomes the one of " + longDate(original.listDate) + " again: every change made since is replaced. A backup copy of the list as it is now is saved in the Downloads folder first.", yes: "Yes, put it back", no: "No, keep the list", danger: true }))) return;
+    if (!unlocked) return;
+    reread();
+    saveBackup();
+    keepBefore();
+    const s = startingList();
+    list.items = s.items;
+    list.nextId = Math.max(list.nextId, s.nextId);
+    list.changed = s.changed;
+    list.stamp = "";
+    list.dirty = false;
+    save(KEY.list, list); listStored = true;
+    renderAdmin();
+    said("The starting list is back. The list as it was is in the Downloads folder as a backup copy.");
   });
-  $("admin-lock").addEventListener("click", () => show("home"));
+  $("list-undo").addEventListener("click", () => {
+    if (!unlocked) return;
+    reread();
+    const b = readBefore();
+    if (!b) { renderAdmin(); return; }
+    b.nextId = Math.max(list.nextId, b.nextId);
+    list = b;
+    save(KEY.list, list); listStored = true;
+    drop(KEY.before);
+    renderAdmin();
+    said("The price list is as it was before: " + items(list.items.length) + ", last changed " + longDate(list.changed) + ".");
+  });
+  async function leaveAdmin() {
+    let note = "";
+    if (unlocked && list.dirty && await ask({
+      title: "Save a backup copy first?",
+      text: "The price list was changed since the last backup copy. Without one, the changes are lost if this computer breaks or its browser data is cleared.",
+      yes: "Yes, save a backup copy", no: "No, leave without one", focus: "yes" })) {
+      if (unlocked) { saveBackup(); note = "A backup copy was saved in the Downloads folder. " + AWAY; }
+    }
+    show("home");
+    if (note) { homeNote = note; renderHome(); }
+  }
+  $("admin-lock").addEventListener("click", leaveAdmin);
+  $("guide-btn").addEventListener("click", () => { if (unlocked) show("guide"); });
+  $("guide-back").addEventListener("click", () => { if (unlocked) show("admin"); else show("home"); });
+  $("guide-print").addEventListener("click", () => { if (unlocked) printNow("guide"); });
 
   $("pw-change").addEventListener("click", () => {
     if (!unlocked) return;
@@ -416,24 +853,75 @@
   $("pwd-form").addEventListener("submit", (e) => {
     e.preventDefault();
     if (!unlocked) return;
-    if (!C.checkPassword($("p-old").value, load(KEY.auth))) { $("pwd-error").textContent = "The current password is not right."; return; }
+    if (!C.checkPassword($("p-old").value, load(KEY.auth))) { $("pwd-error").textContent = "The current password is not right."; $("p-old").focus(); return; }
     const problem = C.passwordProblem($("p-new").value, $("p-new2").value);
-    if (problem) { $("pwd-error").textContent = problem; return; }
-    save(KEY.auth, C.makeAuth($("p-new").value, newSalt()));
-    $("pwd").close(); said("The password was changed.");
+    if (problem) { $("pwd-error").textContent = problem; $("p-new").focus(); return; }
+    save(KEY.auth, C.makeAuth($("p-new").value, newSalt(), today()));
+    $("pwd").close();
+    renderAdmin();
+    said("The password was changed.");
   });
 
-  // ---- start ----
-  // The person who set this computer up can clear a forgotten password by opening the file with #reset-password
-  // at the end of its address. The list is kept. (See the instructions.)
-  async function resetAsked() {
-    if (location.hash !== "#reset-password") return;
-    history.replaceState(null, "", location.pathname + location.search);
-    if (!load(KEY.auth)) return;
+  // An unattended price list locks itself.
+  let lastUse = Date.now();
+  for (const ev of ["pointerdown", "pointermove", "keydown", "input", "wheel"]) document.addEventListener(ev, () => { lastUse = Date.now(); }, true);
+  setInterval(() => {
+    if (!unlocked || Date.now() - lastUse < IDLE_MS) return;
+    closeDialogs();
     show("home");
-    if (await ask("Clear the administrator password?", "The item list is kept. The next person to open the item list chooses a new password.", "Clear it", "Cancel", true)) drop(KEY.auth);
+    homeNote = "The price list was locked after 10 minutes without use.";
+    renderHome();
+  }, 15000);
+
+  // ---- the same file open in a second window, or changed while this one was in the background ----
+  function reread() {
+    const now = stored();
+    if (now === seen) return;
+    list = readListNow();
+    don = readDonNow();
+    last = C.readDonation(load(KEY.last));
+    seen = stored();
+    undo = null;
+    if (picked) {                                       // the chosen item, as the list has it now
+      const fresh = list.items.find((it) => it.id === picked.id && it.name === picked.name);
+      if (fresh && don && !don.finished) { picked = fresh; $("pick-price").textContent = C.formatMoney(fresh.cents) + " each"; }
+      else picked = null;
+    }
+    if (current === "home") renderHome();
+    else if (current === "donation") {
+      if (!don) { show("home"); homeNote = "The donation was closed in another window."; renderHome(); }
+      else if (don.finished) { viewLast = false; show("finish"); }
+      else { renderLines(); say(""); if (picked) showHave(); else backToSearch(true); }
+    } else if (current === "finish") {
+      const d = viewLast ? last : don;
+      if (d && (viewLast || d.finished)) renderFinish();
+      else { viewLast = false; show(don && !don.finished ? "donation" : "home"); }
+    } else if (current === "admin") renderAdmin();
+    else if (current === "login") { if (!!load(KEY.auth) === !$("pw2-wrap").hidden) renderLogin(); }
+  }
+  window.addEventListener("storage", reread);
+  window.addEventListener("focus", reread);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) reread(); });
+
+  // ---- a forgotten password ----
+  // Opening the file with #reset-password at the end of its address clears the password and keeps the list
+  // (the steps are in the administrators' instructions).
+  async function resetAsked() {
+    if (!C.isResetHash(location.hash)) return;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }
+    closeDialogs();
+    show("home");
+    if (!load(KEY.auth)) { homeNote = "No administrator password is set, so there is nothing to clear."; renderHome(); return; }
+    if (await ask({ title: "Clear the administrator password?", text: "The price list is kept. The next person to open the price list chooses a new password.", yes: "Yes, clear it", no: "No, keep it", danger: true })) {
+      drop(KEY.auth);
+      homeNote = "The administrator password was cleared. An administrator should open the price list now and choose a new one.";
+      renderHome();
+    }
   }
   window.addEventListener("hashchange", resetAsked);
+
+  // ---- start ----
+  seen = stored();
   show("home");
   resetAsked();
 })();

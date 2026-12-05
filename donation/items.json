@@ -1,965 +1,125 @@
 {
  "listDate": "2026-11-01",
  "items": [
-  {
-   "id": 1,
-   "name": "Applesauce 24 oz",
-   "type": "Staple",
-   "group": "Fruit",
-   "cents": 282,
-   "store": "Walmart"
-  },
-  {
-   "id": 2,
-   "name": "Applesauce 48 oz",
-   "type": "Staple",
-   "group": "Fruit",
-   "cents": 324,
-   "store": "Walmart"
-  },
-  {
-   "id": 3,
-   "name": "Applesauce 6-pack 4 oz",
-   "type": "",
-   "group": "",
-   "cents": 150,
-   "store": "Dollar Tree"
-  },
-  {
-   "id": 4,
-   "name": "Applesauce 12-Sqeeze Pouch",
-   "type": "",
-   "group": "",
-   "cents": 650,
-   "store": "Walmart"
-  },
-  {
-   "id": 5,
-   "name": "Applesauce 1-Sqeeze Pouch",
-   "type": "",
-   "group": "",
-   "cents": 50,
-   "store": "Walmart"
-  },
-  {
-   "id": 6,
-   "name": "Bakery - small",
-   "type": "Perishable",
-   "group": "Bakery",
-   "cents": 400,
-   "store": "Donated"
-  },
-  {
-   "id": 7,
-   "name": "Bakery - large",
-   "type": "Perishable",
-   "group": "Bakery",
-   "cents": 500,
-   "store": "Donated"
-  },
-  {
-   "id": 8,
-   "name": "Bakery (box/bag)- Large",
-   "type": "Staple",
-   "group": "Baking",
-   "cents": 500,
-   "store": "Walmart"
-  },
-  {
-   "id": 9,
-   "name": "Bakery (box/bag) - medium",
-   "type": "Staple",
-   "group": "Baking",
-   "cents": 300,
-   "store": ""
-  },
-  {
-   "id": 10,
-   "name": "Bakery (box/bag) - small",
-   "type": "",
-   "group": "",
-   "cents": 150,
-   "store": "Walmart"
-  },
-  {
-   "id": 11,
-   "name": "Bakery (Jell-O /Pudding Mix) 3 oz",
-   "type": "Staple",
-   "group": "Baking",
-   "cents": 98,
-   "store": "Walmart"
-  },
-  {
-   "id": 12,
-   "name": "Beans - misc - 15 oz",
-   "type": "Staple",
-   "group": "Beans",
-   "cents": 92,
-   "store": "Walmart"
-  },
-  {
-   "id": 13,
-   "name": "Biscuits - bag",
-   "type": "Perishable",
-   "group": "Bread",
-   "cents": 100,
-   "store": "Donated"
-  },
-  {
-   "id": 14,
-   "name": "Bread or Buns",
-   "type": "Perishable",
-   "group": "Bread",
-   "cents": 200,
-   "store": "Donated"
-  },
-  {
-   "id": 15,
-   "name": "Bread",
-   "type": "",
-   "group": "",
-   "cents": 148,
-   "store": "Grocery Outlet"
-  },
-  {
-   "id": 16,
-   "name": "Beef Stew (Generic) 15 0z",
-   "type": "",
-   "group": "",
-   "cents": 125,
-   "store": "Dollar Tree"
-  },
-  {
-   "id": 17,
-   "name": "Beef Stew (Dinty Moore ) 15 oz",
-   "type": "Staple",
-   "group": "CanLunch",
-   "cents": 297,
-   "store": "Walmart"
-  },
-  {
-   "id": 18,
-   "name": "Beef Stew (Dinty Moore ) 20 oz",
-   "type": "Staple",
-   "group": "CanLunch",
-   "cents": 359,
-   "store": "Wamart"
-  },
-  {
-   "id": 19,
-   "name": "Bagels",
-   "type": "",
-   "group": "",
-   "cents": 300,
-   "store": "Donated"
-  },
-  {
-   "id": 20,
-   "name": "Butter - Case 4/1lb packs",
-   "type": "Perishable",
-   "group": "Butter",
-   "cents": 999,
-   "store": "Costco"
-  },
-  {
-   "id": 21,
-   "name": "Carrots 1 lb",
-   "type": "Perishable",
-   "group": "F&V",
-   "cents": 132,
-   "store": "Walmart"
-  },
-  {
-   "id": 22,
-   "name": "Cereal - family -18-24oz",
-   "type": "Staple",
-   "group": "Cereal",
-   "cents": 282,
-   "store": "Walmart"
-  },
-  {
-   "id": 23,
-   "name": "Cereal - small 8-12oz",
-   "type": "Staple",
-   "group": "Cereal",
-   "cents": 187,
-   "store": "Walmart"
-  },
-  {
-   "id": 24,
-   "name": "Cheese - American 16 slices",
-   "type": "Perishable",
-   "group": "Cheese",
-   "cents": 198,
-   "store": "Walmart"
-  },
-  {
-   "id": 25,
-   "name": "Cheese - American 24 slices",
-   "type": "Perishable",
-   "group": "Cheese",
-   "cents": 248,
-   "store": "Walmart"
-  },
-  {
-   "id": 26,
-   "name": "Cheese - shredded 16 oz bag",
-   "type": "Perishable",
-   "group": "Cheese",
-   "cents": 378,
-   "store": "Walmart"
-  },
-  {
-   "id": 27,
-   "name": "Cheese - Shredded Bag 8 oz",
-   "type": "Perishable",
-   "group": "Cheese",
-   "cents": 197,
-   "store": "Walmart"
-  },
-  {
-   "id": 28,
-   "name": "Chicken - can - 12.5 oz",
-   "type": "Staple",
-   "group": "Chicken",
-   "cents": 224,
-   "store": "Walmart"
-  },
-  {
-   "id": 29,
-   "name": "Chicken Thighs 6/1lb",
-   "type": "Perishable",
-   "group": "Meat",
-   "cents": 1750,
-   "store": "Costco"
-  },
-  {
-   "id": 30,
-   "name": "Chicken Nugget",
-   "type": "Meat",
-   "group": "Chicken",
-   "cents": 400,
-   "store": "Donate"
-  },
-  {
-   "id": 31,
-   "name": "Condiment",
-   "type": "Staple",
-   "group": "Condiments",
-   "cents": 300,
-   "store": "Donate"
-  },
-  {
-   "id": 32,
-   "name": "Corn - 15 oz can",
-   "type": "Staple",
-   "group": "Corn",
-   "cents": 76,
-   "store": "Walmart"
-  },
-  {
-   "id": 33,
-   "name": "Corn - 29 oz can",
-   "type": "Staple",
-   "group": "Corn",
-   "cents": 116,
-   "store": "Walmart"
-  },
-  {
-   "id": 34,
-   "name": "Eggs - 18",
-   "type": "Perishable",
-   "group": "Eggs",
-   "cents": 397,
-   "store": "Walmart"
-  },
-  {
-   "id": 35,
-   "name": "Eggs - 12dz Large",
-   "type": "Perishable",
-   "group": "Eggs",
-   "cents": 167,
-   "store": "Walmart"
-  },
-  {
-   "id": 36,
-   "name": "Eggs - 12dz Medium",
-   "type": "Perishable",
-   "group": "Eggs",
-   "cents": 99,
-   "store": "Marc's"
-  },
-  {
-   "id": 37,
-   "name": "Fish (Talapia) 2lb bag",
-   "type": "Meat",
-   "group": "Fish",
-   "cents": 887,
-   "store": "Walmart"
-  },
-  {
-   "id": 38,
-   "name": "Fruit 15 oz can",
-   "type": "Staple",
-   "group": "Fruit",
-   "cents": 125,
-   "store": "DollarTree"
-  },
-  {
-   "id": 39,
-   "name": "Fruit 20 oz can",
-   "type": "Staple",
-   "group": "Fruit",
-   "cents": 162,
-   "store": "Walmart"
-  },
-  {
-   "id": 40,
-   "name": "Green Beans - 15 oz can",
-   "type": "Staple",
-   "group": "Veggie",
-   "cents": 76,
-   "store": "Walmart"
-  },
-  {
-   "id": 41,
-   "name": "Green Beans 28 oz can",
-   "type": "Staple",
-   "group": "Veggie",
-   "cents": 137,
-   "store": "Walmart"
-  },
-  {
-   "id": 42,
-   "name": "Ground Beef - 80/20 1lb",
-   "type": "Meat",
-   "group": "Beef",
-   "cents": 399,
-   "store": "Grocery Outlet"
-  },
-  {
-   "id": 43,
-   "name": "Hot Dogs (Beef) 10 ct",
-   "type": "Meat",
-   "group": "HotDogs",
-   "cents": 425,
-   "store": "Walmart"
-  },
-  {
-   "id": 44,
-   "name": "Hot Dogs (Turkey & Pork) 10 ct.",
-   "type": "Meat",
-   "group": "HotDogs",
-   "cents": 287,
-   "store": "Walmart"
-  },
-  {
-   "id": 45,
-   "name": "Jam - regular 30-32 oz",
-   "type": "Staple",
-   "group": "Jam",
-   "cents": 274,
-   "store": "Walmart"
-  },
-  {
-   "id": 46,
-   "name": "Jam -small - 18 oz",
-   "type": "Staple",
-   "group": "Jam",
-   "cents": 198,
-   "store": "Walmart"
-  },
-  {
-   "id": 47,
-   "name": "Juice 64 oz",
-   "type": "Staple",
-   "group": "Juice",
-   "cents": 125,
-   "store": "DollarTree"
-  },
-  {
-   "id": 48,
-   "name": "Large Potato/Rice",
-   "type": "Staple",
-   "group": "Side",
-   "cents": 172,
-   "store": "Walmart"
-  },
-  {
-   "id": 49,
-   "name": "Large Snack",
-   "type": "Staple",
-   "group": "Snack",
-   "cents": 300,
-   "store": "Donate"
-  },
-  {
-   "id": 50,
-   "name": "Macaroni and Cheese 7.25 oz box",
-   "type": "Staple",
-   "group": "Mac&Cheese",
-   "cents": 88,
-   "store": "Walmart"
-  },
-  {
-   "id": 51,
-   "name": "Milk 1/2 gallon",
-   "type": "Perishable",
-   "group": "Milk",
-   "cents": 229,
-   "store": "Walmart"
-  },
-  {
-   "id": 52,
-   "name": "Milk Gallon",
-   "type": "Perishable",
-   "group": "Milk",
-   "cents": 349,
-   "store": "Walmart"
-  },
-  {
-   "id": 53,
-   "name": "Mixed Vegetables 15 oz can",
-   "type": "Staple",
-   "group": "Veggie",
-   "cents": 76,
-   "store": "Walmart"
-  },
-  {
-   "id": 54,
-   "name": "Oatmeal 1-1.5 oz packets",
-   "type": "Staple",
-   "group": "Oatmeal",
-   "cents": 187,
-   "store": "Walmart"
-  },
-  {
-   "id": 55,
-   "name": "Oatmeal container 18 oz",
-   "type": "Staple",
-   "group": "Oatmeal",
-   "cents": 266,
-   "store": "Walmart"
-  },
-  {
-   "id": 56,
-   "name": "Oatmeal container 42 oz",
-   "type": "Staple",
-   "group": "Oatmeal",
-   "cents": 418,
-   "store": "Walmart"
-  },
-  {
-   "id": 57,
-   "name": "Onions 3 lb bag",
-   "type": "Perishable",
-   "group": "F&V",
-   "cents": 379,
-   "store": "GE"
-  },
-  {
-   "id": 58,
-   "name": "Pasta 16 oz",
-   "type": "Staple",
-   "group": "Pasta",
-   "cents": 98,
-   "store": "Walmart"
-  },
-  {
-   "id": 59,
-   "name": "Pasta 32 oz",
-   "type": "Staple",
-   "group": "Pasta",
-   "cents": 192,
-   "store": "Walmart"
-  },
-  {
-   "id": 60,
-   "name": "Pasta sauce - large 45 oz",
-   "type": "Staple",
-   "group": "Pasta Sauce",
-   "cents": 298,
-   "store": "Walmart"
-  },
-  {
-   "id": 61,
-   "name": "Pasta sauce - med - 24-29 oz",
-   "type": "Staple",
-   "group": "Pasta Sauce",
-   "cents": 148,
-   "store": "Walmart"
-  },
-  {
-   "id": 62,
-   "name": "Pasta sauce - small - 15 oz",
-   "type": "Staple",
-   "group": "Pasta Sauce",
-   "cents": 108,
-   "store": "Walmart"
-  },
-  {
-   "id": 63,
-   "name": "Peanut Butter - large - 50-65 oz",
-   "type": "Staple",
-   "group": "Peanut Butter",
-   "cents": 647,
-   "store": "Walmart"
-  },
-  {
-   "id": 64,
-   "name": "Peanut Butter - med -28- 40 oz",
-   "type": "Staple",
-   "group": "Peanut Butter",
-   "cents": 398,
-   "store": "Walmart"
-  },
-  {
-   "id": 65,
-   "name": "Peanut Butter -small -16 oz",
-   "type": "Staple",
-   "group": "Peanut Butter",
-   "cents": 194,
-   "store": "Walmart"
-  },
-  {
-   "id": 66,
-   "name": "Pork and Beans 15 oz can",
-   "type": "Staple",
-   "group": "Pork&Beans",
-   "cents": 86,
-   "store": "Walmart"
-  },
-  {
-   "id": 67,
-   "name": "Pork and Beans 28 oz can",
-   "type": "Staple",
-   "group": "Pork&Beans",
-   "cents": 194,
-   "store": "Walmart"
-  },
-  {
-   "id": 68,
-   "name": "Potatoes 5 lb bag",
-   "type": "Perishable",
-   "group": "F&V",
-   "cents": 394,
-   "store": "Walmart"
-  },
-  {
-   "id": 69,
-   "name": "Ramen Noodles 3oz",
-   "type": "Staple",
-   "group": "Ramen",
-   "cents": 30,
-   "store": "Walmart"
-  },
-  {
-   "id": 70,
-   "name": "Ravioli 15oz can",
-   "type": "Staple",
-   "group": "CanLunch",
-   "cents": 148,
-   "store": "Walmart"
-  },
-  {
-   "id": 71,
-   "name": "Beef-a-Roni 15oz can",
-   "type": "",
-   "group": "",
-   "cents": 148,
-   "store": "Walmart"
-  },
-  {
-   "id": 72,
-   "name": "Side Dish (Box or Bag) Large",
-   "type": "Staple",
-   "group": "Side",
-   "cents": 300,
-   "store": "Walmart"
-  },
-  {
-   "id": 73,
-   "name": "Side Dish (Box or Bag) Medium",
-   "type": "Staple",
-   "group": "Side",
-   "cents": 200,
-   "store": "Walmart"
-  },
-  {
-   "id": 74,
-   "name": "Side Dish (Box or Bag) Small",
-   "type": "Staple",
-   "group": "Side",
-   "cents": 100,
-   "store": "Walmart"
-  },
-  {
-   "id": 75,
-   "name": "Snacks Individual",
-   "type": "Staple",
-   "group": "Snacks",
-   "cents": 25,
-   "store": "Walmart"
-  },
-  {
-   "id": 76,
-   "name": "Snacks Small",
-   "type": "",
-   "group": "",
-   "cents": 200,
-   "store": "Walmart"
-  },
-  {
-   "id": 77,
-   "name": "Snacks Medium",
-   "type": "",
-   "group": "",
-   "cents": 300,
-   "store": "Walmart"
-  },
-  {
-   "id": 78,
-   "name": "Snacks Large",
-   "type": "",
-   "group": "",
-   "cents": 400,
-   "store": "Walmart"
-  },
-  {
-   "id": 79,
-   "name": "Snacks Xlarge",
-   "type": "",
-   "group": "",
-   "cents": 500,
-   "store": "Walmart"
-  },
-  {
-   "id": 80,
-   "name": "Soup - (Broth-based) 32 oz carton",
-   "type": "Staple",
-   "group": "Soup",
-   "cents": 86,
-   "store": "Walmart"
-  },
-  {
-   "id": 81,
-   "name": "Soup - Chunky 18.8 oz",
-   "type": "Staple",
-   "group": "Soup",
-   "cents": 248,
-   "store": "Walmart"
-  },
-  {
-   "id": 82,
-   "name": "Soup - Cream - 10.75 oz can",
-   "type": "Staple",
-   "group": "Soup",
-   "cents": 70,
-   "store": "Walmart"
-  },
-  {
-   "id": 83,
-   "name": "Soup - (Chicken/-or-Tomato) Large",
-   "type": "Staple",
-   "group": "Soup",
-   "cents": 172,
-   "store": "Walmart"
-  },
-  {
-   "id": 84,
-   "name": "Soup - (Cream-based) 10.75 oz can",
-   "type": "Staple",
-   "group": "Soup",
-   "cents": 86,
-   "store": "Walmart"
-  },
-  {
-   "id": 85,
-   "name": "Soup - Progresso - 19 oz",
-   "type": "Staple",
-   "group": "Soup",
-   "cents": 238,
-   "store": "Walmart"
-  },
-  {
-   "id": 86,
-   "name": "Soup - (Tomato-based) - 10.75 oz can",
-   "type": "Staple",
-   "group": "Soup",
-   "cents": 86,
-   "store": "Walmart"
-  },
-  {
-   "id": 87,
-   "name": "Spaghetti & Meatballs 15oz",
-   "type": "",
-   "group": "",
-   "cents": 148,
-   "store": "Walmart"
-  },
-  {
-   "id": 88,
-   "name": "Spaghetti-O's 15 oz",
-   "type": "Staple",
-   "group": "CanLunch",
-   "cents": 149,
-   "store": "Walmart"
-  },
-  {
-   "id": 89,
-   "name": "Raisins (Crazins)",
-   "type": "",
-   "group": "",
-   "cents": 150,
-   "store": "Dollar Tree"
-  },
-  {
-   "id": 90,
-   "name": "Tuna 12 oz can",
-   "type": "Staple",
-   "group": "Tuna",
-   "cents": 238,
-   "store": "Walmart"
-  },
-  {
-   "id": 91,
-   "name": "Tuna 5 oz can",
-   "type": "Staple",
-   "group": "Tuna",
-   "cents": 98,
-   "store": "Walmart"
-  },
-  {
-   "id": 92,
-   "name": "Yogurt 32 oz",
-   "type": "Perishable",
-   "group": "Yogurt",
-   "cents": 276,
-   "store": "Walmart"
-  },
-  {
-   "id": 93,
-   "name": "Shampoo",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 150,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 94,
-   "name": "Conditioner",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 150,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 95,
-   "name": "Bar of Soap",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 100,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 96,
-   "name": "Body Wash",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 250,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 97,
-   "name": "Hand (Liquid) Soap",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 125,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 98,
-   "name": "Lotion",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 300,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 99,
-   "name": "First Aid Products",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 125,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 100,
-   "name": "OTC Medice",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 400,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 101,
-   "name": "Kleenex",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 125,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 102,
-   "name": "Paper Towel",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 100,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 103,
-   "name": "Toilet Paper /Roll",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 50,
-   "store": "Amazon"
-  },
-  {
-   "id": 104,
-   "name": "Toilet Paper 6 Pack",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 999,
-   "store": "Giant Eagle"
-  },
-  {
-   "id": 105,
-   "name": "Toothbrush",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 97,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 106,
-   "name": "Tooth paste",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 150,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 107,
-   "name": "Floss",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 125,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 108,
-   "name": "Mouthwsh",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 198,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 109,
-   "name": "Shaving Cream",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 200,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 110,
-   "name": "Razors",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 40,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 111,
-   "name": "Deodorant",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 125,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 112,
-   "name": "Wipes",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 125,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 113,
-   "name": "Dish Soap",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 125,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 114,
-   "name": "Dishwasher Detergent",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 150,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 115,
-   "name": "Clothes Detergent",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 1000,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 116,
-   "name": "Dryer Sheets",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 400,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 117,
-   "name": "Air freshner",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 150,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 118,
-   "name": "Cleanser",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 150,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 119,
-   "name": "Kitchen & Bath Cleaner",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 150,
-   "store": "Walmart / Dollar Tree"
-  },
-  {
-   "id": 120,
-   "name": "Floor Cleaner",
-   "type": "Hygiene",
-   "group": "Hygiene",
-   "cents": 150,
-   "store": "Walmart / Dollar Tree"
-  }
+  {"id":1,"name":"Applesauce 24 oz","cents":282,"store":"Walmart","also":"musselmans"},
+  {"id":2,"name":"Applesauce 48 oz","cents":324,"store":"Walmart","also":"musselmans"},
+  {"id":3,"name":"Applesauce 6-pack 4 oz","cents":150,"store":"Dollar Tree","also":"musselmans, applesauce cups"},
+  {"id":4,"name":"Applesauce 12-Squeeze Pouch","cents":650,"store":"Walmart","also":"musselmans, gogo squeez"},
+  {"id":5,"name":"Applesauce 1-Squeeze Pouch","cents":50,"store":"Walmart","also":"musselmans, gogo squeez"},
+  {"id":6,"name":"Bakery - small","cents":400,"store":"Donated","also":"donuts, doughnuts, cake, pie, muffins, cupcakes, pastry, pastries"},
+  {"id":7,"name":"Bakery - large","cents":500,"store":"Donated","also":"donuts, doughnuts, cake, pie, muffins, cupcakes, pastry, pastries"},
+  {"id":8,"name":"Bakery (box/bag)- Large","cents":500,"store":"Walmart","also":"cake mix, brownie mix, muffin mix, baking mix, bisquick, jiffy"},
+  {"id":9,"name":"Bakery (box/bag) - medium","cents":300,"store":"","also":"cake mix, brownie mix, muffin mix, baking mix, bisquick, jiffy"},
+  {"id":10,"name":"Bakery (box/bag) - small","cents":150,"store":"Walmart","also":"cake mix, brownie mix, muffin mix, baking mix, bisquick, jiffy"},
+  {"id":11,"name":"Bakery (Jell-O /Pudding Mix) 3 oz","cents":98,"store":"Walmart","also":"jello, gelatin"},
+  {"id":12,"name":"Beans - misc - 15 oz","cents":92,"store":"Walmart","also":"kidney beans, black beans, pinto beans, garbanzo beans, chickpeas, baked beans, refried beans, chili beans, navy beans, lima beans"},
+  {"id":13,"name":"Biscuits - bag","cents":100,"store":"Donated","also":""},
+  {"id":14,"name":"Bread or Buns","cents":200,"store":"Donated","also":"hamburger buns, hot dog buns, rolls, schwebels"},
+  {"id":15,"name":"Bread","cents":148,"store":"Grocery Outlet","also":"loaf, schwebels, wonder"},
+  {"id":16,"name":"Beef Stew (Generic) 15 oz","cents":125,"store":"Dollar Tree","also":""},
+  {"id":17,"name":"Beef Stew (Dinty Moore) 15 oz","cents":297,"store":"Walmart","also":""},
+  {"id":18,"name":"Beef Stew (Dinty Moore) 20 oz","cents":359,"store":"Walmart","also":""},
+  {"id":19,"name":"Bagels","cents":300,"store":"Donated","also":""},
+  {"id":20,"name":"Butter - Case 4/1lb packs","cents":999,"store":"Costco","also":""},
+  {"id":21,"name":"Carrots 1 lb","cents":132,"store":"Walmart","also":""},
+  {"id":22,"name":"Cereal - family -18-24oz","cents":282,"store":"Walmart","also":"cheerios, frosted flakes, corn flakes, raisin bran, lucky charms, rice krispies, froot loops, chex, cinnamon toast crunch, honey bunches of oats, malt o meal, serial"},
+  {"id":23,"name":"Cereal - small 8-12oz","cents":187,"store":"Walmart","also":"cheerios, frosted flakes, corn flakes, raisin bran, lucky charms, rice krispies, froot loops, chex, cinnamon toast crunch, honey bunches of oats, malt o meal, serial"},
+  {"id":24,"name":"Cheese - American 16 slices","cents":198,"store":"Walmart","also":"kraft singles, sliced cheese"},
+  {"id":25,"name":"Cheese - American 24 slices","cents":248,"store":"Walmart","also":"kraft singles, sliced cheese"},
+  {"id":26,"name":"Cheese - shredded 16 oz bag","cents":378,"store":"Walmart","also":"shredded mozzarella, shredded cheddar"},
+  {"id":27,"name":"Cheese - Shredded Bag 8 oz","cents":197,"store":"Walmart","also":"shredded mozzarella, shredded cheddar"},
+  {"id":28,"name":"Chicken - can - 12.5 oz","cents":224,"store":"Walmart","also":"canned chicken, chunk chicken"},
+  {"id":29,"name":"Chicken Thighs 6/1lb","cents":1750,"store":"Costco","also":""},
+  {"id":30,"name":"Chicken Nugget","cents":400,"store":"Donated","also":""},
+  {"id":31,"name":"Condiment","cents":300,"store":"Donated","also":"ketchup, catsup, mustard, mayo, mayonnaise, relish, salad dressing, bbq sauce, barbecue sauce, hot sauce, soy sauce, hellmanns, miracle whip"},
+  {"id":32,"name":"Corn - 15 oz can","cents":76,"store":"Walmart","also":"sweet corn, creamed corn, whole kernel corn"},
+  {"id":33,"name":"Corn - 29 oz can","cents":116,"store":"Walmart","also":"sweet corn, creamed corn, whole kernel corn"},
+  {"id":34,"name":"Eggs - 18","cents":397,"store":"Walmart","also":""},
+  {"id":35,"name":"Eggs - 12dz Large","cents":167,"store":"Walmart","also":""},
+  {"id":36,"name":"Eggs - 12dz Medium","cents":99,"store":"Marc's","also":""},
+  {"id":37,"name":"Fish (Tilapia) 2lb bag","cents":887,"store":"Walmart","also":"frozen fish, fish fillets, tilapia fillets"},
+  {"id":38,"name":"Fruit 15 oz can","cents":125,"store":"Dollar Tree","also":"canned fruit, peaches, pears, pineapple, fruit cocktail, mandarin oranges, mixed fruit, apricots"},
+  {"id":39,"name":"Fruit 20 oz can","cents":162,"store":"Walmart","also":"canned fruit, peaches, pears, pineapple, fruit cocktail, mandarin oranges, mixed fruit, apricots"},
+  {"id":40,"name":"Green Beans - 15 oz can","cents":76,"store":"Walmart","also":"french cut, string beans"},
+  {"id":41,"name":"Green Beans 28 oz can","cents":137,"store":"Walmart","also":"french cut, string beans"},
+  {"id":42,"name":"Ground Beef - 80/20 1lb","cents":399,"store":"Grocery Outlet","also":"hamburger, hamburger meat, ground chuck"},
+  {"id":43,"name":"Hot Dogs (Beef) 10 ct","cents":425,"store":"Walmart","also":"franks, wieners, weiners, hebrew national"},
+  {"id":44,"name":"Hot Dogs (Turkey & Pork) 10 ct.","cents":287,"store":"Walmart","also":"franks, wieners, weiners, hebrew national"},
+  {"id":45,"name":"Jam - regular 30-32 oz","cents":274,"store":"Walmart","also":"jelly, preserves, marmalade, grape jelly, strawberry jam"},
+  {"id":46,"name":"Jam -small - 18 oz","cents":198,"store":"Walmart","also":"jelly, preserves, marmalade, grape jelly, strawberry jam"},
+  {"id":47,"name":"Juice 64 oz","cents":125,"store":"Dollar Tree","also":"apple juice, orange juice, grape juice, cranberry juice, old orchard, juicy juice"},
+  {"id":48,"name":"Large Potato/Rice","cents":172,"store":"Walmart","also":"instant potatoes, mashed potatoes, idahoan"},
+  {"id":49,"name":"Large Snack","cents":300,"store":"Donated","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},
+  {"id":50,"name":"Macaroni and Cheese 7.25 oz box","cents":88,"store":"Walmart","also":"mac n cheese, kraft dinner"},
+  {"id":51,"name":"Milk 1/2 gallon","cents":229,"store":"Walmart","also":"half gallon"},
+  {"id":52,"name":"Milk Gallon","cents":349,"store":"Walmart","also":""},
+  {"id":53,"name":"Mixed Vegetables 15 oz can","cents":76,"store":"Walmart","also":"peas, sweet peas, mixed veggies, veg all"},
+  {"id":54,"name":"Oatmeal 1-1.5 oz packets","cents":187,"store":"Walmart","also":"oats, quaker oats, instant oatmeal"},
+  {"id":55,"name":"Oatmeal container 18 oz","cents":266,"store":"Walmart","also":"oats, quaker oats"},
+  {"id":56,"name":"Oatmeal container 42 oz","cents":418,"store":"Walmart","also":"oats, quaker oats"},
+  {"id":57,"name":"Onions 3 lb bag","cents":379,"store":"Giant Eagle","also":""},
+  {"id":58,"name":"Pasta 16 oz","cents":98,"store":"Walmart","also":"spaghetti, noodles, macaroni, elbow macaroni, penne, rotini, linguine, fettuccine, lasagna noodles, egg noodles, angel hair, ziti, pasta shells, dry pasta, ronzoni, muellers, san giorgio, creamette"},
+  {"id":59,"name":"Pasta 32 oz","cents":192,"store":"Walmart","also":"spaghetti, noodles, macaroni, elbow macaroni, penne, rotini, linguine, fettuccine, lasagna noodles, egg noodles, angel hair, ziti, pasta shells, dry pasta, ronzoni, muellers, san giorgio, creamette"},
+  {"id":60,"name":"Pasta sauce - large 45 oz","cents":298,"store":"Walmart","also":"spaghetti sauce, tomato sauce, marinara, alfredo, prego, ragu, classico"},
+  {"id":61,"name":"Pasta sauce - med - 24-29 oz","cents":148,"store":"Walmart","also":"spaghetti sauce, tomato sauce, marinara, alfredo, prego, ragu, classico"},
+  {"id":62,"name":"Pasta sauce - small - 15 oz","cents":108,"store":"Walmart","also":"spaghetti sauce, tomato sauce, marinara, alfredo, prego, ragu, classico"},
+  {"id":63,"name":"Peanut Butter - large - 50-65 oz","cents":647,"store":"Walmart","also":"pb, jif, jiff, skippy, peter pan"},
+  {"id":64,"name":"Peanut Butter - med -28- 40 oz","cents":398,"store":"Walmart","also":"pb, jif, jiff, skippy, peter pan"},
+  {"id":65,"name":"Peanut Butter -small -16 oz","cents":194,"store":"Walmart","also":"pb, jif, jiff, skippy, peter pan"},
+  {"id":66,"name":"Pork and Beans 15 oz can","cents":86,"store":"Walmart","also":"baked beans, van camps"},
+  {"id":67,"name":"Pork and Beans 28 oz can","cents":194,"store":"Walmart","also":"baked beans, van camps"},
+  {"id":68,"name":"Potatoes 5 lb bag","cents":394,"store":"Walmart","also":"russet"},
+  {"id":69,"name":"Ramen Noodles 3oz","cents":30,"store":"Walmart","also":"maruchan, top ramen, nissin, cup noodles, cup of noodles, instant noodles"},
+  {"id":70,"name":"Ravioli 15oz can","cents":148,"store":"Walmart","also":"chef boyardee"},
+  {"id":71,"name":"Beef-a-Roni 15oz can","cents":148,"store":"Walmart","also":"chef boyardee"},
+  {"id":72,"name":"Side Dish (Box or Bag) Large","cents":300,"store":"Walmart","also":"stuffing, stove top, rice a roni, pasta roni, knorr, hamburger helper, tuna helper, scalloped potatoes, au gratin, rice mix"},
+  {"id":73,"name":"Side Dish (Box or Bag) Medium","cents":200,"store":"Walmart","also":"stuffing, stove top, rice a roni, pasta roni, knorr, hamburger helper, tuna helper, scalloped potatoes, au gratin, rice mix"},
+  {"id":74,"name":"Side Dish (Box or Bag) Small","cents":100,"store":"Walmart","also":"stuffing, stove top, rice a roni, pasta roni, knorr, hamburger helper, tuna helper, scalloped potatoes, au gratin, rice mix"},
+  {"id":75,"name":"Snacks Individual","cents":25,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},
+  {"id":76,"name":"Snacks Small","cents":200,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},
+  {"id":77,"name":"Snacks Medium","cents":300,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},
+  {"id":78,"name":"Snacks Large","cents":400,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},
+  {"id":79,"name":"Snacks Xlarge","cents":500,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},
+  {"id":80,"name":"Soup - (Broth-based) 32 oz carton","cents":86,"store":"Walmart","also":"chicken broth, beef broth, vegetable broth, stock"},
+  {"id":81,"name":"Soup - Chunky 18.8 oz","cents":248,"store":"Walmart","also":""},
+  {"id":82,"name":"Soup - Cream - 10.75 oz can","cents":70,"store":"Walmart","also":"cream of mushroom, cream of chicken, cream of celery"},
+  {"id":83,"name":"Soup - (Chicken/-or-Tomato) Large","cents":172,"store":"Walmart","also":""},
+  {"id":84,"name":"Soup - (Cream-based) 10.75 oz can","cents":86,"store":"Walmart","also":"cream of mushroom, cream of chicken, cream of celery"},
+  {"id":85,"name":"Soup - Progresso - 19 oz","cents":238,"store":"Walmart","also":""},
+  {"id":86,"name":"Soup - (Tomato-based) - 10.75 oz can","cents":86,"store":"Walmart","also":""},
+  {"id":87,"name":"Spaghetti & Meatballs 15oz","cents":148,"store":"Walmart","also":"chef boyardee"},
+  {"id":88,"name":"Spaghetti-O's 15 oz","cents":149,"store":"Walmart","also":""},
+  {"id":89,"name":"Raisins (Craisins)","cents":150,"store":"Dollar Tree","also":"dried cranberries, sun maid"},
+  {"id":90,"name":"Tuna 12 oz can","cents":238,"store":"Walmart","also":"tuna fish, chicken of the sea"},
+  {"id":91,"name":"Tuna 5 oz can","cents":98,"store":"Walmart","also":"tuna fish, chicken of the sea"},
+  {"id":92,"name":"Yogurt 32 oz","cents":276,"store":"Walmart","also":"yoplait, dannon, chobani"},
+  {"id":93,"name":"Shampoo","cents":150,"store":"Walmart / Dollar Tree","also":"head and shoulders"},
+  {"id":94,"name":"Conditioner","cents":150,"store":"Walmart / Dollar Tree","also":"hair conditioner"},
+  {"id":95,"name":"Bar of Soap","cents":100,"store":"Walmart / Dollar Tree","also":"zest"},
+  {"id":96,"name":"Body Wash","cents":250,"store":"Walmart / Dollar Tree","also":"shower gel"},
+  {"id":97,"name":"Hand (Liquid) Soap","cents":125,"store":"Walmart / Dollar Tree","also":""},
+  {"id":98,"name":"Lotion","cents":300,"store":"Walmart / Dollar Tree","also":"jergens, moisturizer"},
+  {"id":99,"name":"First Aid Products","cents":125,"store":"Walmart / Dollar Tree","also":"band aids, bandaids, bandages, gauze, neosporin"},
+  {"id":100,"name":"OTC Medicine","cents":400,"store":"Walmart / Dollar Tree","also":"over the counter, tylenol, advil, aspirin, ibuprofen, cough drops, cough syrup, cold medicine, pain reliever, tums, pepto"},
+  {"id":101,"name":"Kleenex","cents":125,"store":"Walmart / Dollar Tree","also":"tissue, tissues, facial tissue, puffs"},
+  {"id":102,"name":"Paper Towel","cents":100,"store":"Walmart / Dollar Tree","also":"bounty, viva, brawny, sparkle"},
+  {"id":103,"name":"Toilet Paper /Roll","cents":50,"store":"Amazon","also":"tp, toilet tissue, bath tissue, bathroom tissue, toilet rolls, charmin, angel soft, quilted northern"},
+  {"id":104,"name":"Toilet Paper 6 Pack","cents":999,"store":"Giant Eagle","also":"tp, toilet tissue, bath tissue, bathroom tissue, toilet rolls, charmin, angel soft, quilted northern"},
+  {"id":105,"name":"Toothbrush","cents":97,"store":"Walmart / Dollar Tree","also":""},
+  {"id":106,"name":"Toothpaste","cents":150,"store":"Walmart / Dollar Tree","also":"aquafresh, sensodyne"},
+  {"id":107,"name":"Floss","cents":125,"store":"Walmart / Dollar Tree","also":"dental floss"},
+  {"id":108,"name":"Mouthwash","cents":198,"store":"Walmart / Dollar Tree","also":"mouth rinse, listerine, scope"},
+  {"id":109,"name":"Shaving Cream","cents":200,"store":"Walmart / Dollar Tree","also":"shave gel, shave cream, barbasol"},
+  {"id":110,"name":"Razors","cents":40,"store":"Walmart / Dollar Tree","also":"schick"},
+  {"id":111,"name":"Deodorant","cents":125,"store":"Walmart / Dollar Tree","also":"antiperspirant, secret, degree, speed stick"},
+  {"id":112,"name":"Wipes","cents":125,"store":"Walmart / Dollar Tree","also":""},
+  {"id":113,"name":"Dish Soap","cents":125,"store":"Walmart / Dollar Tree","also":"dish detergent, dish liquid, dishwashing liquid, dawn, palmolive"},
+  {"id":114,"name":"Dishwasher Detergent","cents":150,"store":"Walmart / Dollar Tree","also":"cascade, dishwasher pods, dishwasher tabs"},
+  {"id":115,"name":"Clothes Detergent","cents":1000,"store":"Walmart / Dollar Tree","also":"laundry detergent, laundry soap, laundry pods, tide, purex, persil"},
+  {"id":116,"name":"Dryer Sheets","cents":400,"store":"Walmart / Dollar Tree","also":"bounce, fabric softener sheets"},
+  {"id":117,"name":"Air freshener","cents":150,"store":"Walmart / Dollar Tree","also":"febreze, glade"},
+  {"id":118,"name":"Cleanser","cents":150,"store":"Walmart / Dollar Tree","also":"comet, scouring powder"},
+  {"id":119,"name":"Kitchen & Bath Cleaner","cents":150,"store":"Walmart / Dollar Tree","also":"409, all purpose cleaner, bathroom cleaner, spray cleaner"},
+  {"id":120,"name":"Floor Cleaner","cents":150,"store":"Walmart / Dollar Tree","also":"pine sol"}
  ]
 }
