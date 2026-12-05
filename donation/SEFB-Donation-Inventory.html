@@ -1,0 +1,1890 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>SEFB Donation Inventory</title>
+<style>:root {
+  --ink: #16211b; --quiet: #46524a; --line: #c3cdc6; --bg: #f4f6f4; --card: #ffffff; --hover: #edf0ee;
+  --green: #1d6b3f; --green-dark: #14502e; --green-soft: #d9eee1; --red: #a3261d; --amber: #ffeeb5; --amber-line: #8a6400; --focus: #0b57d0;
+}
+* { box-sizing: border-box; }
+/* Nothing on a screen is smaller than this: 1rem is the smallest text size used anywhere below. */
+html { font-size: 20px; }
+body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.35; overflow-wrap: break-word; }
+h1 { font-size: 1.9rem; margin: 0 0 .4rem; }
+h2 { font-size: 1.35rem; margin: 0 0 .5rem; }
+p { margin: .45rem 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+.top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .25rem 1rem; background: var(--green-dark); color: #fff; }
+.brand { font-weight: 700; }
+.brand span { font-weight: 400; margin-left: .6rem; }
+.top .link { color: #fff; }
+.warning { margin: 0; padding: .5rem 1rem; background: var(--amber); border-bottom: 2px solid var(--amber-line); font-weight: 600; }
+.warning span { display: block; }
+
+main { max-width: 1500px; margin: 0 auto; padding: .6rem 1rem 1.2rem; }
+.screen.center { max-width: 820px; margin: 0 auto; text-align: center; padding-top: .8rem; }
+.lead { font-size: 1.15rem; }
+.quiet { color: var(--quiet); }
+.notice { background: var(--amber); border-left: 8px solid var(--amber-line); border-radius: .4rem; padding: .5rem .8rem; text-align: left; }
+.error { color: var(--red); font-weight: 600; margin: .25rem 0; }
+.error:empty { display: none; }
+.status { min-height: 1.4em; margin: 0 0 .3rem; }
+.added { color: var(--green-dark); font-weight: 600; }
+.text { max-width: 60rem; }
+.text h2 { margin-top: 1.1rem; }
+.text li { margin: .25rem 0; }
+
+button { font: inherit; cursor: pointer; border-radius: .5rem; border: 2px solid transparent; padding: .45rem 1rem; }
+button:disabled { cursor: default; opacity: .45; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, h1:focus-visible { outline: 4px solid var(--focus); outline-offset: 2px; }
+h1:focus { outline: none; }
+.primary { background: var(--green); color: #fff; font-weight: 700; }
+.primary:hover { background: var(--green-dark); }
+.secondary { background: var(--card); color: var(--ink); border-color: var(--line); }
+.secondary:hover:not(:disabled) { border-color: var(--quiet); }
+.danger { background: var(--card); color: var(--red); border-color: var(--red); }
+.link { background: none; border: 0; padding: .2rem .3rem; color: var(--green-dark); text-decoration: underline; }
+.big { font-size: 1.2rem; padding: .6rem 1.5rem; }
+.huge { font-size: 1.8rem; padding: .9rem 2.4rem; }
+#s-home button.huge, #s-home button.big, #s-finish button.huge { display: block; margin: .9rem auto; }
+#resume-btn .sub { display: block; font-size: 1rem; font-weight: 400; }
+
+label { display: block; font-weight: 600; margin: .5rem 0 .2rem; }
+label.inline { margin: 0; }
+label .quiet { font-weight: 400; }
+input[type=text], input[type=password], textarea { font: inherit; font-size: 1.25rem; padding: .45rem .6rem; border: 2px solid var(--quiet); border-radius: .5rem; width: 100%; background: #fff; color: var(--ink); }
+textarea { font-size: 1.1rem; resize: vertical; display: block; }
+.row { display: flex; gap: .6rem; align-items: center; margin: .45rem 0; }
+.row.end { justify-content: flex-end; }
+.row.mid { justify-content: center; }
+.row.wrap { flex-wrap: wrap; }
+.stack { text-align: left; max-width: 28rem; margin: 0 auto; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+#qty { width: 8rem; font-size: 1.6rem; text-align: center; }
+#admin-q { max-width: 26rem; }
+
+/* The donation: the running total and Finish never leave the window. */
+.bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .4rem .9rem; flex-wrap: wrap; padding: .3rem .9rem; margin-bottom: .6rem;
+  background: var(--green-soft); border: 1px solid var(--green); border-radius: .6rem; box-shadow: 0 2px 6px rgba(0, 0, 0, .18); }
+.total-label { font-weight: 700; font-size: 1.1rem; }
+.total-amount { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.bar #finish-btn { margin-left: auto; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.col { background: var(--card); border: 1px solid var(--line); border-radius: .8rem; padding: .8rem; min-width: 0; }
+@media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+
+#results { overflow-y: auto; border: 1px solid var(--line); border-radius: .5rem; }
+.result { display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; font-size: 1.15rem; padding: .5rem .8rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: #fff; color: var(--ink); }
+.result:last-child { border-bottom: 0; }
+/* The pointer resting on a row is not the row Enter chooses: the two never look alike. */
+.result:hover { background: var(--hover); }
+.result.active, .result.active:hover { background: var(--green-soft); box-shadow: inset 10px 0 0 var(--green); font-weight: 700; padding-left: 1.2rem; }
+.result .price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.results-note { margin: 0; padding: .4rem .8rem; background: var(--bg); color: var(--quiet); border-bottom: 1px solid var(--line); }
+.results-note.amber { background: var(--amber); color: var(--ink); font-weight: 600; }
+.fixes { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); background: #fff8dc; }
+.fix { flex: 1 1 14rem; display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; text-align: left; padding: .5rem .8rem; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: #fff8dc; color: var(--ink); }
+.fix:hover { background: var(--amber); }
+.fix-text { font-size: 1.25rem; font-weight: 700; text-decoration: underline; }
+.fix-hint { color: var(--quiet); white-space: nowrap; }
+/* Enter was pressed with several products listed: the line that says how to choose stands out. */
+#q-help.nudge { background: var(--amber); color: var(--ink); font-weight: 700; border-left: 8px solid var(--amber-line); border-radius: .3rem; padding: .2rem .5rem; }
+
+.pick-name { font-size: 1.6rem; font-weight: 700; margin: 0; }
+.pick-price { font-size: 1.2rem; margin: .2rem 0 .5rem; }
+
+.lines { list-style: none; margin: .3rem 0; padding: 0; }
+.lines li { padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.line-name { font-weight: 600; }
+.line-row { display: flex; align-items: center; gap: .4rem .8rem; flex-wrap: wrap; margin-top: .25rem; }
+.qty-ctl { display: inline-flex; align-items: center; gap: .3rem; }
+.qty-ctl button { width: 48px; height: 44px; padding: 0; font-weight: 700; font-size: 1.3rem; line-height: 1; }
+.line-qty { min-width: 2.8rem; text-align: center; font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.line-math { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.line-row [data-act=remove] { margin-left: auto; }
+
+.finish-total { font-size: 4rem; font-weight: 800; margin: 0; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--green-dark); }
+#s-finish .lead { margin: .2rem 0; }
+
+.table { width: 100%; border-collapse: collapse; margin: .7rem 0; }
+.table.narrow { margin: 1rem auto; text-align: left; }
+.table th { text-align: left; color: var(--quiet); border-bottom: 2px solid var(--line); padding: .35rem .4rem; }
+.table td { padding: .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table .also { color: var(--quiet); overflow-wrap: anywhere; }
+.table .acts { text-align: right; white-space: nowrap; }
+.table .acts button { margin: 0 0 .25rem .3rem; padding: .25rem .7rem; }
+#admin-table th:first-child { width: 30%; }
+@media (max-width: 1000px) { .table .acts { white-space: normal; } }
+.admin-head { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.admin-head h1 { margin: 0; }
+
+dialog { border: 0; border-radius: .8rem; padding: 1.1rem 1.2rem 0; width: min(36rem, 94vw); max-height: calc(100vh - 1rem); overflow: auto; color: var(--ink); box-shadow: 0 10px 40px rgba(0, 0, 0, .35); }
+dialog::backdrop { background: rgba(10, 20, 15, .55); }
+dialog p { font-size: 1.1rem; }
+#ask-text { white-space: pre-line; }
+dialog p.quiet, dialog p.error { font-size: 1rem; }
+dialog .stack { max-width: none; }
+dialog h2 { margin-bottom: .3rem; }
+/* The buttons of a dialog stay in view however short the window is. */
+.foot { position: sticky; bottom: 0; background: #fff; margin: 0; padding: .6rem 0 1.1rem; }
+
+#print-area { display: none; }
+@media print {
+  html { font-size: 12pt; }
+  body { background: #fff; }
+  body.print-job .no-print { display: none !important; }
+  body.print-job #print-area { display: block; }
+  .bar { position: static; box-shadow: none; }
+  #print-area h1 { font-size: 16pt; margin: 0; }
+  #print-area h2 { font-size: 13pt; margin: 10pt 0 2pt; }
+  #print-area p { margin: 2pt 0 8pt; }
+  #print-area .text { max-width: none; }
+  #print-area table { width: 100%; border-collapse: collapse; }
+  #print-area th { text-align: left; border-bottom: 1.5pt solid #000; padding: 3pt 4pt; font-size: 11pt; }
+  #print-area td { border-bottom: .5pt solid #888; padding: 3pt 4pt; font-size: 12pt; }
+  #print-area .num { text-align: right; white-space: nowrap; }
+  #print-area tr { break-inside: avoid; }
+  #print-area thead { display: table-header-group; }
+  #print-area tfoot td { font-weight: 700; border-top: 1.5pt solid #000; border-bottom: 0; font-size: 14pt; }
+  /* The price list: description and price, in two columns down the page. */
+  .plist { column-count: 2; column-gap: 28pt; }
+  .prow { display: flex; justify-content: space-between; gap: 10pt; padding: 2.5pt 0; border-bottom: .5pt solid #888; font-size: 12pt; break-inside: avoid; }
+}
+</style>
+</head>
+<body data-version="2.eab96c">
+<header class="top no-print">
+  <div class="brand">Strongsville Emergency Food Bank <span>Donation Inventory</span></div>
+  <button type="button" id="home-btn" class="link" hidden>Home</button>
+</header>
+<p id="no-start" class="warning no-print">If this message stays, the app could not start in this browser. Open this file with Microsoft Edge or Google Chrome.</p>
+<p id="warning" class="warning no-print" role="alert" hidden></p>
+
+<main class="no-print">
+  <!-- Home -->
+  <section id="s-home" class="screen center" hidden>
+    <h1>Donation Inventory</h1>
+    <p class="lead">Look up the standard price of donated items and total a donation.</p>
+    <p id="setup-notice" class="notice" hidden></p>
+    <p id="home-note" class="notice" role="status" hidden></p>
+    <button type="button" id="resume-btn" class="primary huge" hidden><span>Continue the donation in progress</span><span id="resume-info" class="sub"></span></button>
+    <button type="button" id="start-btn" class="primary huge">Start Donation</button>
+    <p id="home-last" hidden><span id="home-last-text"></span> <button type="button" id="home-last-show" class="link">Show it again</button></p>
+    <p class="quiet" id="home-list-info"></p>
+    <p><button type="button" id="admin-btn" class="link">Price list (administrators)</button> <button type="button" id="help-btn" class="link">Help</button></p>
+    <p class="quiet" id="home-version"></p>
+  </section>
+
+  <!-- Donation -->
+  <section id="s-donation" class="screen" hidden>
+    <div id="total-bar" class="bar">
+      <span class="total-label">Running total</span>
+      <span id="running-total" class="total-amount" aria-live="polite">$0.00</span>
+      <span id="running-count" class="total-count"></span>
+      <button type="button" id="finish-btn" class="primary big">Finish</button>
+    </div>
+    <div class="cols">
+      <div class="col lookup">
+        <h2 class="sr">Add an item</h2>
+        <p class="status"><span id="added" class="added" role="status" aria-live="polite"></span> <button type="button" id="undo-btn" class="link" hidden>Undo</button></p>
+        <div id="find">
+          <label for="q">Start typing the product name</label>
+          <div class="row">
+            <input id="q" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60" aria-controls="results" aria-describedby="q-help">
+            <button type="button" id="q-clear" class="secondary">Clear</button>
+          </div>
+          <p id="q-help" class="quiet" aria-live="polite">Click the product, or press ↓ to mark it, then Enter.</p>
+          <div id="results" role="listbox" aria-label="Products"></div>
+        </div>
+        <form id="pick" hidden novalidate>
+          <p class="quiet">Selected item</p>
+          <p id="pick-name" class="pick-name"></p>
+          <p id="pick-price" class="pick-price"></p>
+          <p id="pick-have" class="notice" hidden></p>
+          <label for="qty">Quantity: how many?</label>
+          <div class="row">
+            <input id="qty" type="text" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="qty-error">
+            <button type="submit" id="add-btn" class="primary big">Add</button>
+          </div>
+          <p id="qty-error" class="error" role="alert"></p>
+          <button type="button" id="pick-back" class="secondary">← Choose a different item</button>
+        </form>
+      </div>
+      <div class="col tally">
+        <h2>This donation</h2>
+        <ul id="lines" class="lines"></ul>
+        <p id="lines-empty" class="quiet">Nothing added yet.</p>
+        <p id="don-last" class="quiet" hidden><span id="don-last-text"></span> <button type="button" id="don-last-show" class="link">Show it again</button></p>
+        <div class="row end">
+          <button type="button" id="cancel-btn" class="secondary">Erase everything entered</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Finished -->
+  <section id="s-finish" class="screen center" hidden>
+    <h1 id="finish-title" tabindex="-1">Donation total</h1>
+    <p id="finish-total" class="finish-total"></p>
+    <p id="finish-count" class="lead"></p>
+    <p id="finish-record" class="lead">Record this total in the donation log.</p>
+    <button type="button" id="again-btn" class="primary huge">Start Donation</button>
+    <div class="row mid wrap">
+      <button type="button" id="finish-back" class="secondary">← Go back to this donation</button>
+      <button type="button" id="finish-print" class="secondary">Print this donation</button>
+    </div>
+    <table id="finish-lines" class="table narrow">
+      <thead><tr><th scope="col">Item</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Each</th><th scope="col" class="num">Total</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="finish-list" class="quiet"></p>
+  </section>
+
+  <!-- Administrator sign-in -->
+  <section id="s-login" class="screen center" hidden>
+    <h1 id="login-title">Administrator</h1>
+    <p id="login-lead" class="lead"></p>
+    <p id="login-first" class="notice" hidden>You should see this only when the app is first set up on this computer. If the food bank already uses it here, stop and tell an administrator: the saved price list and password are missing.</p>
+    <form id="login-form" class="stack" novalidate>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="off" maxlength="100">
+      <div id="pw2-wrap" hidden>
+        <label for="pw2">Type it again</label>
+        <input id="pw2" type="password" autocomplete="off" maxlength="100">
+      </div>
+      <p id="login-error" class="error" role="alert"></p>
+      <button type="submit" class="primary big" id="login-submit">Open the price list</button>
+    </form>
+    <p class="quiet" id="login-forgot">Forgot the password? The steps are in the administrators’ instructions (printed from the price list screen). Otherwise ask the person who set this app up.</p>
+  </section>
+
+  <!-- Administrator: the list -->
+  <section id="s-admin" class="screen" hidden>
+    <div class="admin-head">
+      <h1>Price list</h1>
+      <p class="quiet" id="admin-info"></p>
+    </div>
+    <p id="admin-backup" class="notice" hidden>The price list was changed since the last backup. Save a backup copy now, and keep it somewhere other than this computer.</p>
+    <div class="row wrap">
+      <button type="button" id="item-add" class="primary">Add an item</button>
+      <button type="button" id="list-print" class="secondary">Print the list</button>
+      <button type="button" id="list-backup" class="secondary">Save a backup copy</button>
+      <button type="button" id="list-restore" class="secondary">Load a backup copy</button>
+      <button type="button" id="list-csv" class="secondary">Make an Excel copy</button>
+      <button type="button" id="pw-change" class="secondary">Change password</button>
+      <button type="button" id="guide-btn" class="secondary">Instructions</button>
+      <button type="button" id="admin-lock" class="secondary">Lock and leave</button>
+      <input type="file" id="restore-file" accept=".json,application/json" hidden>
+    </div>
+    <div class="row">
+      <label for="admin-q" class="inline">Find</label>
+      <input id="admin-q" type="text" autocomplete="off" spellcheck="false" maxlength="60">
+    </div>
+    <p class="status"><span id="admin-status" class="added" role="status" aria-live="polite"></span> <button type="button" id="list-undo" class="link" hidden>Undo: bring back the list as it was</button></p>
+    <table id="admin-table" class="table">
+      <thead><tr><th scope="col">Description</th><th scope="col" class="num">Price</th><th scope="col">Store</th><th scope="col">Also found by</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="quiet"><button type="button" id="list-reset" class="link">Put back the starting list (<span id="reset-date"></span>)</button></p>
+  </section>
+
+  <!-- Administrators' instructions (reached from the price list only) -->
+  <section id="s-guide" class="screen" hidden>
+    <div class="row wrap">
+      <button type="button" id="guide-back" class="secondary">← Back to the price list</button>
+      <button type="button" id="guide-print" class="primary">Print these instructions</button>
+    </div>
+    <div id="guide-text" class="text">
+      <h1>Instructions for the administrators</h1>
+      <p>Keep a printed copy of this page in the office, not next to the donation computer.</p>
+      <h2>Where the price list is kept</h2>
+      <p>The price list, with every change you make, is kept by the web browser on this one computer. It is not on the internet and not in the app file. It can be lost if someone clears the browser’s history or “browsing data”, if the app is opened in a different browser or under a different Windows sign-in, or if the computer breaks. The app then shows the starting list again and says so on its first screen.</p>
+      <h2>Save a backup copy after every change</h2>
+      <ol>
+        <li>On the price list screen click <b>Save a backup copy</b>. The file goes to the Downloads folder.</li>
+        <li>Email that file to yourself, or copy it to a USB stick. A copy that stays on this computer does not help if the computer breaks.</li>
+        <li>To get the list back, on this or a new computer: open the app, open the price list, click <b>Load a backup copy</b> and choose the file. The file’s name holds the day and time it was saved. Before anything is replaced, the app says how the copy differs from the list on the computer and whether it is older.</li>
+      </ol>
+      <p>If the wrong copy was loaded, or the starting list was put back by mistake, click <b>Undo: bring back the list as it was</b>. It is offered until the next change to the list.</p>
+      <p>A printed price list is your paper backup. <b>Make an Excel copy</b> is for reading the list in Excel; it cannot be loaded back.</p>
+      <h2>Changing the list</h2>
+      <p><b>Add an item</b>, or <b>Change</b> / <b>Delete</b> beside an item. A donation already under way keeps the prices it was started with.</p>
+      <p>In “Also found by” type the other names people use for the item, separated by commas (for Jam: jelly, preserves, marmalade). Volunteers who type one of those words are shown the item. Add a brand only when it sells one kind of product (Jif for peanut butter). A brand that sells several kinds (Kraft) would bring the item up for all of them; volunteers who type the brand with the product (“Kraft mac and cheese”) are shown the product anyway. Misspellings do not need to be added: near spellings are corrected by the app.</p>
+      <h2>If the password is forgotten</h2>
+      <ol>
+        <li>Open the app. Click once in the address bar at the top of the browser, at the very end of the address.</li>
+        <li>Type <b>#reset-password</b> there and press Enter.</li>
+        <li>Answer <b>Yes, clear it</b>. The price list is kept. The next person to open the price list chooses a new password.</li>
+      </ol>
+      <p>The price list screen shows the day the password was set, so a change made by someone else can be noticed.</p>
+      <h2>A newer version of the app</h2>
+      <p>Put the new file where the old one was and delete the old one. In Microsoft Edge and Google Chrome the price list stays. Then check the version shown on the first screen. Save a backup copy first to be safe.</p>
+      <h2>This computer</h2>
+      <p id="guide-computer"></p>
+    </div>
+  </section>
+
+  <!-- Help for everyone -->
+  <section id="s-help" class="screen" hidden>
+    <div class="row"><button type="button" id="help-back" class="secondary">← Back</button></div>
+    <div class="text">
+      <h1>Help</h1>
+      <h2>Totalling a donation</h2>
+      <ol>
+        <li>Click <b>Start Donation</b>.</li>
+        <li>Start typing the product name. The list shows the products that begin with what you typed. Other names for a product and near spellings are understood too. Type what the product is (“green beans”), not only its brand.</li>
+        <li>Click the product (or press the ↓ key until it is marked, then Enter), type how many, and click <b>Add</b>. When only one product begins with what you typed, it is already marked and Enter chooses it.</li>
+        <li>Repeat for every product. The running total is always at the top.</li>
+        <li>Click <b>Finish</b> and record the total in the donation log. Then click <b>Start Donation</b> for the next one.</li>
+      </ol>
+      <p>A mistake can be taken back with <b>Undo</b>, with the − and + buttons, or with <b>Remove</b>. A quantity over 25 is asked about before it is added.</p>
+      <p>If a product is not on the price list, ask an administrator what to do.</p>
+      <h2>This computer</h2>
+      <p id="help-computer"></p>
+    </div>
+  </section>
+</main>
+
+<!-- Yes / No question -->
+<dialog id="ask" class="no-print">
+  <h2 id="ask-title"></h2>
+  <p id="ask-text"></p>
+  <div class="row end wrap foot">
+    <button type="button" id="ask-no" class="secondary big"></button>
+    <button type="button" id="ask-yes" class="primary big"></button>
+  </div>
+</dialog>
+
+<!-- Add or modify an item -->
+<dialog id="edit" class="no-print">
+  <form id="edit-form" class="stack" novalidate>
+    <h2 id="edit-title"></h2>
+    <label for="e-name">Description</label>
+    <input id="e-name" type="text" autocomplete="off" maxlength="80">
+    <p id="e-name-error" class="error" role="alert"></p>
+    <div class="pair">
+      <div>
+        <label for="e-price">Price for one ($)</label>
+        <input id="e-price" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+      </div>
+      <div>
+        <label for="e-store">Store <span class="quiet">(optional)</span></label>
+        <input id="e-store" type="text" autocomplete="off" maxlength="60" list="stores">
+        <datalist id="stores"></datalist>
+      </div>
+    </div>
+    <p id="e-price-error" class="error" role="alert"></p>
+    <label for="e-also">Also found by <span class="quiet">(optional)</span></label>
+    <textarea id="e-also" rows="2" maxlength="400" autocomplete="off" spellcheck="false" aria-describedby="e-also-help"></textarea>
+    <p id="e-also-help" class="quiet">Other names, brands and spellings people type for this item, separated by commas.</p>
+    <div class="row end foot">
+      <button type="button" id="edit-cancel" class="secondary big">Cancel</button>
+      <button type="submit" class="primary big">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Change password -->
+<dialog id="pwd" class="no-print">
+  <form id="pwd-form" class="stack" novalidate>
+    <h2>Change the administrator password</h2>
+    <label for="p-old">Current password</label>
+    <input id="p-old" type="password" autocomplete="off" maxlength="100">
+    <label for="p-new">New password</label>
+    <input id="p-new" type="password" autocomplete="off" maxlength="100">
+    <label for="p-new2">Type the new password again</label>
+    <input id="p-new2" type="password" autocomplete="off" maxlength="100">
+    <p id="pwd-error" class="error" role="alert"></p>
+    <div class="row end foot">
+      <button type="button" id="pwd-cancel" class="secondary big">Cancel</button>
+      <button type="submit" class="primary big">Change</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="print-area"></div>
+
+<script type="application/json" id="default-list">{"listDate":"2026-11-01","items":[{"id":1,"name":"Applesauce 24 oz","cents":282,"store":"Walmart","also":"musselmans"},{"id":2,"name":"Applesauce 48 oz","cents":324,"store":"Walmart","also":"musselmans"},{"id":3,"name":"Applesauce 6-pack 4 oz","cents":150,"store":"Dollar Tree","also":"musselmans, applesauce cups"},{"id":4,"name":"Applesauce 12-Squeeze Pouch","cents":650,"store":"Walmart","also":"musselmans, gogo squeez"},{"id":5,"name":"Applesauce 1-Squeeze Pouch","cents":50,"store":"Walmart","also":"musselmans, gogo squeez"},{"id":6,"name":"Bakery - small","cents":400,"store":"Donated","also":"donuts, doughnuts, cake, pie, muffins, cupcakes, pastry, pastries"},{"id":7,"name":"Bakery - large","cents":500,"store":"Donated","also":"donuts, doughnuts, cake, pie, muffins, cupcakes, pastry, pastries"},{"id":8,"name":"Bakery (box/bag)- Large","cents":500,"store":"Walmart","also":"cake mix, brownie mix, muffin mix, baking mix, bisquick, jiffy"},{"id":9,"name":"Bakery (box/bag) - medium","cents":300,"store":"","also":"cake mix, brownie mix, muffin mix, baking mix, bisquick, jiffy"},{"id":10,"name":"Bakery (box/bag) - small","cents":150,"store":"Walmart","also":"cake mix, brownie mix, muffin mix, baking mix, bisquick, jiffy"},{"id":11,"name":"Bakery (Jell-O /Pudding Mix) 3 oz","cents":98,"store":"Walmart","also":"jello, gelatin"},{"id":12,"name":"Beans - misc - 15 oz","cents":92,"store":"Walmart","also":"kidney beans, black beans, pinto beans, garbanzo beans, chickpeas, baked beans, refried beans, chili beans, navy beans, lima beans"},{"id":13,"name":"Biscuits - bag","cents":100,"store":"Donated","also":""},{"id":14,"name":"Bread or Buns","cents":200,"store":"Donated","also":"hamburger buns, hot dog buns, rolls, schwebels"},{"id":15,"name":"Bread","cents":148,"store":"Grocery Outlet","also":"loaf, schwebels, wonder"},{"id":16,"name":"Beef Stew (Generic) 15 oz","cents":125,"store":"Dollar Tree","also":""},{"id":17,"name":"Beef Stew (Dinty Moore) 15 oz","cents":297,"store":"Walmart","also":""},{"id":18,"name":"Beef Stew (Dinty Moore) 20 oz","cents":359,"store":"Walmart","also":""},{"id":19,"name":"Bagels","cents":300,"store":"Donated","also":""},{"id":20,"name":"Butter - Case 4/1lb packs","cents":999,"store":"Costco","also":""},{"id":21,"name":"Carrots 1 lb","cents":132,"store":"Walmart","also":""},{"id":22,"name":"Cereal - family -18-24oz","cents":282,"store":"Walmart","also":"cheerios, frosted flakes, corn flakes, raisin bran, lucky charms, rice krispies, froot loops, chex, cinnamon toast crunch, honey bunches of oats, malt o meal, serial"},{"id":23,"name":"Cereal - small 8-12oz","cents":187,"store":"Walmart","also":"cheerios, frosted flakes, corn flakes, raisin bran, lucky charms, rice krispies, froot loops, chex, cinnamon toast crunch, honey bunches of oats, malt o meal, serial"},{"id":24,"name":"Cheese - American 16 slices","cents":198,"store":"Walmart","also":"kraft singles, sliced cheese"},{"id":25,"name":"Cheese - American 24 slices","cents":248,"store":"Walmart","also":"kraft singles, sliced cheese"},{"id":26,"name":"Cheese - shredded 16 oz bag","cents":378,"store":"Walmart","also":"shredded mozzarella, shredded cheddar"},{"id":27,"name":"Cheese - Shredded Bag 8 oz","cents":197,"store":"Walmart","also":"shredded mozzarella, shredded cheddar"},{"id":28,"name":"Chicken - can - 12.5 oz","cents":224,"store":"Walmart","also":"canned chicken, chunk chicken"},{"id":29,"name":"Chicken Thighs 6/1lb","cents":1750,"store":"Costco","also":""},{"id":30,"name":"Chicken Nugget","cents":400,"store":"Donated","also":""},{"id":31,"name":"Condiment","cents":300,"store":"Donated","also":"ketchup, catsup, mustard, mayo, mayonnaise, relish, salad dressing, bbq sauce, barbecue sauce, hot sauce, soy sauce, hellmanns, miracle whip"},{"id":32,"name":"Corn - 15 oz can","cents":76,"store":"Walmart","also":"sweet corn, creamed corn, whole kernel corn"},{"id":33,"name":"Corn - 29 oz can","cents":116,"store":"Walmart","also":"sweet corn, creamed corn, whole kernel corn"},{"id":34,"name":"Eggs - 18","cents":397,"store":"Walmart","also":""},{"id":35,"name":"Eggs - 12dz Large","cents":167,"store":"Walmart","also":""},{"id":36,"name":"Eggs - 12dz Medium","cents":99,"store":"Marc's","also":""},{"id":37,"name":"Fish (Tilapia) 2lb bag","cents":887,"store":"Walmart","also":"frozen fish, fish fillets, tilapia fillets"},{"id":38,"name":"Fruit 15 oz can","cents":125,"store":"Dollar Tree","also":"canned fruit, peaches, pears, pineapple, fruit cocktail, mandarin oranges, mixed fruit, apricots"},{"id":39,"name":"Fruit 20 oz can","cents":162,"store":"Walmart","also":"canned fruit, peaches, pears, pineapple, fruit cocktail, mandarin oranges, mixed fruit, apricots"},{"id":40,"name":"Green Beans - 15 oz can","cents":76,"store":"Walmart","also":"french cut, string beans"},{"id":41,"name":"Green Beans 28 oz can","cents":137,"store":"Walmart","also":"french cut, string beans"},{"id":42,"name":"Ground Beef - 80/20 1lb","cents":399,"store":"Grocery Outlet","also":"hamburger, hamburger meat, ground chuck"},{"id":43,"name":"Hot Dogs (Beef) 10 ct","cents":425,"store":"Walmart","also":"franks, wieners, weiners, hebrew national"},{"id":44,"name":"Hot Dogs (Turkey & Pork) 10 ct.","cents":287,"store":"Walmart","also":"franks, wieners, weiners, hebrew national"},{"id":45,"name":"Jam - regular 30-32 oz","cents":274,"store":"Walmart","also":"jelly, preserves, marmalade, grape jelly, strawberry jam"},{"id":46,"name":"Jam -small - 18 oz","cents":198,"store":"Walmart","also":"jelly, preserves, marmalade, grape jelly, strawberry jam"},{"id":47,"name":"Juice 64 oz","cents":125,"store":"Dollar Tree","also":"apple juice, orange juice, grape juice, cranberry juice, old orchard, juicy juice"},{"id":48,"name":"Large Potato/Rice","cents":172,"store":"Walmart","also":"instant potatoes, mashed potatoes, idahoan"},{"id":49,"name":"Large Snack","cents":300,"store":"Donated","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":50,"name":"Macaroni and Cheese 7.25 oz box","cents":88,"store":"Walmart","also":"mac n cheese, kraft dinner"},{"id":51,"name":"Milk 1/2 gallon","cents":229,"store":"Walmart","also":"half gallon"},{"id":52,"name":"Milk Gallon","cents":349,"store":"Walmart","also":""},{"id":53,"name":"Mixed Vegetables 15 oz can","cents":76,"store":"Walmart","also":"peas, sweet peas, mixed veggies, veg all"},{"id":54,"name":"Oatmeal 1-1.5 oz packets","cents":187,"store":"Walmart","also":"oats, quaker oats, instant oatmeal"},{"id":55,"name":"Oatmeal container 18 oz","cents":266,"store":"Walmart","also":"oats, quaker oats"},{"id":56,"name":"Oatmeal container 42 oz","cents":418,"store":"Walmart","also":"oats, quaker oats"},{"id":57,"name":"Onions 3 lb bag","cents":379,"store":"Giant Eagle","also":""},{"id":58,"name":"Pasta 16 oz","cents":98,"store":"Walmart","also":"spaghetti, noodles, macaroni, elbow macaroni, penne, rotini, linguine, fettuccine, lasagna noodles, egg noodles, angel hair, ziti, pasta shells, dry pasta, ronzoni, muellers, san giorgio, creamette"},{"id":59,"name":"Pasta 32 oz","cents":192,"store":"Walmart","also":"spaghetti, noodles, macaroni, elbow macaroni, penne, rotini, linguine, fettuccine, lasagna noodles, egg noodles, angel hair, ziti, pasta shells, dry pasta, ronzoni, muellers, san giorgio, creamette"},{"id":60,"name":"Pasta sauce - large 45 oz","cents":298,"store":"Walmart","also":"spaghetti sauce, tomato sauce, marinara, alfredo, prego, ragu, classico"},{"id":61,"name":"Pasta sauce - med - 24-29 oz","cents":148,"store":"Walmart","also":"spaghetti sauce, tomato sauce, marinara, alfredo, prego, ragu, classico"},{"id":62,"name":"Pasta sauce - small - 15 oz","cents":108,"store":"Walmart","also":"spaghetti sauce, tomato sauce, marinara, alfredo, prego, ragu, classico"},{"id":63,"name":"Peanut Butter - large - 50-65 oz","cents":647,"store":"Walmart","also":"pb, jif, jiff, skippy, peter pan"},{"id":64,"name":"Peanut Butter - med -28- 40 oz","cents":398,"store":"Walmart","also":"pb, jif, jiff, skippy, peter pan"},{"id":65,"name":"Peanut Butter -small -16 oz","cents":194,"store":"Walmart","also":"pb, jif, jiff, skippy, peter pan"},{"id":66,"name":"Pork and Beans 15 oz can","cents":86,"store":"Walmart","also":"baked beans, van camps"},{"id":67,"name":"Pork and Beans 28 oz can","cents":194,"store":"Walmart","also":"baked beans, van camps"},{"id":68,"name":"Potatoes 5 lb bag","cents":394,"store":"Walmart","also":"russet"},{"id":69,"name":"Ramen Noodles 3oz","cents":30,"store":"Walmart","also":"maruchan, top ramen, nissin, cup noodles, cup of noodles, instant noodles"},{"id":70,"name":"Ravioli 15oz can","cents":148,"store":"Walmart","also":"chef boyardee"},{"id":71,"name":"Beef-a-Roni 15oz can","cents":148,"store":"Walmart","also":"chef boyardee"},{"id":72,"name":"Side Dish (Box or Bag) Large","cents":300,"store":"Walmart","also":"stuffing, stove top, rice a roni, pasta roni, knorr, hamburger helper, tuna helper, scalloped potatoes, au gratin, rice mix"},{"id":73,"name":"Side Dish (Box or Bag) Medium","cents":200,"store":"Walmart","also":"stuffing, stove top, rice a roni, pasta roni, knorr, hamburger helper, tuna helper, scalloped potatoes, au gratin, rice mix"},{"id":74,"name":"Side Dish (Box or Bag) Small","cents":100,"store":"Walmart","also":"stuffing, stove top, rice a roni, pasta roni, knorr, hamburger helper, tuna helper, scalloped potatoes, au gratin, rice mix"},{"id":75,"name":"Snacks Individual","cents":25,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":76,"name":"Snacks Small","cents":200,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":77,"name":"Snacks Medium","cents":300,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":78,"name":"Snacks Large","cents":400,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":79,"name":"Snacks Xlarge","cents":500,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":80,"name":"Soup - (Broth-based) 32 oz carton","cents":86,"store":"Walmart","also":"chicken broth, beef broth, vegetable broth, stock"},{"id":81,"name":"Soup - Chunky 18.8 oz","cents":248,"store":"Walmart","also":""},{"id":82,"name":"Soup - Cream - 10.75 oz can","cents":70,"store":"Walmart","also":"cream of mushroom, cream of chicken, cream of celery"},{"id":83,"name":"Soup - (Chicken/-or-Tomato) Large","cents":172,"store":"Walmart","also":""},{"id":84,"name":"Soup - (Cream-based) 10.75 oz can","cents":86,"store":"Walmart","also":"cream of mushroom, cream of chicken, cream of celery"},{"id":85,"name":"Soup - Progresso - 19 oz","cents":238,"store":"Walmart","also":""},{"id":86,"name":"Soup - (Tomato-based) - 10.75 oz can","cents":86,"store":"Walmart","also":""},{"id":87,"name":"Spaghetti & Meatballs 15oz","cents":148,"store":"Walmart","also":"chef boyardee"},{"id":88,"name":"Spaghetti-O's 15 oz","cents":149,"store":"Walmart","also":""},{"id":89,"name":"Raisins (Craisins)","cents":150,"store":"Dollar Tree","also":"dried cranberries, sun maid"},{"id":90,"name":"Tuna 12 oz can","cents":238,"store":"Walmart","also":"tuna fish, chicken of the sea"},{"id":91,"name":"Tuna 5 oz can","cents":98,"store":"Walmart","also":"tuna fish, chicken of the sea"},{"id":92,"name":"Yogurt 32 oz","cents":276,"store":"Walmart","also":"yoplait, dannon, chobani"},{"id":93,"name":"Shampoo","cents":150,"store":"Walmart / Dollar Tree","also":"head and shoulders"},{"id":94,"name":"Conditioner","cents":150,"store":"Walmart / Dollar Tree","also":"hair conditioner"},{"id":95,"name":"Bar of Soap","cents":100,"store":"Walmart / Dollar Tree","also":"zest"},{"id":96,"name":"Body Wash","cents":250,"store":"Walmart / Dollar Tree","also":"shower gel"},{"id":97,"name":"Hand (Liquid) Soap","cents":125,"store":"Walmart / Dollar Tree","also":""},{"id":98,"name":"Lotion","cents":300,"store":"Walmart / Dollar Tree","also":"jergens, moisturizer"},{"id":99,"name":"First Aid Products","cents":125,"store":"Walmart / Dollar Tree","also":"band aids, bandaids, bandages, gauze, neosporin"},{"id":100,"name":"OTC Medicine","cents":400,"store":"Walmart / Dollar Tree","also":"over the counter, tylenol, advil, aspirin, ibuprofen, cough drops, cough syrup, cold medicine, pain reliever, tums, pepto"},{"id":101,"name":"Kleenex","cents":125,"store":"Walmart / Dollar Tree","also":"tissue, tissues, facial tissue, puffs"},{"id":102,"name":"Paper Towel","cents":100,"store":"Walmart / Dollar Tree","also":"bounty, viva, brawny, sparkle"},{"id":103,"name":"Toilet Paper /Roll","cents":50,"store":"Amazon","also":"tp, toilet tissue, bath tissue, bathroom tissue, toilet rolls, charmin, angel soft, quilted northern"},{"id":104,"name":"Toilet Paper 6 Pack","cents":999,"store":"Giant Eagle","also":"tp, toilet tissue, bath tissue, bathroom tissue, toilet rolls, charmin, angel soft, quilted northern"},{"id":105,"name":"Toothbrush","cents":97,"store":"Walmart / Dollar Tree","also":""},{"id":106,"name":"Toothpaste","cents":150,"store":"Walmart / Dollar Tree","also":"aquafresh, sensodyne"},{"id":107,"name":"Floss","cents":125,"store":"Walmart / Dollar Tree","also":"dental floss"},{"id":108,"name":"Mouthwash","cents":198,"store":"Walmart / Dollar Tree","also":"mouth rinse, listerine, scope"},{"id":109,"name":"Shaving Cream","cents":200,"store":"Walmart / Dollar Tree","also":"shave gel, shave cream, barbasol"},{"id":110,"name":"Razors","cents":40,"store":"Walmart / Dollar Tree","also":"schick"},{"id":111,"name":"Deodorant","cents":125,"store":"Walmart / Dollar Tree","also":"antiperspirant, secret, degree, speed stick"},{"id":112,"name":"Wipes","cents":125,"store":"Walmart / Dollar Tree","also":""},{"id":113,"name":"Dish Soap","cents":125,"store":"Walmart / Dollar Tree","also":"dish detergent, dish liquid, dishwashing liquid, dawn, palmolive"},{"id":114,"name":"Dishwasher Detergent","cents":150,"store":"Walmart / Dollar Tree","also":"cascade, dishwasher pods, dishwasher tabs"},{"id":115,"name":"Clothes Detergent","cents":1000,"store":"Walmart / Dollar Tree","also":"laundry detergent, laundry soap, laundry pods, tide, purex, persil"},{"id":116,"name":"Dryer Sheets","cents":400,"store":"Walmart / Dollar Tree","also":"bounce, fabric softener sheets"},{"id":117,"name":"Air freshener","cents":150,"store":"Walmart / Dollar Tree","also":"febreze, glade"},{"id":118,"name":"Cleanser","cents":150,"store":"Walmart / Dollar Tree","also":"comet, scouring powder"},{"id":119,"name":"Kitchen & Bath Cleaner","cents":150,"store":"Walmart / Dollar Tree","also":"409, all purpose cleaner, bathroom cleaner, spray cleaner"},{"id":120,"name":"Floor Cleaner","cents":150,"store":"Walmart / Dollar Tree","also":"pine sol"}]}</script>
+<script>// Donation Inventory: the rules of the app, with no screen code, so they can be tested on their own.
+// Loaded as a plain script in the page (window.SFBCore) and as a module in the tests.
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.SFBCore = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  const CONFIRM_OVER = 25;        // a quantity above this is confirmed with the user
+  const MAX_QTY = 9999;
+  const MAX_CENTS = 99999999;
+  const PRICE_ASK_OVER = 2500;    // a price above $25.00 (or of $0.00) is confirmed with the administrator
+  const ALSO_MAX = 400;
+
+  /** Lower case, single spaces: "  Cereal -  Family " -> "cereal - family". */
+  function norm(s) {
+    return String(s == null ? "" : s).toLowerCase().replace(/\s+/g, " ").trim();
+  }
+
+  /** As norm, with punctuation read as spaces: "Cereal - family -18-24oz" -> "cereal family 18 24oz". */
+  function loose(s) {
+    return norm(s).replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  }
+
+  const order = new Intl.Collator("en", { numeric: true });
+  /** Alphabetical, numbers read as numbers: "Corn - 15 oz can" before "Corn - 29 oz can", "Applesauce 6-pack" before "Applesauce 24 oz". */
+  function sortItems(items) {
+    return items.map((it) => ({ it, k: loose(it.name) })).sort((a, b) => order.compare(a.k, b.k) || order.compare(a.it.name, b.it.name)).map((x) => x.it);
+  }
+
+  // ---- lookup -------------------------------------------------------------------------------------------------
+  // What the volunteer sees for what has been typed, in this order (docs/DECISIONS.md 2026-12-05, second entry):
+  //   starts  : names that BEGIN with the entry. The specification's rule; nothing else is ever mixed into it.
+  //   others  : every typed word is a word of the name or one of the item's "also found by" words, in any order.
+  //   fixes   : only when both are empty: the same after correcting a likely misspelling ("Did you mean").
+  //   closest : only when all three are empty: items named by some of the words, the rest ignored
+  //             ("kroger green beans": the brand is not in the list, the green beans are).
+  // Nothing here chooses an item: the screen offers rows and the volunteer picks one.
+
+  /** Words that say nothing about the product; ignored when anything else was typed. */
+  const STOP = new Set("a an and or of the with in n for great value brand walmart equate".split(" "));
+  /** Words of size and packing: they tell items of one family apart, they do not say what the product is. */
+  const SIZE = new Set("gallon large small medium med xlarge case pack packs roll container box bag can carton jar bottle individual regular family misc packets slices".split(" "));
+  /**
+   * Things people donate that are correctly spelled and are not misspellings of anything: a word here is never
+   * "corrected" into a product of the list (flour is not floor, beer is not beef). It only stops a guess: when the
+   * list has an item or an "also found by" word for it, that match comes first and this list is never consulted.
+   */
+  const OTHER = ("flour, sugar, coffee, tea, salt, pepper, spice, spices, seasoning, oil, vinegar, shortening, yeast, cocoa, honey, syrup, molasses, " +
+    "beer, wine, liquor, soda, pop, cola, water, lemonade, sardines, salmon, spam, ham, bacon, sausage, steak, ribs, roast, lamb, shrimp, crab, " +
+    "crackers, saltines, cookies, candy, sweets, chocolate, gum, mints, brownies, pancake, pancakes, waffles, grits, cornmeal, tortillas, croutons, " +
+    "pickles, olives, salsa, gravy, bouillon, tomatoes, beets, spinach, sauerkraut, mushrooms, asparagus, pumpkin, yams, lentils, " +
+    "peanuts, almonds, cashews, walnuts, nuts, seeds, popsicles, margarine, creamer, formula, diapers, litter, batteries, foil, napkins, plates, cups, " +
+    "utensils, forks, spoons, straws, sponges, bleach, pads, tampons, sunscreen, chapstick, perfume, cologne, comb, brush, socks, gloves, blanket, " +
+    "sour cream, cream cheese, cottage cheese, ice cream, whipped cream, baby food, pet food, dog food, cat food, cat litter, bird seed, tomato paste, " +
+    "sweet potatoes, pork chops, pop tarts, rice cakes, taco shells, trash bags, garbage bags, sandwich bags, paper plates, plastic cups, light bulbs, " +
+    "cotton balls, hair spray, hair gel, nail polish, pull ups, corn starch, cornstarch, baking soda, baking powder, olive oil").split(", ");
+
+  /** Spellings brought to the list's own. */
+  const SAME = { ounce: "oz", ounces: "oz", pound: "lb", pounds: "lb", lbs: "lb", canned: "can", cans: "can", dozen: "dz", count: "ct" };
+
+  /** The words of a text. "15oz" -> 15, oz; "12.5" and "1/2" stay whole; "0z" (a zero) is read as oz. */
+  function words(s) {
+    const t = norm(s).replace(/['’]/g, "").replace(/\b0z\b/g, "oz").replace(/(\d)([a-z])/g, "$1 $2").replace(/([a-z])(\d)/g, "$1 $2");
+    return (t.match(/\d+(?:[./]\d+)?|[a-z]+/g) || []).map((w) => SAME[w] || w);
+  }
+
+  /** Singular form, for comparing whole words: beans -> bean, peaches -> peach, potatoes -> potato. */
+  function stem(w) {
+    if (w.length > 4 && /(ch|sh|ss|x|o)es$/.test(w)) return w.slice(0, -2);
+    if (w.length > 3 && /[^s]s$/.test(w)) return w.slice(0, -1);
+    return w;
+  }
+  const same = (a, b) => a === b || stem(a) === stem(b);
+
+  /**
+   * Edits from a to b: a letter added, dropped or changed, or two neighbours swapped, count 1 each.
+   * With `start`, also the edits to the beginning of b (the word is still being typed).
+   */
+  function edits(a, b, max, start) {
+    const n = a.length, m = Math.min(b.length, n + max);
+    let prev2 = null, prev = Array.from({ length: m + 1 }, (_, j) => j), cur;
+    for (let i = 1; i <= n; i++) {
+      cur = [i];
+      for (let j = 1; j <= m; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], prev2[j - 2] + 1);
+      }
+      prev2 = prev; prev = cur;
+    }
+    const whole = b.length <= m ? prev[b.length] : max + 1;
+    return Math.min(whole, start && n >= 5 ? Math.min.apply(null, prev.slice(Math.max(0, n - max))) : max + 1);
+  }
+
+  /**
+   * 0 when t is not a likely misspelling of w, otherwise the number of edits.
+   * Words under 4 letters and numbers are never corrected; 4 to 7 letters allow one edit, 8 or more allow two;
+   * the first letter must be right in a word under 5 letters and whenever two edits are needed.
+   */
+  function near(t, w, start, cap) {
+    if (t.length < 4 || w.length < 4 || /\d/.test(t + w)) return 0;
+    const max = Math.min(cap || 2, t.length >= 8 ? 2 : 1), d = edits(t, w, max, start);
+    return d > max || ((t.length < 5 || d === 2) && t[0] !== w[0]) ? 0 : d;
+  }
+
+  const indexed = new WeakMap();
+  function index(it) {
+    const had = indexed.get(it);
+    if (had && had.of === it.name + "\n" + (it.also || "")) return had;
+    const name = words(it.name), joined = [];
+    for (const c of norm(it.name).replace(/['’]/g, "").match(/[a-z]+(?:-[a-z]+)+/g) || []) joined.push({ w: c.replace(/-/g, ""), at: c.indexOf("-") });   // Beef-a-Roni -> beefaroni
+    for (let i = 0; i + 1 < name.length; i++) if (/^[a-z]+$/.test(name[i] + name[i + 1])) joined.push({ w: name[i] + name[i + 1], at: name[i].length });    // Paper Towel -> papertowel
+    const phrases = String(it.also || "").split(",").map((p) => words(p).filter((w) => !STOP.has(w))).filter((p) => p.length);
+    const ranges = [];
+    String(it.name).replace(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/g, (all, lo, hi) => { if (+lo < +hi) ranges.push([+lo, +hi]); return all; });
+    // What the item IS, without sizes and remarks: "Green Beans - 15 oz can" -> green, beans; "Hand (Liquid) Soap" -> hand, soap;
+    // "Milk Gallon" -> milk. A name that offers a choice is each of them: "Large Potato/Rice" -> potato | rice; "Bread or Buns" -> bread | buns.
+    const heads = String(it.name).replace(/\([^)]*\)/g, " ").split(/\s-|-\s|\d/)[0].split(/\/|\sor\s/i)
+      .map((part) => words(part).filter((w) => !STOP.has(w) && !SIZE.has(w))).filter((h) => h.length);
+    const head = [].concat.apply([], heads), lasts = new Set(heads.map((h) => h[h.length - 1]));
+    // Short pieces of a hyphenated name ("jell" of Jell-O, "roni" of Beef-a-Roni) are not words anyone means: never offered as a correction
+    const pieces = new Set();
+    for (const c of norm(it.name).replace(/['’]/g, "").match(/[a-z]+(?:-[a-z]+)+/g) || []) for (const w of c.split("-")) if (w.length < 5) pieces.add(w);
+    const ix = { of: it.name + "\n" + (it.also || ""), name, joined, phrases, ranges, head, heads, lasts, pieces };
+    indexed.set(it, ix);
+    return ix;
+  }
+
+  /**
+   * A typed word against a word of the name, as the same word. A plural names the thing itself, so a typed plural
+   * fits a singular only when that word is what the item is ("soups" is Soup; "peanuts" is not Peanut Butter).
+   */
+  function sameIn(x, t, ix) {
+    if (x === t) return true;
+    if (stem(x) !== stem(t)) return false;
+    return t.length <= x.length || !ix.head.length || ix.lasts.has(x) || !ix.head.includes(x);
+  }
+
+  /** How a typed word fits the item's NAME: c 3 = one of its words (whole, or its beginning), 1 = a likely misspelling, 0 = no. */
+  function fitName(t, ix, last, opt, pair) {
+    const num = /^\d/.test(t);
+    const whole = ix.name.find((x) => sameIn(x, t, ix));
+    if (whole) return { c: 3, w: whole, d: 0, whole: true };
+    const w = ix.name.find((x) => (num ? last : t.length >= 2 || last) && x.startsWith(t)) || ix.joined.find((x) => same(x.w, t) || (t.length >= x.at + 2 && x.w.startsWith(t)));
+    if (w) return { c: 3, w: w.w || w, d: 0 };
+    if (num) return ix.ranges.some((r) => +t >= r[0] && +t <= r[1]) ? { c: 3, w: t, d: 0 } : { c: 0 };   // "20" fits "18-24oz"; a number is never corrected
+    let best = { c: 0 };
+    if (opt.fuzzy !== false) {
+      for (const x of ix.name) {
+        if (ix.pieces.has(x) || stem(x) === stem(t)) continue;       // not a piece of a name, and not a plural the rule above refused
+        const d = near(t, x, !pair);
+        if (d && (!best.c || d < best.d)) best = { c: 1, w: x, d };
+      }
+      for (const x of ix.joined) { const d = near(t, x.w, false, pair ? 1 : 2); if (d && (!best.c || d < best.d)) best = { c: 1, w: x.w, d }; }
+    }
+    return best;
+  }
+
+  /**
+   * How a typed word fits one "also found by" word: 2 = that word, whole (never its beginning: "jiff" is not "jiffy",
+   * "glad" is not "glade"), 1 = a likely misspelling of it.
+   */
+  function fitAlso(t, w, opt) {
+    if (same(w, t)) return { c: 2, w, d: 0 };
+    const d = opt.fuzzy === false ? 0 : near(t, w, false);
+    return d ? { c: 1, w, d, also: true } : { c: 0 };
+  }
+
+  /** Every typed word against one item. An "also" phrase counts only when ALL of its words were typed ("soda" alone is not "soda crackers"). */
+  function fitItem(toks, ix, opt) {
+    const exact = { fuzzy: false }, keep = opt.keep || [];             // keep[i]: word i is never corrected
+    const end = toks.length - 1, fits = toks.map((t, i) => fitName(t, ix, i === end, keep[i] ? exact : opt));
+    for (let i = 0; i < end; i++) {                                    // "tooth brush" -> Toothbrush, "apple sauce" -> Applesauce
+      if (!/^[a-z]+$/.test(toks[i] + toks[i + 1])) continue;
+      const j = fitName(toks[i] + toks[i + 1], ix, i + 1 === end, keep[i] || keep[i + 1] ? exact : opt, true);
+      if (j.c > Math.min(fits[i].c, fits[i + 1].c) && (j.c > 1 || Math.min(toks[i].length, toks[i + 1].length) >= 3)) { fits[i] = j; fits[i + 1] = j; i++; }
+    }
+    let phrase = false;
+    for (const p of ix.phrases) {
+      const m = p.map((w) => toks.map((t, i) => Object.assign({ i }, fitAlso(t, w, keep[i] ? exact : opt))).sort((a, b) => b.c - a.c)[0]);
+      if (!m.every((x) => x.c)) continue;
+      if (m.every((x) => x.c === 2)) phrase = true;
+      for (const x of m) if (x.c > fits[x.i].c) fits[x.i] = x;
+    }
+    return { fits, phrase };
+  }
+
+  const otherOne = new Set(), otherMany = [];
+  for (const p of OTHER) { const w = words(p).map(stem); if (w.length === 1) otherOne.add(w[0]); else otherMany.push(w); }
+  /** For each typed word: true when it is (part of) a product that is known not to be a misspelling. */
+  function known(toks) {
+    const st = toks.map(stem), keep = st.map((w) => otherOne.has(w));
+    for (const p of otherMany) for (let i = 0; i + p.length <= st.length; i++) if (p.every((w, j) => st[i + j] === w)) for (let j = 0; j < p.length; j++) keep[i + j] = true;
+    return keep;
+  }
+
+  /**
+   * What to show for an entry:
+   *   { starts, others, fixes: [{ text, items }], closest, ignored, unlisted, digits }
+   * ignored: with `closest`, the typed words the list does not know; unlisted: typed words known to be other products.
+   */
+  function search(items, typed) {
+    const sorted = sortItems(items), q = norm(typed), lq = loose(typed);
+    const out = { starts: [], others: [], fixes: [], closest: [], ignored: [], unlisted: [], digits: /^[\d\s./-]+$/.test(q) };
+    if (!q) { out.starts = sorted; return out; }
+    const all = words(typed), kept = all.filter((w) => !STOP.has(w)), toks = kept.length ? kept : all;   // "or" alone is still a word
+    const rest = [];
+    for (const it of sorted) {
+      const n = norm(it.name), ln = loose(it.name);
+      if (n.startsWith(q) || (lq && ln.startsWith(lq))) out.starts.push(it);                   // the specification's rule, unchanged
+      else rest.push(it);
+    }
+    if (lq.length < 2 || !toks.length) return out;
+    const byKey = (a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1];
+    // First the certain matches. Misspellings are looked for only when there are none (a guess never sits beside a match).
+    const others = [];
+    rest.forEach((it, i) => {
+      const worst = Math.min.apply(null, fitItem(toks, index(it), { fuzzy: false }).fits.map((f) => f.c));
+      if (worst >= 2) others.push({ it, key: [3 - worst, i] });
+    });
+    out.others = others.sort(byKey).map((x) => x.it);
+    if (out.starts.length || out.others.length) return out;
+    const keep = known(toks), fixes = new Map(), closest = [], found = toks.map(() => false);
+    out.unlisted = toks.filter((w, i) => keep[i]);
+    const elsewhere = keep.every(Boolean);
+    rest.forEach((it, i) => {
+      const ix = index(it), r = fitItem(toks, ix, { keep }), fits = r.fits;
+      if (Math.min.apply(null, fits.map((f) => f.c)) === 1) {
+        let k = 0;                                     // the entry as typed, with only the misspelled words replaced
+        const said = all.map((w) => (kept.length && STOP.has(w) ? w : fits[k].c === 1 ? fits[k++].w : toks[k++]));
+        const text = said.filter((w, j) => w !== said[j - 1]).join(" "), d = fits.reduce((sum, f) => sum + (f.d || 0), 0);
+        const brand = fits.some((f) => f.c === 1 && f.also) ? 1 : 0;      // a correction to a word of a name comes before one to a brand
+        if (!fixes.has(text)) fixes.set(text, { text, d, brand, items: [] });
+        const f = fixes.get(text);
+        f.brand = Math.min(f.brand, brand);
+        f.items.push(it);
+      } else {
+        const got = fits.filter((f) => f.whole).map((f) => f.w);
+        if (elsewhere) return;                         // the whole entry is another product ("rice cakes"): nothing of the list is "close"
+        if (r.phrase || ix.heads.some((h) => h.every((x) => got.some((w) => same(w, x))))) closest.push({ it, fits, key: [-fits.filter((f) => f.c >= 2).length, i] });
+      }
+    });
+    out.fixes = Array.from(fixes.values()).sort((a, b) => a.brand - b.brand || a.d - b.d || b.items.length - a.items.length || a.text.localeCompare(b.text)).slice(0, 3)
+      .map((f) => ({ text: f.text, items: f.items }));
+    if (!out.fixes.length) {
+      out.closest = closest.sort(byKey).map((x) => x.it);
+      for (const c of closest) c.fits.forEach((f, i) => { if (f.c >= 2) found[i] = true; });
+      if (closest.length) out.ignored = toks.filter((w, i) => !found[i]);
+    }
+    return out;
+  }
+
+  /** Every item the lookup would offer for the entry, as one list (the administrator's Find box). */
+  function searchAll(items, typed) {
+    const r = search(items, typed), seen = new Set(), out = [];
+    for (const it of r.starts.concat(r.others, [].concat.apply([], r.fixes.map((f) => f.items)), r.closest)) if (!seen.has(it)) { seen.add(it); out.push(it); }
+    return out;
+  }
+
+  // ---- money and quantity -----------------------------------------------------------------------------------------
+  /**
+   * "1.5", "$1.50", "1,000.00", "2.820" -> cents (more than two decimals are rounded half up, as the starting list was);
+   * null when it is not a price. A comma is only a thousands separator: "1,25" is refused, not read as 125.00.
+   */
+  function parsePrice(text) {
+    const t = String(text == null ? "" : text).trim().replace(/^\$\s*/, "");
+    if (!/^(\d{1,3}(,\d{3})+|\d+)?(\.\d*)?$/.test(t) || !/\d/.test(t)) return null;
+    const parts = t.replace(/,/g, "").split("."), d = parts[0] || "0", c = (parts[1] || "") + "000";
+    if (d.length > 8) return null;
+    const cents = Number(d) * 100 + Number(c.slice(0, 2)) + (c[2] >= "5" ? 1 : 0);
+    return cents <= MAX_CENTS ? cents : null;
+  }
+  function priceNeedsConfirm(cents) { return cents === 0 || cents > PRICE_ASK_OVER; }
+
+  function formatMoney(cents) {
+    const n = Math.round(Number(cents) || 0), neg = n < 0, a = Math.abs(n);
+    const dollars = String(Math.floor(a / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (neg ? "-$" : "$") + dollars + "." + String(a % 100).padStart(2, "0");
+  }
+
+  /** A whole number from 1 to 9999; null otherwise. */
+  function parseQty(text) {
+    const t = String(text == null ? "" : text).trim();
+    if (!/^\d{1,4}$/.test(t)) return null;
+    const n = Number(t);
+    return n >= 1 && n <= MAX_QTY ? n : null;
+  }
+
+  function needsConfirm(qty) { return qty > CONFIRM_OVER; }
+
+  // ---- the donation ---------------------------------------------------------------------------------------------
+  // A line keeps the name and price it was added with, so the total always equals the lines on screen and a later
+  // edit of the list never changes a donation under way. A line is what it shows: the same product is added to a
+  // line only when its name AND price are the line's; anything else is a new line. Lines are addressed by their
+  // own key, never by the item's id (an id can come back after a delete, a loaded backup or a reset).
+
+  function findLine(lines, item) { return lines.find((l) => l.name === item.name && l.cents === item.cents) || null; }
+
+  /** Adds to the donation; the line added to (or the new one) moves to the top. */
+  function addLine(lines, item, qty) {
+    const old = findLine(lines, item);
+    const key = old ? old.key : lines.reduce((m, l) => Math.max(m, l.key), 0) + 1;
+    return [{ key, id: item.id, name: item.name, cents: item.cents, qty: (old ? old.qty : 0) + qty }].concat(lines.filter((l) => l !== old));
+  }
+  /** False when the line would pass 9,999. */
+  function canAdd(lines, item, qty) { const old = findLine(lines, item); return (old ? old.qty : 0) + qty <= MAX_QTY; }
+  function setLineQty(lines, key, qty) { return lines.map((l) => (l.key === key ? Object.assign({}, l, { qty }) : l)); }
+  function removeLine(lines, key) { return lines.filter((l) => l.key !== key); }
+  function lineTotal(l) { return l.cents * l.qty; }
+  function donationTotal(lines) { return lines.reduce((s, l) => s + lineTotal(l), 0); }
+  function donationCount(lines) { return lines.reduce((s, l) => s + l.qty, 0); }
+
+  const isTime = (v) => typeof v === "string" && v.length <= 40;
+  /**
+   * A stored donation, checked: { lines, started, changed, finished, listDate } or null.
+   * Also reads the first version's shape (a bare list of lines without keys).
+   */
+  function readDonation(v) {
+    const raw = Array.isArray(v) ? { lines: v } : v;
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.lines) || raw.lines.length > 5000) return null;
+    const lines = [], keys = new Set();
+    for (const l of raw.lines) {
+      if (!l || typeof l.name !== "string" || !l.name || !Number.isInteger(l.cents) || l.cents < 0 || l.cents > MAX_CENTS || !Number.isInteger(l.qty) || l.qty < 1 || l.qty > MAX_QTY) return null;
+      let key = Number.isInteger(l.key) && l.key > 0 && !keys.has(l.key) ? l.key : 0;
+      if (!key) { key = 1; while (keys.has(key) || raw.lines.some((x) => x && x.key === key)) key++; }
+      keys.add(key);
+      lines.push({ key, id: Number.isInteger(l.id) ? l.id : 0, name: l.name.slice(0, 80), cents: l.cents, qty: l.qty });
+    }
+    return { lines, started: isTime(raw.started) ? raw.started : "", changed: isTime(raw.changed) ? raw.changed : "",
+      finished: isTime(raw.finished) && raw.finished ? raw.finished : null, listDate: isTime(raw.listDate) ? raw.listDate : "" };
+  }
+
+  // ---- the price list ---------------------------------------------------------------------------------------------
+  const clean = (v) => String(v == null ? "" : v).replace(/\s+/g, " ").trim();
+
+  /** "Jelly,  preserves; Smuckers" -> "Jelly, preserves, Smuckers": the item's other names, brands and spellings. */
+  function cleanAlso(text) {
+    const seen = new Set(), out = [];
+    for (const p of String(text == null ? "" : text).split(/[,;\n]/)) {
+      const w = clean(p).slice(0, 40);
+      if (w && !seen.has(norm(w))) { seen.add(norm(w)); out.push(w); }
+    }
+    let s = out.join(", ");
+    while (s.length > ALSO_MAX) { out.pop(); s = out.join(", "); }
+    return s;
+  }
+
+  /** Checks one entry of the list (add or modify). Returns { item } or { errors: {field: message} }. */
+  function validateItem(input, items, editingId) {
+    const errors = {};
+    const name = clean(input.name);
+    if (!name) errors.name = "Type the item's description.";
+    else if (name.length > 80) errors.name = "Keep the description under 80 characters.";
+    else if (items.some((it) => it.id !== editingId && norm(it.name) === norm(name))) errors.name = "This item is already in the list.";
+    const cents = parsePrice(input.price);
+    if (cents == null) errors.price = "Type the price as a number, for example 1.25";
+    if (Object.keys(errors).length) return { errors };
+    return { item: { name, cents, store: clean(input.store).slice(0, 60), also: cleanAlso(input.also) } };
+  }
+
+  /** The id for a new item: never one that was used before on this list. */
+  function nextId(items, counter) { return Math.max(Number.isInteger(counter) ? counter : 0, items.reduce((m, it) => Math.max(m, it.id), 0) + 1); }
+
+  function readItems(rawItems, keepIds) {
+    if (!Array.isArray(rawItems) || rawItems.length > 5000) return null;
+    const ids = new Set(rawItems.map((it) => it && it.id));
+    const idsOk = keepIds && ids.size === rawItems.length && rawItems.every((it) => it && Number.isInteger(it.id) && it.id > 0);
+    const items = [];
+    for (const raw of rawItems) {
+      if (!raw || typeof raw !== "object" || typeof raw.name !== "string" || !Number.isInteger(raw.cents) || raw.cents < 0 || raw.cents > MAX_CENTS) return { bad: raw && typeof raw.name === "string" ? raw.name : "" };
+      const name = clean(raw.name);
+      if (!name || name.length > 80 || items.some((it) => norm(it.name) === norm(name))) return { bad: name };
+      const it = { id: idsOk ? raw.id : items.length + 1, name, cents: raw.cents, store: clean(raw.store).slice(0, 60) };
+      if (typeof raw.also === "string") it.also = cleanAlso(raw.also);
+      items.push(it);
+    }
+    return { items };
+  }
+
+  /**
+   * A stored list, checked: { items, changed, stamp, nextId, backup, dirty } or null when it cannot be used
+   * (changed: the day of the last change; stamp: its exact time, "" when the list was saved before times were kept).
+   * An item saved before the search words existed takes the starting list's words when it is still that item.
+   */
+  function readList(v, seed) {
+    if (!v || typeof v !== "object") return null;
+    const r = readItems(v.items, true);
+    if (!r || !r.items) return null;
+    const bySeed = new Map((seed || []).map((it) => [it.id, it]));
+    for (const it of r.items) {
+      if (it.also !== undefined) continue;
+      const s = bySeed.get(it.id);
+      it.also = s && norm(s.name) === norm(it.name) ? s.also || "" : "";
+    }
+    return { items: r.items, changed: isTime(v.changed) ? v.changed.slice(0, 10) : "", stamp: isTime(v.stamp) ? v.stamp : "", nextId: nextId(r.items, v.nextId),
+      backup: isTime(v.backup) ? v.backup : "", dirty: v.dirty === true };
+  }
+
+  function csvCell(v) {
+    let s = String(v == null ? "" : v);
+    if (/^[=+\-@]/.test(s)) s = "'" + s;                       // Excel would read it as a formula
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  /** The list as a spreadsheet file (opens in Excel). */
+  function toCSV(items) {
+    const rows = [["Description", "Price", "Store", "Also found by"]];
+    for (const it of sortItems(items)) rows.push([it.name, (it.cents / 100).toFixed(2), it.store, it.also]);
+    return rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  }
+
+  function makeBackup(items, listDate, counter, stamp) {
+    return JSON.stringify({ app: "sfb-donation-inventory", version: 2, listDate: listDate || "", listStamp: stamp || "", nextId: nextId(items, counter),
+      items: items.map((it) => ({ id: it.id, name: it.name, cents: it.cents, store: it.store || "", also: it.also || "" })) }, null, 1);
+  }
+
+  /** Reads a backup file. Returns { items, listDate, listStamp, nextId } or { error }. Nothing in it is trusted. */
+  function parseBackup(text) {
+    let data;
+    try { data = JSON.parse(text); } catch (e) { return { error: "This is not a backup file from this app." }; }
+    if (!data || data.app !== "sfb-donation-inventory" || !Array.isArray(data.items)) return { error: "This is not a backup file from this app." };
+    if (data.items.length > 5000) return { error: "This backup holds too many items." };
+    const r = readItems(data.items, true);
+    if (!r || !r.items) return { error: "The backup file is damaged" + (r && r.bad ? " (" + String(r.bad).slice(0, 40) + ")." : ".") };
+    for (const it of r.items) if (it.also === undefined) it.also = "";
+    return { items: r.items, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "", listStamp: isTime(data.listStamp) ? data.listStamp : "", nextId: nextId(r.items, data.nextId) };
+  }
+
+  /** How list b differs from list a, item by item (by name): how many prices differ, how many items only one of them has. */
+  function listDiff(a, b) {
+    const A = new Map(a.map((it) => [norm(it.name), it])), B = new Map(b.map((it) => [norm(it.name), it]));
+    const d = { price: 0, onlyA: 0, onlyB: 0, other: 0 };
+    for (const [k, x] of A) {
+      const y = B.get(k);
+      if (!y) d.onlyA++;
+      else if (x.cents !== y.cents) d.price++;
+      else if (x.name !== y.name || (x.store || "") !== (y.store || "") || (x.also || "") !== (y.also || "")) d.other++;
+    }
+    for (const k of B.keys()) if (!A.has(k)) d.onlyB++;
+    return d;
+  }
+  /**
+   * Is the list of time/day "a" older than the one of "b"? true / false, or null when it cannot be told
+   * (the exact times are compared when both are known, otherwise the days; the same day without times says nothing).
+   */
+  function isOlder(aStamp, aDate, bStamp, bDate) {
+    if (aStamp && bStamp) return aStamp < bStamp;
+    if (!aDate || !bDate || aDate === bDate) return null;
+    return aDate < bDate;
+  }
+
+  // ---- administrator password: only a salted, repeated SHA-256 of it is kept ----
+  const K = new Uint32Array(64);
+  (function () {
+    let n = 0;
+    for (let c = 2; n < 64; c++) {
+      let prime = true;
+      for (let d = 2; d * d <= c; d++) if (c % d === 0) { prime = false; break; }
+      if (prime) K[n++] = (Math.cbrt(c) % 1) * 4294967296;
+    }
+  })();
+
+  function sha256Bytes(bytes) {
+    const h = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+    const len = bytes.length, total = ((len + 9 + 63) >> 6) << 6;
+    const m = new Uint8Array(total);
+    m.set(bytes); m[len] = 0x80;
+    const dv = new DataView(m.buffer);
+    dv.setUint32(total - 8, Math.floor(len / 536870912)); dv.setUint32(total - 4, (len << 3) >>> 0);
+    const w = new Uint32Array(64);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let o = 0; o < total; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+      let [a, b, c, d, e, f, g, hh] = h;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+        const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+    }
+    const out = new Uint8Array(32), odv = new DataView(out.buffer);
+    for (let i = 0; i < 8; i++) odv.setUint32(i * 4, h[i]);
+    return out;
+  }
+
+  function utf8(s) {
+    const e = unescape(encodeURIComponent(String(s)));
+    const b = new Uint8Array(e.length);
+    for (let i = 0; i < e.length; i++) b[i] = e.charCodeAt(i);
+    return b;
+  }
+  function hex(bytes) { return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(""); }
+  function sha256Hex(s) { return hex(sha256Bytes(utf8(s))); }
+
+  const PW_ROUNDS = 2000, PW_MIN = 4;
+
+  function hashPassword(password, salt, rounds) {
+    let d = sha256Bytes(utf8(salt + ":" + password));
+    const tail = utf8(salt);
+    for (let i = 1; i < (rounds || PW_ROUNDS); i++) {
+      const m = new Uint8Array(d.length + tail.length);
+      m.set(d); m.set(tail, d.length);
+      d = sha256Bytes(m);
+    }
+    return hex(d);
+  }
+
+  /** What is kept of the password: never the password itself. `set` is the day it was chosen, shown to the administrators. */
+  function makeAuth(password, salt, set) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(password, salt, PW_ROUNDS), set: set || "" }; }
+
+  function checkPassword(password, auth) {
+    if (!auth || typeof auth.salt !== "string" || typeof auth.hash !== "string") return false;
+    const got = hashPassword(password, auth.salt, auth.rounds);
+    let diff = got.length ^ auth.hash.length;
+    for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ auth.hash.charCodeAt(i % auth.hash.length);
+    return diff === 0;
+  }
+
+  function passwordProblem(pw, again) {
+    if (String(pw).length < PW_MIN) return "Use at least " + PW_MIN + " characters.";
+    if (pw !== again) return "The two passwords are not the same. Type both again.";
+    return "";
+  }
+
+  /** The end of the file's address that clears a forgotten password, however it was typed: #reset-password, #Reset Password ... */
+  function isResetHash(hash) {
+    let h = String(hash || "");
+    try { h = decodeURIComponent(h); } catch (e) { /* as typed */ }
+    return /^#\s*reset[\s_-]*password\s*$/i.test(h);
+  }
+
+  return {
+    CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,
+    parsePrice, priceNeedsConfirm, formatMoney, parseQty, needsConfirm,
+    findLine, addLine, canAdd, setLineQty, removeLine, lineTotal, donationTotal, donationCount, readDonation,
+    cleanAlso, validateItem, nextId, readList, toCSV, makeBackup, parseBackup, listDiff, isOlder,
+    sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash,
+  };
+});
+</script>
+<script>// Donation Inventory: the screens. The rules live in core.js (SFBCore).
+(function () {
+  "use strict";
+  const C = window.SFBCore;
+  const $ = (id) => document.getElementById(id);
+  const KEY = {
+    list: "sfbdi.list.v1", auth: "sfbdi.auth.v1", donation: "sfbdi.donation.v2", donationV1: "sfbdi.donation.v1",
+    last: "sfbdi.last.v1", damaged: "sfbdi.list.damaged", before: "sfbdi.list.before",
+  };
+  const IDLE_MS = 10 * 60 * 1000;      // the price list locks itself after this long without use
+  const VERSION = document.body.getAttribute("data-version") || "";
+  $("no-start").remove();              // the page's own "could not start" line: the script is running
+
+  function el(tag, props, kids) {
+    const n = document.createElement(tag);
+    if (props) for (const k in props) { if (k === "class") n.className = props[k]; else if (k === "text") n.textContent = props[k]; else n.setAttribute(k, props[k]); }
+    for (const kid of kids || []) n.appendChild(typeof kid === "string" ? document.createTextNode(kid) : kid);
+    return n;
+  }
+
+  // ---- messages that stay at the top of the window ----
+  const warnings = new Map();
+  function drawWarnings() {
+    const w = $("warning");
+    w.textContent = "";
+    for (const t of warnings.values()) w.appendChild(el("span", { text: t }));
+    w.hidden = !warnings.size;
+  }
+  function warn(id, text) { if (warnings.get(id) !== text) { warnings.set(id, text); drawWarnings(); } }
+  function unwarn(id) { if (warnings.delete(id)) drawWarnings(); }
+
+  // ---- storage: this browser on this computer. A value that could not be written is kept in memory, with a warning. ----
+  const memory = {}, unsaved = new Set();
+  let storageOk = true;
+  let seen = null;             // what storage held when this window last read or wrote it (see reread)
+  function storageFailed() {
+    storageOk = false;
+    warn("storage", "This browser is not saving anything: the donation and any change to the price list are lost when this window is closed. Tell an administrator.");
+  }
+  function rawGet(key) {
+    if (!unsaved.has(key)) { try { return localStorage.getItem(key); } catch (e) { storageFailed(); } }
+    return key in memory ? memory[key] : null;
+  }
+  function load(key) {
+    const t = rawGet(key);
+    if (t == null) return null;
+    try { return JSON.parse(t); } catch (e) { return null; }
+  }
+  function save(key, value) {
+    const text = JSON.stringify(value);
+    try { localStorage.setItem(key, text); unsaved.delete(key); delete memory[key]; }
+    catch (e) { memory[key] = text; unsaved.add(key); storageFailed(); }
+    remember();
+  }
+  function drop(key) {
+    try { localStorage.removeItem(key); unsaved.delete(key); delete memory[key]; }
+    catch (e) { delete memory[key]; unsaved.add(key); storageFailed(); }
+    remember();
+  }
+  const stored = () => [KEY.list, KEY.auth, KEY.donation, KEY.donationV1, KEY.last, KEY.before].map(rawGet).join("\u0001");
+  function remember() { if (seen !== null) seen = stored(); }
+  try { localStorage.setItem("sfbdi.probe", "1"); localStorage.removeItem("sfbdi.probe"); } catch (e) { storageFailed(); }
+
+  // ---- dates ----
+  const p2 = (n) => String(n).padStart(2, "0");
+  const nowISO = () => new Date().toISOString();
+  function today() { const d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+  /** "2026-11-01" -> "November 1, 2026" */
+  function longDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    if (!m) return "";
+    return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  }
+  /** A saved moment in words: "today at 3:42 PM", "yesterday at 9:05 AM", "December 4, 2026 at 3:42 PM". */
+  function when(iso) {
+    const d = new Date(iso || "");
+    if (isNaN(d.getTime())) return "";
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const days = Math.round((day(new Date()) - day(d)) / 86400000);
+    const t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    if (days === 0) return "today at " + t;
+    if (days === 1) return "yesterday at " + t;
+    return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) + " at " + t;
+  }
+  const items = (n) => n.toLocaleString("en-US") + (n === 1 ? " item" : " items");
+
+  // ---- state ----
+  const original = JSON.parse($("default-list").textContent);
+  const startingList = () => ({ items: original.items.map((it) => Object.assign({}, it)), changed: original.listDate, stamp: "", nextId: C.nextId(original.items, 0), backup: "", dirty: false });
+  let listStored = false;      // false: nothing is saved on this computer yet, the starting list is shown
+  function readListNow() {
+    const text = rawGet(KEY.list);
+    if (text == null) { listStored = false; unwarn("damaged"); return startingList(); }
+    let l = null;
+    try { l = C.readList(JSON.parse(text), original.items); } catch (e) { l = null; }
+    if (!l) {
+      listStored = false;
+      if (rawGet(KEY.damaged) == null) { try { localStorage.setItem(KEY.damaged, text); } catch (e) { /* kept where it is */ } }
+      warn("damaged", "The price list saved on this computer could not be read, so the starting list of " + longDate(original.listDate) + " is shown. Tell an administrator: the unreadable copy was kept, and a backup copy can be loaded.");
+      return startingList();
+    }
+    listStored = true;
+    unwarn("damaged");
+    return l;
+  }
+  function readDonNow() {
+    const d = C.readDonation(load(KEY.donation));
+    if (d) return d;
+    if (rawGet(KEY.donationV1) == null) return null;
+    const old = C.readDonation(load(KEY.donationV1));          // a donation left by the first version of the app
+    drop(KEY.donationV1);
+    if (!old || !old.lines.length) return null;
+    old.started = old.changed = nowISO();
+    old.listDate = list.changed;
+    save(KEY.donation, old);
+    return old;
+  }
+  let list = readListNow();
+  let don = readDonNow();                       // the donation under way, or the one just finished; null when there is none
+  let last = C.readDonation(load(KEY.last));    // the donation finished before it
+  let unlocked = false;        // the administrator area; never kept past this window
+  let picked = null;           // the item chosen, waiting for its quantity
+  let shown = [];              // the items listed under the search box, in order
+  let active = -1;             // the one Enter would choose; -1: none
+  let onlyFix = "";            // the single spelling correction on offer, which Enter writes into the box
+  let noAuto = false;          // a correction was just accepted: nothing is marked until the volunteer points or types
+  let undo = null;             // { lines }: the donation as it was before the last change
+  let viewLast = false;        // the Finish screen shows the donation before the current one
+  let homeNote = "";
+  let current = "home";
+
+  const inProgress = () => !!(don && !don.finished && don.lines.length);
+  const lastDone = () => (don && don.finished ? don : last);
+  function saveDon() { if (don) save(KEY.donation, don); else drop(KEY.donation); }
+  /** An edit of the list (add, change, delete). The one-step "Undo" of a replaced list ends here. */
+  function saveList() { list.changed = today(); list.stamp = nowISO(); list.dirty = true; save(KEY.list, list); listStored = true; drop(KEY.before); }
+  /** The whole list is about to be replaced (a backup copy loaded, the starting list put back): what it was is kept for one Undo. */
+  function keepBefore() { save(KEY.before, { items: list.items, changed: list.changed, stamp: list.stamp, nextId: list.nextId, backup: list.backup, dirty: list.dirty }); }
+  const readBefore = () => C.readList(load(KEY.before), original.items);
+
+  // ---- screens ----
+  const screens = ["home", "donation", "finish", "login", "admin", "guide", "help"];
+  function show(name) {
+    current = name;
+    for (const s of screens) $("s-" + s).hidden = s !== name;
+    $("home-btn").hidden = name === "home";
+    if (name !== "admin" && name !== "guide") unlocked = false;
+    if (name !== "home") homeNote = "";
+    window.scrollTo(0, 0);
+    if (name === "home") renderHome();
+    if (name === "donation") { renderLines(); backToSearch(false); }
+    if (name === "finish") { renderFinish(); $("finish-title").focus(); }    // never a button: a stray Enter or Space must do nothing here
+    if (name === "login") renderLogin();
+    if (name === "admin") renderAdmin();
+    if (name === "guide") { facts($("guide-computer")); $("guide-back").focus(); }
+    if (name === "help") { facts($("help-computer")); $("help-back").focus(); }
+  }
+
+  // ---- questions ("No, ..." / "Yes, ...") ----
+  let askDone = null, askKeys = false, askAt = 0;
+  /** opts: { title, text, yes, no, danger, focus: "yes", keys: true (the Y and N keys answer) } -> Promise of true (yes) or false. */
+  function ask(opts) {
+    answer(false);
+    $("ask-title").textContent = opts.title;
+    $("ask-text").textContent = opts.text || "";
+    $("ask-yes").textContent = opts.yes;
+    $("ask-no").textContent = opts.no;
+    $("ask-yes").className = (opts.danger ? "danger" : "primary") + " big";
+    askKeys = !!opts.keys;
+    askAt = Date.now();
+    return new Promise((resolve) => {
+      askDone = resolve;
+      $("ask").showModal();
+      $(opts.focus === "yes" ? "ask-yes" : "ask-no").focus();
+    });
+  }
+  function answer(v) { const f = askDone; askDone = null; if ($("ask").open) $("ask").close(); if (f) f(v); }
+  $("ask-yes").addEventListener("click", () => answer(true));
+  $("ask-no").addEventListener("click", () => answer(false));
+  $("ask").addEventListener("close", () => { if (!$("ask").open) answer(false); });   // Esc; not the close of an earlier question that arrives late
+  $("ask").addEventListener("keydown", (e) => {
+    if (!askKeys || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    const k = e.key.toLowerCase();
+    if (k === "n") { e.preventDefault(); answer(false); }
+    else if (k === "y" && Date.now() - askAt > 300) { e.preventDefault(); answer(true); }   // not a letter typed ahead of the question
+  });
+  function closeDialogs() { answer(false); for (const d of document.querySelectorAll("dialog[open]")) d.close(); }
+
+  // ---- slips of the hand ----
+  // The second click of a double-click lands on whatever the first one put under the pointer: it is never an order.
+  document.addEventListener("click", (e) => {
+    if (e.detail < 2 || !e.target.closest) return;
+    if (e.target.closest("button") && !e.target.closest('[data-act="plus"],[data-act="minus"]')) { e.preventDefault(); e.stopPropagation(); }
+    if (current === "donation" && !document.querySelector("dialog[open]") && !e.target.closest("input,button")) focusBox();   // the extra click took the cursor out of the box
+  }, true);
+  // A key held down repeats; a repeated Enter is never an order either.
+  document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.repeat) { e.preventDefault(); e.stopPropagation(); } }, true);
+  // Typing with the pointer parked somewhere else goes to the box that is waiting for it.
+  document.addEventListener("keydown", (e) => {
+    if (current !== "donation" || document.querySelector("dialog[open]") || e.ctrlKey || e.altKey || e.metaKey) return;
+    const t = e.target, tag = t && t.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (e.key === "Backspace" || (e.key.length === 1 && !(e.key === " " && tag === "BUTTON"))) focusBox();
+  });
+
+  // ---- home ----
+  function renderHome() {
+    const auth = load(KEY.auth), note = $("setup-notice");
+    note.hidden = !!auth;
+    if (!auth) {
+      note.textContent = listStored
+        ? "No administrator password is set on this computer. An administrator should open the price list and choose one."
+        : "Set-up is not finished on this computer: no administrator password has been chosen, and this is the starting price list of " + longDate(original.listDate) + ", without any later price changes. If the food bank already uses this app on this computer, tell an administrator before going on.";
+    }
+    $("home-note").hidden = !homeNote;
+    $("home-note").textContent = homeNote;
+    const going = inProgress();
+    $("resume-btn").hidden = !going;
+    $("start-btn").className = going ? "secondary big" : "primary huge";
+    if (going) $("resume-info").textContent = items(C.donationCount(don.lines)) + ", " + C.formatMoney(C.donationTotal(don.lines)) + (don.changed ? ", last changed " + when(don.changed) : "");
+    const d = lastDone();
+    $("home-last").hidden = !(d && d.lines.length);
+    if (d && d.lines.length) $("home-last-text").textContent = "Last donation: " + C.formatMoney(C.donationTotal(d.lines)) + (d.finished ? ", finished " + when(d.finished) : "") + ".";
+    $("home-list-info").textContent = items(list.items.length) + " in the price list · last changed " + longDate(list.changed);
+    $("home-version").textContent = VERSION ? "Version " + VERSION : "";
+  }
+  function startFresh() {
+    if (don && don.finished && don.lines.length) { last = don; save(KEY.last, last); }
+    const t = nowISO();
+    don = { lines: [], started: t, changed: t, finished: null, listDate: list.changed };
+    saveDon();
+    undo = null; viewLast = false;
+    say("");
+    show("donation");
+  }
+  $("start-btn").addEventListener("click", async () => {
+    reread();
+    if (inProgress() && !(await ask({
+      title: "Start a new donation?",
+      text: "A donation of " + C.formatMoney(C.donationTotal(don.lines)) + " (" + items(C.donationCount(don.lines)) + ") was not finished. Starting a new one erases what was entered for it.",
+      yes: "Yes, start new", no: "No, keep it", danger: true }))) return;
+    startFresh();
+  });
+  $("resume-btn").addEventListener("click", () => { reread(); if (inProgress()) show("donation"); else renderHome(); });
+  function showLast() {
+    reread();
+    if (don && don.finished) { viewLast = false; show("finish"); return; }
+    if (!last) { if (current === "home") renderHome(); return; }
+    if (inProgress()) { viewLast = true; show("finish"); return; }
+    don = last; last = null;                                   // nothing is under way: the last one is the current one again
+    drop(KEY.last); saveDon();
+    viewLast = false;
+    show("finish");
+  }
+  $("home-last-show").addEventListener("click", showLast);
+  $("don-last-show").addEventListener("click", async () => { if (await pendingOk("Leave")) showLast(); else $("qty").focus(); });
+  $("home-btn").addEventListener("click", async () => {
+    if (current === "admin" || current === "guide") { leaveAdmin(); return; }
+    if (current === "donation") {
+      if (!(await pendingOk("Leave"))) { $("qty").focus(); return; }
+      if (don && !don.lines.length) { don = null; saveDon(); }
+    }
+    show("home");
+  });
+  $("help-btn").addEventListener("click", () => show("help"));
+  $("help-back").addEventListener("click", () => show("home"));
+
+  // ---- donation: find the product ----
+  function resultRow(it, i) {
+    return el("button", { type: "button", class: "result", role: "option", id: "r-" + i, tabindex: "-1", "aria-selected": "false", "data-i": String(i) },
+      [el("span", { text: it.name }), el("span", { class: "price", text: C.formatMoney(it.cents) })]);
+  }
+  function markActive() {
+    const box = $("results");
+    for (const b of box.querySelectorAll(".result")) {
+      const on = Number(b.getAttribute("data-i")) === active;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    }
+    if (active >= 0) $("q").setAttribute("aria-activedescendant", "r-" + active); else $("q").removeAttribute("aria-activedescendant");
+  }
+  function fitResults() {            // the list ends at the bottom of the window, so the page itself does not have to scroll to read it
+    const box = $("results");
+    if ($("s-donation").hidden || $("find").hidden) return;
+    box.style.maxHeight = Math.max(220, window.innerHeight - (box.getBoundingClientRect().top + window.scrollY) - 14) + "px";
+  }
+  function renderResults() {
+    const box = $("results"), typed = $("q").value, said = typed.trim().replace(/\s+/g, " ");
+    box.textContent = "";
+    shown = []; onlyFix = "";
+    const note = (text, amber) => box.appendChild(el("p", { class: "results-note" + (amber ? " amber" : ""), text }));
+    const rows = (list) => { for (const it of list) { box.appendChild(resultRow(it, shown.length)); shown.push(it); } };
+    const quoted = (list) => list.map((w) => "“" + w + "”").join(", ");
+    if (!list.items.length) { note("The price list is empty. An administrator can add items."); active = -1; markActive(); return; }
+    const r = C.search(list.items, typed);
+    const sure = r.starts.length + r.others.length;
+    if (r.digits) note("That looks like a quantity. Choose the product first, then type how many.", true);
+    if (r.starts.length) rows(r.starts);
+    if (r.others.length) { note(r.starts.length ? "Other products that match" : "No product begins with “" + said + "”. Products that match:"); rows(r.others); }
+    if (!sure && r.fixes.length) {
+      // Corrections are offered, never assumed: all of them stay in view at the top, and none is a chosen product.
+      note("No product matches “" + said + "”. Did you mean:", true);
+      if (r.fixes.length === 1) onlyFix = r.fixes[0].text;
+      const bar = box.appendChild(el("div", { class: "fixes" }));
+      for (const f of r.fixes) {
+        bar.appendChild(el("button", { type: "button", class: "fix", tabindex: "-1", "data-fix": f.text }, [el("span", { class: "fix-text", text: f.text }), el("span", { class: "fix-hint", text: onlyFix ? "press Enter or click" : "click to use it" })]));
+      }
+      for (const f of r.fixes) { note("Products for “" + f.text + "”:"); rows(f.items); }
+    } else if (!sure && r.closest.length) {
+      // Words the price list does not know (a brand, a flavour) are named, and the products for the rest are offered.
+      const drop = new Set(r.ignored);
+      const rest = said.split(" ").filter((w) => { const ws = C.words(w); return !ws.length || !ws.every((x) => drop.has(x)); }).join(" ");
+      note(r.ignored.length && rest ? "Not in the price list: " + quoted(r.ignored) + ". Products for “" + rest + "”:"
+        : "No product has all the words of “" + said + "”. Products for some of the words:", true);
+      rows(r.closest);
+    } else if (!sure && !r.digits) {
+      if (r.unlisted.length) note(quoted(r.unlisted) + (r.unlisted.length > 1 ? " are" : " is") + " not on the price list.", true);
+      else note("Nothing in the price list matches “" + said + "” so far. Keep typing, check the spelling, or type what the product is (“green beans”), not the brand.");
+      note("If the product is not on the price list, ask an administrator what to do.");
+    }
+    // Enter alone chooses a product only when there is no choice to make: exactly one product begins with what was
+    // typed and nothing else is listed. Never the first of several (that is the largest size), never a guess,
+    // never right after a correction was accepted. Otherwise the volunteer points: a click, or the arrow keys.
+    const single = Boolean(said) && !r.digits && !noAuto && r.starts.length === 1 && shown.length === 1;
+    if (active >= shown.length) active = -1;
+    if (active < 0 && single) active = 0;
+    $("q-help").textContent = !shown.length ? "Type the name of the product."
+      : active === 0 && single ? "Press Enter or click to choose this product."
+      : "Click the product, or press ↓ to mark it, then Enter.";
+    $("q-help").classList.remove("nudge");
+    markActive();
+    fitResults();
+  }
+  function moveActive(step) {
+    if (!shown.length) return;
+    active = active < 0 ? (step > 0 ? 0 : shown.length - 1) : (active + step + shown.length) % shown.length;
+    markActive();
+    const a = $("results").querySelector(".active");
+    if (a && a.scrollIntoView) a.scrollIntoView({ block: "nearest" });
+  }
+  function showHave() {
+    const have = picked && don ? C.findLine(don.lines, picked) : null;
+    $("pick-have").hidden = !have;
+    if (have) $("pick-have").textContent = "Already in this donation: " + have.qty + ". What you enter is added to it.";
+  }
+  function pick(it) {
+    if (!it || !don) return;
+    picked = it;
+    $("find").hidden = true;
+    $("pick").hidden = false;
+    $("pick-name").textContent = it.name;
+    $("pick-price").textContent = C.formatMoney(it.cents) + " each";
+    $("qty-error").textContent = "";
+    $("qty").value = "";                 // empty, so a number typed is the whole quantity and not added to a "1" already there
+    showHave();
+    $("qty").focus();
+  }
+  function backToSearch(keepText) {
+    picked = null;
+    $("pick").hidden = true;
+    $("find").hidden = false;
+    if (!keepText) $("q").value = "";
+    active = -1; noAuto = false;
+    renderResults();
+    $("q").focus({ preventScroll: true });
+    renderDonLast();
+  }
+  function focusBox() { (picked ? $("qty") : $("q")).focus({ preventScroll: true }); }
+  function useFix(text) {
+    $("q").value = text;
+    active = -1;
+    noAuto = true;                       // the words are now the app's, not the volunteer's: nothing is marked until they point
+    renderResults();
+    $("q").focus();
+  }
+  $("q").addEventListener("input", () => { active = -1; noAuto = false; renderResults(); });
+  $("q").addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); moveActive(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); moveActive(-1); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (active >= 0 && shown[active]) pick(shown[active]);
+      else if (onlyFix) useFix(onlyFix);       // a correction is put in the box; it never chooses an item by itself
+      else if (shown.length) $("q-help").classList.add("nudge");   // several products: Enter does not choose for the volunteer
+    }
+    else if (e.key === "Escape" && $("q").value) { e.preventDefault(); backToSearch(false); }
+  });
+  $("q-clear").addEventListener("click", () => backToSearch(false));
+  $("results").addEventListener("click", (e) => {
+    const f = e.target.closest(".fix");
+    if (f) { useFix(f.getAttribute("data-fix")); return; }
+    const b = e.target.closest(".result");
+    if (b) pick(shown[Number(b.getAttribute("data-i"))]);
+  });
+  window.addEventListener("resize", fitResults);
+
+  // ---- donation: quantity and add ----
+  function say(text) {
+    $("added").textContent = text || "";
+    $("undo-btn").hidden = !undo;
+  }
+  /** Every change to the donation goes through here: it is saved, shown, and can be taken back once. */
+  function setLines(lines, text) {
+    undo = { lines: don.lines };
+    don.lines = lines;
+    don.changed = nowISO();
+    saveDon();
+    renderLines();
+    say(text);
+  }
+  $("pick-back").addEventListener("click", () => backToSearch(true));
+  $("qty").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); backToSearch(true); } });
+  $("qty").addEventListener("input", () => {
+    const v = $("qty").value, digits = v.replace(/\D/g, "");
+    if (digits !== v) { $("qty").value = digits; $("qty-error").textContent = "Numbers only. Type how many, for example 3."; }
+    else $("qty-error").textContent = "";
+  });
+  let adding = false;
+  $("pick").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!picked || !don || adding) return;
+    const item = picked, text = $("qty").value.trim(), qty = C.parseQty(text);
+    const retry = (message) => { $("qty-error").textContent = message; $("qty").focus(); $("qty").select(); };
+    if (qty == null) { retry(text ? "Type a whole number from 1 to 9,999." : "Type how many, for example 3."); return; }
+    if (!C.canAdd(don.lines, item, qty)) { retry("That would make more than 9,999 of this item on the donation. Type a smaller number."); return; }
+    if (C.needsConfirm(qty)) {
+      adding = true;
+      const ok = await ask({ title: "Is " + qty + " correct?", text: "You entered a quantity of " + qty + " for " + item.name + ".", yes: "Yes, add " + qty, no: "No, change it", keys: true });
+      adding = false;
+      if (picked !== item || !don || current !== "donation") return;
+      if (!ok) { retry(""); return; }
+      if (!C.canAdd(don.lines, item, qty)) { retry("That would make more than 9,999 of this item on the donation. Type a smaller number."); return; }
+    }
+    const had = C.findLine(don.lines, item);
+    const money = C.formatMoney(item.cents * qty);
+    setLines(C.addLine(don.lines, item, qty), had
+      ? "Added " + qty + " more × " + item.name + " (" + money + "): " + had.qty + " + " + qty + " = " + (had.qty + qty) + " on this donation."
+      : "Added " + qty + " × " + item.name + " (" + money + ").");
+    backToSearch(false);
+  });
+  $("undo-btn").addEventListener("click", () => {
+    if (!undo || !don) return;
+    const before = undo.lines;
+    undo = null;
+    don.lines = before;
+    don.changed = nowISO();
+    saveDon();
+    renderLines();
+    say("Taken back: the donation is as it was before.");
+    showHave();
+    focusBox();
+  });
+
+  // ---- donation: the lines and the running total ----
+  function renderLines() {
+    const box = $("lines"), lines = don ? don.lines : [];
+    box.textContent = "";
+    for (const l of lines) {
+      const minus = el("button", { type: "button", class: "secondary", "data-act": "minus", "data-key": String(l.key), "aria-label": "One less " + l.name, text: "−" });
+      const plus = el("button", { type: "button", class: "secondary", "data-act": "plus", "data-key": String(l.key), "aria-label": "One more " + l.name, text: "+" });
+      if (l.qty <= 1) minus.disabled = true;
+      if (l.qty >= C.MAX_QTY) plus.disabled = true;
+      box.appendChild(el("li", null, [
+        el("div", { class: "line-name", text: l.name }),
+        el("div", { class: "line-row" }, [
+          el("span", { class: "qty-ctl" }, [minus, el("span", { class: "line-qty", text: String(l.qty) }), plus]),
+          el("span", { class: "line-math" }, ["× " + C.formatMoney(l.cents) + " = ", el("b", { text: C.formatMoney(C.lineTotal(l)) })]),
+          el("button", { type: "button", class: "secondary", "data-act": "remove", "data-key": String(l.key), "aria-label": "Remove " + l.name, text: "Remove" }),
+        ]),
+      ]));
+    }
+    $("lines-empty").hidden = !!lines.length;
+    $("running-total").textContent = C.formatMoney(C.donationTotal(lines));
+    const n = C.donationCount(lines);
+    $("running-count").textContent = n ? items(n) : "";
+    fitResults();
+  }
+  function renderDonLast() {
+    $("don-last").hidden = !(last && last.lines.length);
+    if (last && last.lines.length) $("don-last-text").textContent = "Last donation: " + C.formatMoney(C.donationTotal(last.lines)) + (last.finished ? ", finished " + when(last.finished) : "") + ".";
+  }
+  $("lines").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-act]");
+    if (!b || !don) return;
+    const key = Number(b.getAttribute("data-key")), l = don.lines.find((x) => x.key === key), act = b.getAttribute("data-act");
+    if (!l) return;
+    if (act === "remove") setLines(C.removeLine(don.lines, key), "Removed " + l.qty + " × " + l.name + ".");
+    else if (act === "plus" && l.qty < C.MAX_QTY) setLines(C.setLineQty(don.lines, key, l.qty + 1), l.name + ": now " + (l.qty + 1) + ".");
+    else if (act === "minus" && l.qty > 1) setLines(C.setLineQty(don.lines, key, l.qty - 1), l.name + ": now " + (l.qty - 1) + ".");
+    else return;
+    showHave();
+    if (e.detail === 0) {              // pressed with the keyboard: stay on the same button
+      const same = $("lines").querySelector('button[data-act="' + act + '"][data-key="' + key + '"]');
+      if (same && !same.disabled) { same.focus(); return; }
+    }
+    focusBox();                        // clicked with the mouse: the next key typed belongs to the box, not to this button
+  });
+  /** An item was chosen but never added: leaving the step is asked about. True when it is fine to go on. */
+  function pendingOk(verb) {
+    if (!picked || current !== "donation") return Promise.resolve(true);
+    return ask({ title: verb + " without “" + picked.name + "”?", text: "It was chosen but not added: no quantity was entered for it.", yes: "Yes, " + verb.toLowerCase() + " without it", no: "No, go back to it" });
+  }
+  $("cancel-btn").addEventListener("click", async () => {
+    if (!don) { show("home"); return; }
+    if (don.lines.length && !(await ask({
+      title: "Erase everything entered for this donation?",
+      text: "The " + items(C.donationCount(don.lines)) + " (" + C.formatMoney(C.donationTotal(don.lines)) + ") entered so far will be removed from the screen and not counted.",
+      yes: "Yes, erase it", no: "No, keep it", danger: true }))) { focusBox(); return; }
+    const had = don.lines.length;
+    don = null; saveDon();
+    undo = null; say("");
+    show("home");
+    if (had) { homeNote = "Everything entered for that donation was erased."; renderHome(); }
+  });
+  $("finish-btn").addEventListener("click", async () => {
+    if (!don) { show("home"); return; }
+    if (!(await pendingOk("Finish"))) { $("qty").focus(); return; }
+    if (!don || current !== "donation") return;
+    if (!don.lines.length) {
+      if (await ask({ title: "Nothing was added", text: "End this donation with no items?", yes: "Yes, end it", no: "No, keep going" })) { don = null; saveDon(); show("home"); }
+      else focusBox();
+      return;
+    }
+    don.finished = nowISO();
+    saveDon();
+    undo = null; viewLast = false;
+    say("");
+    show("finish");
+  });
+
+  // ---- finished ----
+  function renderFinish() {
+    const d = viewLast ? last : don;
+    if (!d) return;
+    $("finish-title").textContent = viewLast ? "Last donation" : "Donation total";
+    $("finish-total").textContent = C.formatMoney(C.donationTotal(d.lines));
+    $("finish-count").textContent = items(C.donationCount(d.lines));
+    $("again-btn").hidden = viewLast;
+    $("finish-back").textContent = viewLast ? "← Back to the donation in progress" : "← Go back to this donation";
+    const body = $("finish-lines").tBodies[0];
+    body.textContent = "";
+    for (const l of d.lines) body.appendChild(el("tr", null, [el("td", { text: l.name }), el("td", { class: "num", text: String(l.qty) }), el("td", { class: "num", text: C.formatMoney(l.cents) }), el("td", { class: "num", text: C.formatMoney(C.lineTotal(l)) })]));
+    $("finish-list").textContent = [d.finished ? "Finished " + when(d.finished) : "", d.listDate ? "price list of " + longDate(d.listDate) : ""].filter(Boolean).join(" · ");
+  }
+  $("finish-back").addEventListener("click", () => {
+    if (viewLast) { viewLast = false; show(inProgress() ? "donation" : "home"); return; }
+    if (!don) { show("home"); return; }
+    don.finished = null;
+    don.changed = nowISO();
+    saveDon();
+    show("donation");
+  });
+  $("again-btn").addEventListener("click", () => { reread(); if (current === "finish" && !viewLast) startFresh(); });
+  $("finish-print").addEventListener("click", () => printNow("donation"));
+
+  // ---- printing: the page to print is made when printing starts (also from Ctrl+P) and removed afterwards ----
+  let printJob = "";
+  function fillPrint() {
+    const area = $("print-area");
+    area.textContent = "";
+    const job = printJob || { admin: "list", guide: "guide", finish: "donation", donation: "donation" }[current] || "";
+    const head = (title, sub) => { area.appendChild(el("h1", { text: "Strongsville Emergency Food Bank: " + title })); area.appendChild(el("p", { text: sub })); };
+    if (job === "list" && unlocked) {
+      head("donation price list", items(list.items.length) + " · last changed " + longDate(list.changed) + " · printed " + longDate(today()));
+      area.appendChild(el("div", { class: "plist" }, C.sortItems(list.items).map((it) => el("div", { class: "prow" }, [el("span", { text: it.name }), el("span", { class: "num", text: C.formatMoney(it.cents) })]))));
+    } else if (job === "guide" && unlocked) {
+      area.appendChild($("guide-text").cloneNode(true));
+      for (const n of area.querySelectorAll("[id]")) n.removeAttribute("id");
+    } else if (job === "donation") {
+      const d = current === "finish" && viewLast ? last : don;
+      if (d && d.lines.length) {
+        head(d.finished ? "donation" : "donation in progress", [d.finished ? "Finished " + new Date(d.finished).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) : "Not finished · printed " + new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }), d.listDate ? "price list of " + longDate(d.listDate) : ""].filter(Boolean).join(" · "));
+        const cell = (tag, text, num) => el(tag, num ? { class: "num", text } : { text });
+        area.appendChild(el("table", null, [
+          el("thead", null, [el("tr", null, [cell("th", "Item"), cell("th", "Qty", 1), cell("th", "Each", 1), cell("th", "Total", 1)])]),
+          el("tbody", null, d.lines.map((l) => el("tr", null, [cell("td", l.name), cell("td", String(l.qty), 1), cell("td", C.formatMoney(l.cents), 1), cell("td", C.formatMoney(C.lineTotal(l)), 1)]))),
+          el("tfoot", null, [el("tr", null, [cell("td", "Donation total"), cell("td", String(C.donationCount(d.lines)), 1), cell("td", ""), cell("td", C.formatMoney(C.donationTotal(d.lines)), 1)])]),
+        ]));
+      }
+    }
+    document.body.classList.toggle("print-job", area.childNodes.length > 0);   // nothing made: the screen prints as it is
+  }
+  window.addEventListener("beforeprint", fillPrint);
+  window.addEventListener("afterprint", () => { printJob = ""; $("print-area").textContent = ""; document.body.classList.remove("print-job"); });
+  function printNow(job) { printJob = job; fillPrint(); window.print(); }
+
+  // ---- this computer (Help, and the administrators' instructions) ----
+  function facts(box) {
+    const ua = navigator.userAgent, auth = load(KEY.auth);
+    const browser = /Edg\//.test(ua) ? "Microsoft Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Google Chrome" : /Safari\//.test(ua) ? "Safari" : "another browser";
+    const lines = [
+      "Browser: " + browser + ".",
+      "Saving on this computer: " + (storageOk ? "works." : "DOES NOT WORK. Nothing is kept when this window is closed."),
+      "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the starting list; nothing is saved on this computer yet."),
+      "Last backup copy: " + (list.backup ? when(list.backup) + (list.dirty ? ", and the list was changed since." : ".") : "never."),
+      "Administrator password: " + (auth ? (auth.set ? "set " + longDate(auth.set) + "." : "set.") : "not set."),
+      "Opened from: " + (location.protocol === "file:" ? "a file on this computer." : "a web address.") + (VERSION ? " Version " + VERSION + "." : ""),
+    ];
+    box.textContent = "";
+    lines.forEach((t, i) => { if (i) box.appendChild(el("br")); box.appendChild(document.createTextNode(t)); });
+  }
+
+  // ---- administrator: sign in ----
+  let wrong = 0, lockedUntil = 0;
+  function renderLogin() {
+    const first = !load(KEY.auth);
+    $("login-title").textContent = first ? "Choose the administrator password" : "Administrator";
+    $("login-lead").textContent = first ? "The price list can only be changed with this password. Choose one now and keep it somewhere safe." : "Enter the administrator password to change or print the price list.";
+    $("login-first").hidden = !first;
+    $("pw2-wrap").hidden = !first;
+    $("login-submit").textContent = first ? "Save the password and open the price list" : "Open the price list";
+    $("login-forgot").hidden = first;
+    $("pw").value = ""; $("pw2").value = ""; $("login-error").textContent = "";
+    $("pw").focus();
+  }
+  function newSalt() {
+    const b = new Uint8Array(16);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b); else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+    return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  }
+  $("admin-btn").addEventListener("click", () => show("login"));
+  $("login-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    reread();
+    const auth = load(KEY.auth), pw = $("pw").value;
+    if (!auth) {
+      if ($("pw2-wrap").hidden) { renderLogin(); return; }       // the password was cleared in the meantime: show the right form
+      const problem = C.passwordProblem(pw, $("pw2").value);
+      if (problem) { $("login-error").textContent = problem; $("pw").focus(); return; }
+      save(KEY.auth, C.makeAuth(pw, newSalt(), today()));
+      save(KEY.list, list); listStored = true;                   // from now on the list and the password are kept together
+    } else {
+      if (!$("pw2-wrap").hidden) { renderLogin(); return; }      // a password was chosen in another window meanwhile
+      const wait = Math.ceil((lockedUntil - Date.now()) / 1000);
+      if (wait > 0) { $("login-error").textContent = "Too many wrong tries. Wait " + wait + " seconds."; return; }
+      if (!C.checkPassword(pw, auth)) {
+        wrong++;
+        if (wrong >= 5) { lockedUntil = Date.now() + 30000; wrong = 0; }
+        $("login-error").textContent = "That password is not right.";
+        $("pw").value = ""; $("pw").focus();
+        return;
+      }
+      wrong = 0;
+    }
+    $("pw").value = ""; $("pw2").value = "";
+    unlocked = true;
+    lastUse = Date.now();
+    $("admin-q").value = ""; said("");
+    show("admin");
+  });
+
+  // ---- administrator: the list ----
+  function renderAdmin() {
+    const body = $("admin-table").tBodies[0], auth = load(KEY.auth);
+    body.textContent = "";
+    const found = C.searchAll(list.items, $("admin-q").value);
+    for (const it of found) {
+      body.appendChild(el("tr", null, [
+        el("td", { text: it.name }), el("td", { class: "num", text: C.formatMoney(it.cents) }), el("td", { text: it.store || "" }), el("td", { class: "also", text: it.also || "" }),
+        el("td", { class: "acts" }, [
+          el("button", { type: "button", class: "secondary", "data-act": "edit", "data-id": String(it.id), "aria-label": "Change " + it.name, text: "Change" }),
+          el("button", { type: "button", class: "danger", "data-act": "delete", "data-id": String(it.id), "aria-label": "Delete " + it.name, text: "Delete" }),
+        ]),
+      ]));
+    }
+    if (!found.length) body.appendChild(el("tr", null, [el("td", { colspan: "5", text: list.items.length ? "No item matches." : "The price list is empty." })]));
+    $("admin-info").textContent = items(list.items.length) + " · last changed " + longDate(list.changed) + " · last backup copy: " + (list.backup ? when(list.backup) : "never")
+      + " · password set " + (auth && auth.set ? longDate(auth.set) : "before this version");
+    $("admin-backup").hidden = !list.dirty;
+    $("list-undo").hidden = !readBefore();
+    $("reset-date").textContent = longDate(original.listDate);
+    const dl = $("stores");
+    dl.textContent = "";
+    for (const v of Array.from(new Set(list.items.map((it) => it.store).filter(Boolean))).sort()) dl.appendChild(el("option", { value: v }));
+  }
+  function said(text) { $("admin-status").textContent = text; }
+  $("admin-q").addEventListener("input", renderAdmin);
+
+  let editingId = -1, saving = false;
+  function openEdit(it) {
+    editingId = it ? it.id : -1;
+    $("edit-title").textContent = it ? "Change an item" : "Add an item";
+    $("e-name").value = it ? it.name : "";
+    $("e-price").value = it ? (it.cents / 100).toFixed(2) : "";
+    $("e-store").value = it ? it.store || "" : "";
+    $("e-also").value = it ? it.also || "" : "";
+    $("e-name-error").textContent = ""; $("e-price-error").textContent = "";
+    $("edit").showModal();
+    $("edit").scrollTop = 0;
+    $("e-name").focus();
+  }
+  $("item-add").addEventListener("click", () => { if (unlocked) openEdit(null); });
+  $("edit-cancel").addEventListener("click", () => $("edit").close());
+  $("edit-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!unlocked || saving) return;
+    reread();                                           // another window may have changed the list: the change is made to the list as it is now
+    const v = C.validateItem({ name: $("e-name").value, price: $("e-price").value, store: $("e-store").value, also: $("e-also").value }, list.items, editingId);
+    $("e-name-error").textContent = (v.errors && v.errors.name) || "";
+    $("e-price-error").textContent = (v.errors && v.errors.price) || "";
+    if (v.errors) { $(v.errors.name ? "e-name" : "e-price").focus(); return; }
+    if (editingId !== -1 && !list.items.some((it) => it.id === editingId)) { $("e-name-error").textContent = "This item is no longer in the list (it was deleted in another window). Press Cancel."; return; }
+    const price = C.formatMoney(v.item.cents);
+    if (C.priceNeedsConfirm(v.item.cents)) {
+      saving = true;
+      const ok = await ask({ title: "Is " + price + " each correct?", text: v.item.cents === 0 ? "At $0.00 the item adds nothing to a donation’s total." : "That is more than $25.00 for one “" + v.item.name + "”.", yes: "Yes, save it", no: "No, change it" });
+      saving = false;
+      if (!unlocked || !$("edit").open) return;
+      if (!ok) { $("e-price").focus(); $("e-price").select(); return; }
+    }
+    if (editingId === -1) {
+      const id = C.nextId(list.items, list.nextId);
+      list.items.push(Object.assign({ id }, v.item));
+      list.nextId = id + 1;
+      said("Added " + v.item.name + " at " + price + ".");
+    } else {
+      list.items = list.items.map((it) => (it.id === editingId ? Object.assign({ id: it.id }, v.item) : it));
+      said("Saved " + v.item.name + " at " + price + ".");
+    }
+    saveList();
+    $("edit").close();
+    renderAdmin();
+  });
+  $("admin-table").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-act]");
+    if (!b || !unlocked) return;
+    const id = Number(b.getAttribute("data-id")), it = list.items.find((x) => x.id === id);
+    if (!it) return;
+    if (b.getAttribute("data-act") === "edit") { openEdit(it); return; }
+    if (!(await ask({ title: "Delete this item?", text: it.name + " (" + C.formatMoney(it.cents) + ") is removed from the price list.", yes: "Yes, delete it", no: "No, keep it", danger: true }))) return;
+    if (!unlocked) return;
+    reread();
+    if (!list.items.some((x) => x.id === id)) { renderAdmin(); return; }
+    list.items = list.items.filter((x) => x.id !== id);
+    saveList();
+    renderAdmin();
+    said("Deleted " + it.name + ".");
+  });
+
+  function download(name, text, type) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = el("a", { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  const AWAY = "Now email that file to yourself or copy it to a USB stick: a copy that stays on this computer does not help if the computer breaks.";
+  function saveBackup() {
+    const d = new Date();                // the time is in the name, so two copies of one day can be told apart
+    download("SEFB-price-list-backup-" + today() + "-" + p2(d.getHours()) + p2(d.getMinutes()) + ".json", C.makeBackup(list.items, list.changed, list.nextId, list.stamp), "application/json");
+    list.backup = nowISO();
+    list.dirty = false;
+    save(KEY.list, list); listStored = true;
+  }
+  $("list-print").addEventListener("click", () => { if (unlocked) printNow("list"); });
+  $("list-csv").addEventListener("click", () => {
+    if (!unlocked) return;
+    download("SEFB-price-list-" + today() + ".csv", "﻿" + C.toCSV(list.items), "text/csv");
+    said("Made an Excel copy in the Downloads folder. It is for reading only: it is not a backup and cannot be loaded back.");
+  });
+  $("list-backup").addEventListener("click", () => { if (!unlocked) return; reread(); saveBackup(); renderAdmin(); said("Saved a backup copy in the Downloads folder. " + AWAY); });
+  $("list-restore").addEventListener("click", () => { if (unlocked) { $("restore-file").value = ""; $("restore-file").click(); } });
+  $("restore-file").addEventListener("change", () => {
+    const f = $("restore-file").files[0];
+    if (!f || !unlocked) return;
+    if (f.size > 2000000) { said("That file is too large to be a backup copy."); return; }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const r = C.parseBackup(String(reader.result));
+      if (r.error) { said(r.error); return; }
+      reread();
+      // Both lists are described, so a copy picked by mistake (an older one among look-alike files) is seen before it replaces anything.
+      const diff = C.listDiff(list.items, r.items), older = C.isOlder(r.listStamp, r.listDate, list.stamp, list.changed);
+      const parts = [];
+      if (diff.price) parts.push(items(diff.price) + " with a different price");
+      if (diff.onlyB) parts.push(items(diff.onlyB) + " only in the backup copy");
+      if (diff.onlyA) parts.push(items(diff.onlyA) + " only on this computer (" + (diff.onlyA === 1 ? "it" : "they") + " will be removed)");
+      if (diff.other) parts.push(items(diff.other) + " with a different store or other names");
+      // the time of day is given when both are known: two copies of one day are otherwise told apart by nothing
+      const both = r.listStamp && list.stamp, changed = (stamp, date) => (both ? when(stamp) : longDate(date));
+      const text = "The backup copy: " + items(r.items.length) + (r.listDate ? ", last changed " + changed(r.listStamp, r.listDate) : "") + ".\n"
+        + "On this computer: " + items(list.items.length) + ", last changed " + changed(list.stamp, list.changed) + ".\n"
+        + (parts.length ? "The backup copy differs: " + parts.join("; ") + "." : "The two lists are the same: loading changes nothing.")
+        + (older && parts.length ? "\nThis backup copy is OLDER than the list on this computer: loading it undoes the changes made since." : "");
+      if (!(await ask({ title: older && parts.length ? "Load this OLDER backup copy?" : "Load this backup copy?", text, yes: "Yes, replace the list", no: "No, keep the list", danger: true }))) return;
+      if (!unlocked) return;
+      reread();
+      keepBefore();
+      list.items = r.items;
+      list.nextId = Math.max(list.nextId, r.nextId);          // an id is never given twice, whatever was loaded
+      list.changed = r.listDate || today();                   // the backup's own date: the list is as old as the copy is
+      list.stamp = r.listStamp;
+      list.backup = nowISO();
+      list.dirty = false;
+      save(KEY.list, list); listStored = true;
+      renderAdmin();
+      said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + ".");
+    };
+    reader.onerror = () => said("That file could not be read.");
+    reader.readAsText(f);
+  });
+  $("list-reset").addEventListener("click", async () => {
+    if (!unlocked) return;
+    if (!(await ask({ title: "Put back the starting list?", text: "The price list becomes the one of " + longDate(original.listDate) + " again: every change made since is replaced. A backup copy of the list as it is now is saved in the Downloads folder first.", yes: "Yes, put it back", no: "No, keep the list", danger: true }))) return;
+    if (!unlocked) return;
+    reread();
+    saveBackup();
+    keepBefore();
+    const s = startingList();
+    list.items = s.items;
+    list.nextId = Math.max(list.nextId, s.nextId);
+    list.changed = s.changed;
+    list.stamp = "";
+    list.dirty = false;
+    save(KEY.list, list); listStored = true;
+    renderAdmin();
+    said("The starting list is back. The list as it was is in the Downloads folder as a backup copy.");
+  });
+  $("list-undo").addEventListener("click", () => {
+    if (!unlocked) return;
+    reread();
+    const b = readBefore();
+    if (!b) { renderAdmin(); return; }
+    b.nextId = Math.max(list.nextId, b.nextId);
+    list = b;
+    save(KEY.list, list); listStored = true;
+    drop(KEY.before);
+    renderAdmin();
+    said("The price list is as it was before: " + items(list.items.length) + ", last changed " + longDate(list.changed) + ".");
+  });
+  async function leaveAdmin() {
+    let note = "";
+    if (unlocked && list.dirty && await ask({
+      title: "Save a backup copy first?",
+      text: "The price list was changed since the last backup copy. Without one, the changes are lost if this computer breaks or its browser data is cleared.",
+      yes: "Yes, save a backup copy", no: "No, leave without one", focus: "yes" })) {
+      if (unlocked) { saveBackup(); note = "A backup copy was saved in the Downloads folder. " + AWAY; }
+    }
+    show("home");
+    if (note) { homeNote = note; renderHome(); }
+  }
+  $("admin-lock").addEventListener("click", leaveAdmin);
+  $("guide-btn").addEventListener("click", () => { if (unlocked) show("guide"); });
+  $("guide-back").addEventListener("click", () => { if (unlocked) show("admin"); else show("home"); });
+  $("guide-print").addEventListener("click", () => { if (unlocked) printNow("guide"); });
+
+  $("pw-change").addEventListener("click", () => {
+    if (!unlocked) return;
+    $("p-old").value = ""; $("p-new").value = ""; $("p-new2").value = ""; $("pwd-error").textContent = "";
+    $("pwd").showModal(); $("p-old").focus();
+  });
+  $("pwd-cancel").addEventListener("click", () => $("pwd").close());
+  $("pwd-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!unlocked) return;
+    if (!C.checkPassword($("p-old").value, load(KEY.auth))) { $("pwd-error").textContent = "The current password is not right."; $("p-old").focus(); return; }
+    const problem = C.passwordProblem($("p-new").value, $("p-new2").value);
+    if (problem) { $("pwd-error").textContent = problem; $("p-new").focus(); return; }
+    save(KEY.auth, C.makeAuth($("p-new").value, newSalt(), today()));
+    $("pwd").close();
+    renderAdmin();
+    said("The password was changed.");
+  });
+
+  // An unattended price list locks itself.
+  let lastUse = Date.now();
+  for (const ev of ["pointerdown", "pointermove", "keydown", "input", "wheel"]) document.addEventListener(ev, () => { lastUse = Date.now(); }, true);
+  setInterval(() => {
+    if (!unlocked || Date.now() - lastUse < IDLE_MS) return;
+    closeDialogs();
+    show("home");
+    homeNote = "The price list was locked after 10 minutes without use.";
+    renderHome();
+  }, 15000);
+
+  // ---- the same file open in a second window, or changed while this one was in the background ----
+  function reread() {
+    const now = stored();
+    if (now === seen) return;
+    list = readListNow();
+    don = readDonNow();
+    last = C.readDonation(load(KEY.last));
+    seen = stored();
+    undo = null;
+    if (picked) {                                       // the chosen item, as the list has it now
+      const fresh = list.items.find((it) => it.id === picked.id && it.name === picked.name);
+      if (fresh && don && !don.finished) { picked = fresh; $("pick-price").textContent = C.formatMoney(fresh.cents) + " each"; }
+      else picked = null;
+    }
+    if (current === "home") renderHome();
+    else if (current === "donation") {
+      if (!don) { show("home"); homeNote = "The donation was closed in another window."; renderHome(); }
+      else if (don.finished) { viewLast = false; show("finish"); }
+      else { renderLines(); say(""); if (picked) showHave(); else backToSearch(true); }
+    } else if (current === "finish") {
+      const d = viewLast ? last : don;
+      if (d && (viewLast || d.finished)) renderFinish();
+      else { viewLast = false; show(don && !don.finished ? "donation" : "home"); }
+    } else if (current === "admin") renderAdmin();
+    else if (current === "login") { if (!!load(KEY.auth) === !$("pw2-wrap").hidden) renderLogin(); }
+  }
+  window.addEventListener("storage", reread);
+  window.addEventListener("focus", reread);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) reread(); });
+
+  // ---- a forgotten password ----
+  // Opening the file with #reset-password at the end of its address clears the password and keeps the list
+  // (the steps are in the administrators' instructions).
+  async function resetAsked() {
+    if (!C.isResetHash(location.hash)) return;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }
+    closeDialogs();
+    show("home");
+    if (!load(KEY.auth)) { homeNote = "No administrator password is set, so there is nothing to clear."; renderHome(); return; }
+    if (await ask({ title: "Clear the administrator password?", text: "The price list is kept. The next person to open the price list chooses a new password.", yes: "Yes, clear it", no: "No, keep it", danger: true })) {
+      drop(KEY.auth);
+      homeNote = "The administrator password was cleared. An administrator should open the price list now and choose a new one.";
+      renderHome();
+    }
+  }
+  window.addEventListener("hashchange", resetAsked);
+
+  // ---- start ----
+  seen = stored();
+  show("home");
+  resetAsked();
+})();
+</script>
+</body>
+</html>

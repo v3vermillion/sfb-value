@@ -1,0 +1,1139 @@
+// The built file, opened the way the PC opens it (double-click: a file:// address) and driven through the specification,
+// then through every slip of the hand and every one-computer fault the audit reproduced (docs/DECISIONS.md 2026-12-05).
+//   node donation/tests/e2e.mjs [folder for screenshots]
+//   BROWSER=firefox node donation/tests/e2e.mjs        (Chromium by default)
+import { createRequire } from "node:module";
+import { readFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import assert from "node:assert/strict";
+
+const require = createRequire(import.meta.url);
+const pw = require("playwright");
+const BROWSER = process.env.BROWSER || "chromium";
+const engine = pw[BROWSER];
+const file = new URL("../SEFB-Donation-Inventory.html", import.meta.url);
+const LIST = JSON.parse(readFileSync(new URL("../items.json", import.meta.url), "utf8")).items;
+const cents = (name) => LIST.find((it) => it.name === name).cents;
+const money = (c) => "$" + (c / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const shots = process.argv[2];
+const SIZE = { width: 1366, height: 630 };          // a 1366 x 768 screen, less the browser's own bars
+const PASSWORD = "pantry-2026";
+
+const problems = [];
+function watch(p) {
+  p.on("pageerror", (e) => problems.push(String(e)));
+  p.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
+  p.on("request", (r) => { if (!r.url().startsWith("file:") && !r.url().startsWith("blob:")) problems.push("network: " + r.url()); });
+}
+const open = [];
+/** A browser with nothing saved in it, on the app's first screen. */
+async function fresh(opts = {}) {
+  const profile = mkdtempSync(path.join(tmpdir(), "sfbdi-"));
+  const launch = { viewport: opts.viewport || SIZE, acceptDownloads: true };
+  if (BROWSER === "firefox") launch.firefoxUserPrefs = { "security.fileuri.strict_origin_policy": true };
+  const ctx = await engine.launchPersistentContext(profile, launch);
+  open.push(ctx);
+  const page = ctx.pages()[0] || (await ctx.newPage());
+  watch(page);
+  if (opts.clock) await page.clock.install();
+  await page.goto(file.href);
+  return { ctx, page };
+}
+const failed = [];
+let done = 0;
+async function check(name, fn) {
+  done++;
+  try { await fn(); console.log("ok   " + name); }
+  catch (e) { failed.push(name); console.log("FAIL " + name + "\n       " + String((e && e.message) || e).split("\n").slice(0, 8).join("\n       ")); }
+}
+const shot = async (page, name) => { if (shots) await page.screenshot({ path: path.join(shots, BROWSER + "-" + name + ".png") }); };
+
+// ---- what a person does and sees ----
+const text = (page, sel) => page.locator(sel).innerText();
+const rows = (page) => page.locator("#results .result span:first-child").allInnerTexts();
+const activeRow = async (page) => ((await page.locator("#results .result.active").count()) ? page.locator("#results .result.active span:first-child").innerText() : null);
+const lines = (page) => page.evaluate(() => Array.from(document.querySelectorAll("#lines li")).map((li) => li.querySelector(".line-name").textContent + " x" + li.querySelector(".line-qty").textContent));
+const total = (page) => text(page, "#running-total");
+const visible = (page, sel) => page.locator(sel).isVisible();
+const stored = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+const focusId = (page) => page.evaluate(() => document.activeElement && document.activeElement.id);
+/**
+ * Adds a product by keyboard the way a volunteer does: type, point at the row (Enter alone when the one product is
+ * already marked, otherwise the ↓ key to the first row), Enter, the quantity, Enter.
+ */
+async function choose(page, typed) {
+  await page.fill("#q", typed);
+  if (!(await activeRow(page))) await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+}
+async function add(page, typed, qty) {
+  await choose(page, typed);
+  assert.equal(await visible(page, "#pick"), true, "“" + typed + "”: a product was chosen");
+  await page.keyboard.type(String(qty));
+  await page.keyboard.press("Enter");
+}
+async function signIn(page, password = PASSWORD) {
+  await page.click("#admin-btn");
+  await page.fill("#pw", password);
+  if (await visible(page, "#pw2")) await page.fill("#pw2", password);
+  await page.click("#login-submit");
+  assert.equal(await visible(page, "#s-admin"), true, "the price list opens");
+}
+/** Loads a file as a backup copy and waits for the question about it. */
+async function loadBackup(page, f) {
+  await page.setInputFiles("#restore-file", { name: f.name, mimeType: "application/json", buffer: f.buffer });
+  await page.waitForSelector("#ask[open]");
+}
+const yes = (page) => page.click("#ask-yes");
+const no = (page) => page.click("#ask-no");
+async function download(page, action) {
+  const [d] = await Promise.all([page.waitForEvent("download"), action()]);
+  return { name: d.suggestedFilename(), path: await d.path() };
+}
+/** Text on screen smaller than 20 px, as "size tag text". */
+const smallText = (page) => page.evaluate(() => {
+  const bad = [], seenEl = new Set();
+  const see = (elm, sample) => {
+    if (!elm || seenEl.has(elm) || elm.closest("script,style,datalist,#print-area")) return;
+    seenEl.add(elm);
+    if (!elm.checkVisibility({ checkVisibilityCSS: true })) return;
+    const px = parseFloat(getComputedStyle(elm).fontSize);
+    if (px < 19.99) bad.push(px + "px " + elm.tagName.toLowerCase() + (elm.id ? "#" + elm.id : "") + " “" + sample.trim().slice(0, 30) + "”");
+  };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue.trim()) see(n.parentElement, n.nodeValue);
+  for (const f of document.querySelectorAll("input:not([type=file]),textarea")) see(f, f.value || "(field)");
+  return bad;
+});
+const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const inWindow = (page, sel) => page.evaluate((s) => {
+  const r = document.querySelector(s).getBoundingClientRect();
+  return r.width > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight + 0.5 && r.right <= window.innerWidth + 0.5;
+}, sel);
+
+// =====================================================================================================================
+// 1. The specification, start to finish
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh();
+  await check("opens from a file: no error, no network, 120 items, a version, and the set-up notice", async () => {
+    assert.equal(await page.locator("#no-start").count(), 0);
+    assert.equal(await visible(page, "#warning"), false);
+    assert.match(await text(page, "#home-list-info"), /^120 items in the price list · last changed November 1, 2026$/);
+    assert.match(await text(page, "#home-version"), /^Version 2\.[0-9a-f]{6}$/);
+    assert.match(await text(page, "#setup-notice"), /Set-up is not finished on this computer.*starting price list of November 1, 2026/);
+    assert.equal(await focusId(page), "", "nothing has the focus: a stray Enter does nothing");
+    await shot(page, "01-home");
+  });
+  await check("spec: 'cer' and 'CEREAL' list the two cereals; capitals do not matter", async () => {
+    await page.click("#start-btn");
+    await page.keyboard.type("cer");                           // the search box already has the cursor
+    assert.deepEqual(await rows(page), ["Cereal - family -18-24oz", "Cereal - small 8-12oz"]);
+    await page.fill("#q", "CEREAL");
+    assert.deepEqual(await rows(page), ["Cereal - family -18-24oz", "Cereal - small 8-12oz"]);
+    assert.equal(await page.locator("#results .results-note").count(), 0, "nothing but the two rows");
+  });
+  await check("spec: 'C' lists every item that begins with C", async () => {
+    await page.fill("#q", "C");
+    const c = await rows(page);
+    assert.equal(c.length, 16);                                // the 13 of the specification's example + Cleanser, Clothes Detergent, Conditioner of the sheet
+    assert.deepEqual(c.slice(0, 3), ["Carrots 1 lb", "Cereal - family -18-24oz", "Cereal - small 8-12oz"]);
+    assert.equal(c.at(-1), "Corn - 29 oz can");
+    assert.ok(c.every((n) => /^c/i.test(n)));
+    await shot(page, "02-typed-c");
+  });
+  await check("spec: a wrong letter can be taken back", async () => {
+    await page.fill("#q", "cx");
+    assert.match(await text(page, "#results"), /Nothing in the price list matches “cx” so far/);
+    await page.keyboard.press("Backspace");
+    assert.equal((await rows(page)).length, 16);
+    await page.keyboard.press("Escape");                       // and the whole entry
+    assert.equal(await page.inputValue("#q"), "");
+  });
+  await check("spec: choose the product, enter the quantity, Add, running total", async () => {
+    await page.fill("#q", "corn");
+    assert.deepEqual(await rows(page), ["Corn - 15 oz can", "Corn - 29 oz can"]);
+    assert.equal(await activeRow(page), null, "two sizes: the volunteer chooses, the app marks neither");
+    await page.click("#results .result >> nth=0");             // "choose the product"
+    assert.equal(await text(page, "#pick-name"), "Corn - 15 oz can");
+    assert.equal(await text(page, "#pick-price"), money(cents("Corn - 15 oz can")) + " each");
+    assert.equal(await page.inputValue("#qty"), "", "the quantity box starts empty");
+    await page.click("#pick-back");                            // the wrong one: back to the list, the entry kept
+    assert.equal(await page.inputValue("#q"), "corn");
+    await page.keyboard.press("ArrowDown");                    // the same by keyboard: down to the row, Enter
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await activeRow(page), "Corn - 29 oz can");
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#pick-name"), "Corn - 29 oz can");
+    await page.keyboard.type("3");
+    await page.click("#add-btn");
+    assert.deepEqual(await lines(page), ["Corn - 29 oz can x3"]);
+    assert.equal(await total(page), money(3 * cents("Corn - 29 oz can")));
+    assert.equal(await text(page, "#added"), "Added 3 × Corn - 29 oz can (" + money(3 * cents("Corn - 29 oz can")) + ").");
+    assert.equal(await focusId(page), "q", "ready for the next product");
+    assert.equal(await page.inputValue("#q"), "");
+  });
+  await check("spec: a quantity over 25 is asked about; No is the default; the Y and N keys answer", async () => {
+    await choose(page, "cereal");
+    await page.keyboard.type("25");
+    await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#ask"), false, "25 is not asked about");
+    assert.deepEqual((await lines(page))[0], "Cereal - family -18-24oz x25");
+    await choose(page, "tuna");
+    await page.keyboard.type("26");
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#ask-title"), "Is 26 correct?");
+    assert.equal(await focusId(page), "ask-no");
+    await page.keyboard.press("Enter");                        // Enter again: the default answer is No
+    assert.equal(await visible(page, "#ask"), false);
+    assert.equal((await lines(page)).length, 2, "nothing was added");
+    assert.equal(await focusId(page), "qty");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("n");
+    assert.equal(await visible(page, "#ask"), false);
+    assert.equal((await lines(page)).length, 2);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    await page.keyboard.press("y");
+    assert.equal((await lines(page))[0], "Tuna 5 oz can x26");
+    await shot(page, "03-donation");
+  });
+  const sum = 3 * cents("Corn - 29 oz can") + 25 * cents("Cereal - family -18-24oz") + 26 * cents("Tuna 5 oz can");
+  await check("spec: Finish shows the total to record; Start Donation begins the next one, empty, with no question", async () => {
+    assert.equal(await total(page), money(sum));
+    assert.equal(await text(page, "#running-count"), "54 items");
+    await page.click("#finish-btn");
+    assert.equal(await text(page, "#finish-total"), money(sum));
+    assert.equal(await text(page, "#finish-count"), "54 items");
+    assert.equal(await text(page, "#finish-record"), "Record this total in the donation log.");
+    assert.match(await text(page, "#finish-list"), /^Finished today at .* · price list of November 1, 2026$/);
+    assert.equal(await inWindow(page, "#again-btn"), true, "Start Donation is in view without scrolling");
+    await shot(page, "04-finish");
+    await page.click("#again-btn");
+    assert.equal(await visible(page, "#ask"), false);
+    assert.deepEqual(await lines(page), []);
+    assert.equal(await total(page), "$0.00");
+    assert.equal(await text(page, "#added"), "");
+    assert.match(await text(page, "#don-last-text"), new RegExp("^Last donation: \\" + money(sum) + ", finished today at"));
+  });
+  await check("the finished donation can be shown again and continued while nothing else is under way", async () => {
+    await page.click("#don-last-show");
+    assert.equal(await text(page, "#finish-total"), money(sum));
+    await page.click("#finish-back");
+    assert.equal((await lines(page)).length, 3);
+    await page.click("#finish-btn");
+    await page.click("#again-btn");
+    await add(page, "bread", 1);
+    await page.click("#don-last-show");                        // now one is under way: the last one is shown, not changed
+    assert.equal(await text(page, "#finish-title"), "Last donation");
+    assert.equal(await visible(page, "#again-btn"), false);
+    await page.click("#finish-back");
+    assert.deepEqual(await lines(page), ["Bread x1"]);
+  });
+  await check("a donation under way survives closing the window", async () => {
+    await page.reload();
+    assert.equal(await visible(page, "#resume-btn"), true);
+    assert.match(await text(page, "#resume-info"), /^1 item, \$1\.48, last changed today at /);
+    assert.match(await text(page, "#home-last-text"), /^Last donation: /);
+    await shot(page, "05-home-in-progress");
+    await page.click("#start-btn");                            // starting over is asked about, and No keeps it
+    assert.equal(await text(page, "#ask-title"), "Start a new donation?");
+    await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#s-home"), true);
+    await page.click("#resume-btn");
+    assert.deepEqual(await lines(page), ["Bread x1"]);
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
+// 2. Autocorrect and smart fill
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh();
+  await page.click("#start-btn");
+  await check("a misspelling is corrected: 'ceral' offers 'cereal'; Enter puts it in the box and chooses nothing", async () => {
+    await page.fill("#q", "ceral");
+    assert.deepEqual(await page.locator("#results .results-note").allInnerTexts(), ["No product matches “ceral”. Did you mean:", "Products for “cereal”:"]);
+    assert.deepEqual(await page.locator("#results .fix-text").allInnerTexts(), ["cereal"]);
+    assert.deepEqual(await rows(page), ["Cereal - family -18-24oz", "Cereal - small 8-12oz"]);
+    assert.equal(await activeRow(page), null, "a guess is never the row Enter chooses");
+    await shot(page, "06-did-you-mean");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.inputValue("#q"), "cereal");
+    assert.equal(await visible(page, "#pick"), false);
+    assert.equal(await activeRow(page), null, "two cereals: the volunteer still chooses");
+    await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#pick"), false, "Enter again chooses nothing");
+    await page.click("#results .result >> nth=1");
+    assert.equal(await text(page, "#pick-name"), "Cereal - small 8-12oz");
+    await page.click("#pick-back");
+  });
+  await check("after a correction is accepted nothing is marked, even one product alone, until the volunteer points or types", async () => {
+    await page.fill("#q", "yougurt");
+    assert.deepEqual(await page.locator("#results .fix-text").allInnerTexts(), ["yogurt"]);
+    await page.keyboard.press("Enter");
+    assert.equal(await page.inputValue("#q"), "yogurt");
+    assert.deepEqual(await rows(page), ["Yogurt 32 oz"]);
+    assert.equal(await activeRow(page), null);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#pick"), false, "three Enters in a row never reach a product");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#pick-name"), "Yogurt 32 oz");
+    await page.click("#pick-back");
+    await page.fill("#q", "yogurt");                           // typed by the volunteer: the one product is marked
+    assert.equal(await activeRow(page), "Yogurt 32 oz");
+  });
+  await check("two possible corrections are offered to click: 'soop' is soup or soap, and Enter does nothing", async () => {
+    await page.fill("#q", "soop");
+    assert.deepEqual(await page.locator("#results .fix-text").allInnerTexts(), ["soup", "soap"]);
+    assert.equal(await inWindow(page, "#results .fixes .fix:nth-child(1)"), true);
+    assert.equal(await inWindow(page, "#results .fixes .fix:nth-child(2)"), true, "both corrections are in view at the top, before any product");
+    assert.equal(await page.evaluate(() => document.querySelector("#results .fixes").compareDocumentPosition(document.querySelector("#results .result")) & 4), 4);
+    await page.keyboard.press("Enter");
+    assert.equal(await page.inputValue("#q"), "soop");
+    assert.equal(await visible(page, "#pick"), false);
+    await page.click("#results .fix >> nth=1");
+    assert.equal(await page.inputValue("#q"), "soap");
+    assert.ok((await rows(page)).length > 0);
+  });
+  await check("more misspellings: letters swapped, dropped, doubled, and a wrong word among right ones", async () => {
+    for (const [typed, want] of [["tuan", "tuna"], ["spagetti", "spaghetti"], ["peanutt butter", "peanut butter"], ["grean beans", "green beans"], ["toothpaset", "toothpaste"], ["shanpoo", "shampoo"], ["yougurt", "yogurt"], ["deoderant", "deodorant"]]) {
+      await page.fill("#q", typed);
+      const fixes = await page.locator("#results .fix-text").allInnerTexts();
+      assert.ok(fixes.includes(want), "“" + typed + "” offers “" + want + "” (got " + JSON.stringify(fixes) + ", rows " + JSON.stringify((await rows(page)).slice(0, 3)) + ")");
+    }
+  });
+  await check("other names and brands find the item: jif, tissues, tp, jelly, spaghetti sauce, mac and cheese, ketchup, tide", async () => {
+    for (const [typed, want] of [["jif", /^Peanut Butter/], ["tissues", /^Kleenex$/], ["tp", /^Toilet Paper/], ["jelly", /^Jam/], ["spaghetti sauce", /^Pasta sauce/], ["mac and cheese", /^Macaroni and Cheese/], ["ketchup", /^Condiment$/], ["tide", /^Clothes Detergent$/], ["great value green beans", /^Green Beans/]]) {
+      await page.fill("#q", typed);
+      const got = await rows(page);
+      assert.ok(got.length && want.test(got[0]), "“" + typed + "” finds " + want + " (got " + JSON.stringify(got.slice(0, 3)) + ")");
+      assert.equal(await activeRow(page), null, "found by another name: shown, and the volunteer chooses");
+    }
+  });
+  await check("Enter alone chooses only when exactly one product begins with what was typed", async () => {
+    for (const typed of ["yogurt", "wipes", "bagel", "carrots"]) {
+      await page.fill("#q", typed);
+      assert.equal((await rows(page)).length, 1, typed);
+      assert.equal(await activeRow(page), (await rows(page))[0], typed);
+      assert.equal(await text(page, "#q-help"), "Press Enter or click to choose this product.");
+    }
+    for (const typed of ["peanut butter", "bread", "milk", "butter", "tissues", "c", "green beans"]) {   // several rows, or one found by another name
+      await page.fill("#q", typed);
+      assert.equal(await activeRow(page), null, typed);
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      assert.equal(await visible(page, "#pick"), false, typed + ": Enter, Enter chooses nothing (never the first and largest size)");
+      assert.equal(await page.locator("#q-help.nudge").count(), 1, "and the line that says how to choose stands out");
+      assert.equal(await text(page, "#q-help"), "Click the product, or press ↓ to mark it, then Enter.");
+    }
+    assert.deepEqual(await lines(page), []);
+    assert.equal(await total(page), "$0.00");
+  });
+  await check("a brand or a describing word the list does not know is named, and the products for the rest are offered", async () => {
+    for (const [typed, note, first] of [["creamy peanut butter", "Not in the price list: “creamy”. Products for “peanut butter”:", "Peanut Butter - large - 50-65 oz"],
+      ["del monte green beans", "Not in the price list: “del”, “monte”. Products for “green beans”:", "Green Beans - 15 oz can"],
+      ["chocolate milk", "Not in the price list: “chocolate”. Products for “milk”:", "Milk 1/2 gallon"]]) {
+      await page.fill("#q", typed);
+      assert.equal(await text(page, "#results .results-note >> nth=0"), note);
+      assert.equal((await rows(page))[0], first);
+      assert.equal(await activeRow(page), null);
+      await page.keyboard.press("Enter");
+      assert.equal(await visible(page, "#pick"), false, typed);
+    }
+    await shot(page, "07-some-of-the-words");
+  });
+  await check("word order, plurals and sizes: 'beans green', 'peach', '15 oz corn'", async () => {
+    await page.fill("#q", "beans green");
+    assert.match((await rows(page))[0], /^Green Beans/);
+    await page.fill("#q", "peach");
+    assert.match((await rows(page))[0], /^Fruit 15 oz can$/);
+    await page.fill("#q", "15 oz corn");
+    assert.equal((await rows(page))[0], "Corn - 15 oz can");
+  });
+  await check("a product that is not on the list: says so, says what to do, and Enter chooses nothing", async () => {
+    for (const typed of ["zzzz", "oil", "dog food", "flour", "beer", "kraft", "rice cakes"]) {
+      await page.fill("#q", typed);
+      assert.match(await text(page, "#results"), /Nothing in the price list matches|(is|are) not on the price list\./, typed);
+      assert.match(await text(page, "#results"), /If the product is not on the price list, ask an administrator what to do\./, typed);
+      assert.deepEqual(await rows(page), [], typed + ": no product is shown, so none can be taken by mistake");
+      for (let i = 0; i < 3; i++) await page.keyboard.press("Enter");
+      assert.equal(await visible(page, "#pick"), false, typed);
+    }
+    await page.fill("#q", "flour");
+    assert.equal(await text(page, "#results .results-note >> nth=0"), "“flour” is not on the price list.");
+    assert.deepEqual(await lines(page), []);
+    assert.equal(await total(page), "$0.00", "“flour” and three Enters leave the total at $0.00");
+  });
+  await check("a number typed in the product box is taken for a quantity: no row is chosen", async () => {
+    for (const typed of ["12", "3"]) {
+      await page.fill("#q", typed);
+      assert.match(await text(page, "#results .results-note >> nth=0"), /^That looks like a quantity\. Choose the product first, then type how many\.$/);
+      assert.equal(await activeRow(page), null);
+      await page.keyboard.press("Enter");
+      assert.equal(await visible(page, "#pick"), false);
+    }
+  });
+  await check("the browser's own spelling and fill-in helpers are off in the product box", async () => {
+    const a = await page.evaluate(() => { const q = document.getElementById("q"); return [q.getAttribute("spellcheck"), q.getAttribute("autocomplete"), q.getAttribute("list")]; });
+    assert.deepEqual(a, ["false", "off", null]);
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
+// 3. Slips of the hand (each one was reproduced on the first version)
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh();
+  await page.click("#start-btn");
+  await check("an empty product box: no row is marked and Enter does nothing", async () => {
+    assert.equal((await rows(page)).length, 120);
+    assert.equal(await activeRow(page), null);
+    await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#pick"), false);
+    await page.keyboard.press("ArrowDown");                    // the arrow keys still reach the list
+    assert.equal(await activeRow(page), "Air freshener");
+    await page.keyboard.press("ArrowUp");
+    assert.equal(await activeRow(page), "Yogurt 32 oz");
+    await page.keyboard.type("y");
+    await page.keyboard.press("Backspace");
+    assert.equal(await activeRow(page), null);
+  });
+  await check("Enter held down chooses the item once: no error appears and nothing is added", async () => {
+    await page.fill("#q", "wipes");
+    await page.keyboard.down("Enter");
+    for (let i = 0; i < 5; i++) await page.keyboard.down("Enter");      // the keyboard repeating
+    await page.keyboard.up("Enter");
+    assert.equal(await text(page, "#pick-name"), "Wipes");
+    assert.equal(await page.locator("#qty-error").innerText(), "");
+    assert.deepEqual(await lines(page), []);
+    await page.click("#pick-back");
+  });
+  await check("a double-click on a product chooses it once and touches nothing else", async () => {
+    await page.fill("#q", "");
+    await page.dblclick("#results .result >> nth=3");
+    assert.equal(await visible(page, "#pick"), true);
+    assert.equal(await page.locator("#qty-error").innerText(), "");
+    assert.deepEqual(await lines(page), []);
+    assert.equal(await focusId(page), "qty");
+  });
+  await check("the quantity box is empty: clicking in it and typing 2 gives 2, and letters are refused", async () => {
+    await page.click("#qty");
+    await page.keyboard.type("2");
+    assert.equal(await page.inputValue("#qty"), "2");
+    await page.keyboard.type("x");
+    assert.equal(await page.inputValue("#qty"), "2");
+    assert.match(await text(page, "#qty-error"), /^Numbers only/);
+    await page.fill("#qty", "");
+    await page.click("#add-btn");
+    assert.equal(await text(page, "#qty-error"), "Type how many, for example 3.");
+    await page.fill("#qty", "0");
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#qty-error"), "Type a whole number from 1 to 9,999.");
+    assert.deepEqual(await lines(page), []);
+  });
+  await check("a double-click on Add adds once and does not choose the row that lands under the pointer", async () => {
+    await page.fill("#qty", "2");
+    await page.dblclick("#add-btn");
+    assert.equal((await lines(page)).length, 1);
+    assert.match((await lines(page))[0], / x2$/);
+    assert.equal(await visible(page, "#pick"), false);
+  });
+  await check("a double-click on Remove removes one line, not two", async () => {
+    await add(page, "bread", 1);
+    await add(page, "milk", 1);
+    const before = await lines(page);
+    assert.equal(before.length, 3);
+    await page.dblclick("#lines li:first-child [data-act=remove]");
+    assert.deepEqual(await lines(page), before.slice(1));
+  });
+  await check("plus and minus: quick clicks all count, minus stops at 1, and they never ask", async () => {
+    const plus = page.locator("#lines li:first-child [data-act=plus]");
+    await plus.dblclick();
+    await plus.click({ clickCount: 3 });
+    assert.match((await lines(page))[0], / x6$/);
+    for (let i = 0; i < 30; i++) await plus.click();
+    assert.match((await lines(page))[0], / x36$/);
+    assert.equal(await visible(page, "#ask"), false);
+    assert.equal(await focusId(page), "q", "after a click the next key belongs to the product box");
+    await page.fill("#q", "");
+    const minus = page.locator("#lines li:last-child [data-act=minus]");
+    for (let i = 0; i < 3 && (await minus.isEnabled()); i++) await minus.click();
+    assert.equal(await minus.isDisabled(), true);
+    assert.match((await lines(page)).at(-1), / x1$/);
+    await plus.focus();                                         // with the keyboard the button keeps the focus
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    assert.match((await lines(page))[0], / x38$/);
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("data-act")), "plus");
+  });
+  await check("typing with the pointer parked elsewhere goes to the box that is waiting", async () => {
+    await page.click("#running-total");                         // a click on nothing
+    await page.keyboard.type("mi");
+    assert.equal(await page.inputValue("#q"), "mi");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.click("#pick-name");
+    await page.keyboard.type("4");
+    assert.equal(await page.inputValue("#qty"), "4");
+    await page.keyboard.press("Enter");
+    assert.match((await lines(page))[0], /^Milk.* x4$/);
+  });
+  await check("the same product again is added to its line, and the screen says so before and after", async () => {
+    await add(page, "cereal", 3);
+    await choose(page, "cereal");
+    assert.equal(await text(page, "#pick-have"), "Already in this donation: 3. What you enter is added to it.");
+    await page.keyboard.type("12");
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#added"), "Added 12 more × Cereal - family -18-24oz (" + money(12 * cents("Cereal - family -18-24oz")) + "): 3 + 12 = 15 on this donation.");
+    assert.equal((await lines(page))[0], "Cereal - family -18-24oz x15");
+  });
+  await check("Undo takes the last change back, once", async () => {
+    const before = await lines(page), was = await total(page);
+    await add(page, "tuna", 7);
+    assert.notEqual(await total(page), was);
+    await page.click("#undo-btn");
+    assert.deepEqual(await lines(page), before);
+    assert.equal(await total(page), was);
+    assert.equal(await visible(page, "#undo-btn"), false);
+    await page.click("#lines li:first-child [data-act=remove]");
+    assert.equal((await lines(page)).length, before.length - 1);
+    await page.click("#undo-btn");
+    assert.deepEqual(await lines(page), before);
+  });
+  await check("a line cannot pass 9,999: the add is refused in words", async () => {
+    await add(page, "pasta", 9999);
+    await yes(page);
+    assert.match((await lines(page))[0], / x9999$/);
+    await choose(page, "pasta");
+    await page.keyboard.type("1");
+    await page.keyboard.press("Enter");
+    assert.match(await text(page, "#qty-error"), /^That would make more than 9,999 of this item/);
+    assert.equal(await page.locator("#lines li:first-child [data-act=plus]").isDisabled(), true);
+    await page.click("#lines li:first-child [data-act=remove]");
+    await page.click("#pick-back");
+  });
+  await check("Finish with an item chosen but not added: asked, and the default goes back to it", async () => {
+    await page.fill("#q", "yogurt");
+    await page.keyboard.press("Enter");
+    await page.click("#finish-btn");
+    assert.equal(await text(page, "#ask-title"), "Finish without “Yogurt 32 oz”?");
+    await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#s-donation"), true);
+    assert.equal(await focusId(page), "qty");
+    await page.click("#home-btn");                              // the same for leaving
+    assert.equal(await text(page, "#ask-title"), "Leave without “Yogurt 32 oz”?");
+    await no(page);
+    await page.click("#finish-btn");
+    await yes(page);
+    assert.equal(await visible(page, "#s-finish"), true);
+  });
+  await check("on the total screen Enter and Space start nothing: the total stays until Start Donation is clicked", async () => {
+    const was = await text(page, "#finish-total");
+    assert.equal(await focusId(page), "finish-title");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
+    await page.keyboard.type("corn");
+    assert.equal(await visible(page, "#s-finish"), true);
+    assert.equal(await text(page, "#finish-total"), was);
+    await page.click("#home-btn");                              // Home keeps it too
+    assert.match(await text(page, "#home-last-text"), new RegExp("^Last donation: \\" + was));
+    await page.click("#home-last-show");
+    assert.equal(await text(page, "#finish-total"), was);
+  });
+  await check("a double-click on Start Donation starts the donation and chooses no product", async () => {
+    await page.click("#home-btn");
+    await page.dblclick("#start-btn", { position: { x: 12, y: 70 } });
+    assert.equal(await visible(page, "#s-donation"), true);
+    assert.equal(await visible(page, "#pick"), false);
+    assert.deepEqual(await lines(page), []);
+  });
+  await check("an empty donation: Finish asks, and erasing what was entered asks", async () => {
+    await page.click("#finish-btn");
+    assert.equal(await text(page, "#ask-title"), "Nothing was added");
+    await no(page);
+    await add(page, "jam", 2);
+    await page.click("#cancel-btn");
+    assert.equal(await text(page, "#cancel-btn"), "Erase everything entered");
+    assert.equal(await text(page, "#ask-title"), "Erase everything entered for this donation?");
+    assert.match(await text(page, "#ask-text"), /^The 2 items \(\$\d+\.\d\d\) entered so far will be removed from the screen and not counted\.$/);
+    await page.keyboard.press("Enter");                         // No is the default
+    assert.equal((await lines(page)).length, 1);
+    await page.click("#cancel-btn");
+    await yes(page);
+    assert.equal(await text(page, "#home-note"), "Everything entered for that donation was erased.");
+    assert.equal(await visible(page, "#resume-btn"), false);
+  });
+  await check("the row under the pointer does not look like the row Enter chooses", async () => {
+    await page.click("#start-btn");
+    await page.fill("#q", "c");
+    await page.keyboard.press("ArrowDown");
+    await page.hover("#results .result >> nth=2");
+    const look = await page.evaluate(() => { const r = document.querySelectorAll("#results .result"); const s = (n) => { const c = getComputedStyle(n); return c.backgroundColor + "|" + c.fontWeight + "|" + c.boxShadow; }; return [s(r[0]), s(r[2]), s(r[4])]; });
+    assert.notEqual(look[0], look[1], "chosen row and pointed-at row");
+    assert.notEqual(look[1], look[2], "pointed-at row and plain row");
+    assert.equal(await activeRow(page), "Carrots 1 lb", "pointing changes nothing");
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
+// 4. Screen sizes and reading size
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh();
+  const many = LIST.slice().sort((a, b) => b.name.length - a.name.length).slice(0, 15).map((it, i) => ({ key: i + 1, id: it.id, name: it.name, cents: it.cents, qty: i === 0 ? 9999 : i + 1 }));
+  await page.evaluate((l) => localStorage.setItem("sfbdi.donation.v2", JSON.stringify({ lines: l, started: new Date().toISOString(), changed: new Date().toISOString(), finished: null, listDate: "2026-11-01" })), many);
+  await page.reload();
+  await page.click("#resume-btn");
+  for (const width of [683, 853, 1024, 1093, 1366, 1920]) {
+    await check("15 long lines at " + width + " px wide: nothing runs off the side, the total and Finish stay in the window", async () => {
+      await page.setViewportSize({ width, height: 630 });
+      assert.equal(await sideways(page), 0);
+      assert.equal((await lines(page)).length, 15);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      assert.equal(await inWindow(page, "#running-total"), true);
+      assert.equal(await inWindow(page, "#finish-btn"), true);
+      const off = await page.evaluate(() => Array.from(document.querySelectorAll("#lines li *")).filter((n) => { const r = n.getBoundingClientRect(); return r.right > window.innerWidth + 0.5 || r.left < 0; }).length);
+      assert.equal(off, 0, "every part of every line is inside the window");
+      if (width === 683 || width === 1093) await shot(page, "07-lines-" + width);
+      await page.evaluate(() => window.scrollTo(0, 0));
+    });
+  }
+  await check("the product list ends inside the window, and the + and - buttons are full size", async () => {
+    await page.setViewportSize(SIZE);
+    await page.fill("#q", "");
+    const box = await page.evaluate(() => { const r = document.getElementById("results").getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: window.innerHeight }; });
+    assert.ok(box.bottom <= box.h, "bottom " + box.bottom + " of " + box.h);
+    assert.ok(box.bottom - box.top >= 220, "at least five rows show");
+    const b = await page.evaluate(() => Array.from(document.querySelectorAll(".qty-ctl button")).map((n) => { const r = n.getBoundingClientRect(); return [r.width, r.height]; }));
+    assert.ok(b.every(([w, h]) => w >= 48 && h >= 44), JSON.stringify(b[0]));
+  });
+  await check("no text on any screen is smaller than 20 px", async () => {
+    const seen = {};
+    const look = async (name) => { const bad = await smallText(page); if (bad.length) seen[name] = bad; };
+    await look("donation");
+    await page.fill("#q", "ceral"); await look("did you mean");
+    await page.fill("#q", "zzzz"); await look("nothing found");
+    await page.fill("#q", "del monte green beans"); await look("some of the words");
+    await page.fill("#q", "flour"); await look("not on the list");
+    await page.fill("#q", "cereal"); await page.keyboard.press("Enter"); await look("how to choose");
+    await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); await look("quantity");
+    await page.keyboard.type("x"); await page.keyboard.type("30"); await page.keyboard.press("Enter"); await look("question");
+    await no(page);
+    await page.click("#finish-btn"); await yes(page); await look("total");
+    await page.click("#home-btn"); await look("home");
+    await page.click("#help-btn"); await look("help");
+    await page.click("#help-back");
+    await page.click("#admin-btn"); await look("choose password");
+    await page.fill("#pw", "a"); await page.click("#login-submit"); await look("password error");
+    await page.fill("#pw", PASSWORD); await page.fill("#pw2", PASSWORD); await page.click("#login-submit"); await look("price list");
+    await page.click("#item-add"); await page.click("#edit button[type=submit]"); await look("add an item");
+    await page.click("#edit-cancel");
+    await page.click("#pw-change"); await look("change password");
+    await page.click("#pwd-cancel");
+    await page.click("#guide-btn"); await look("instructions");
+    assert.deepEqual(seen, {});
+  });
+  await check("the price list screen and the Add an item window fit a short or narrow window", async () => {
+    await page.click("#guide-back");
+    for (const size of [{ width: 683, height: 630 }, { width: 1024, height: 630 }, { width: 1366, height: 630 }, { width: 1366, height: 420 }]) {
+      await page.setViewportSize(size);
+      assert.equal(await sideways(page), 0, "price list at " + size.width);
+      await page.click("#item-add");
+      assert.equal(await inWindow(page, "#edit button[type=submit]"), true, "Save in view at " + size.width + " x " + size.height);
+      assert.equal(await inWindow(page, "#edit-cancel"), true);
+      if (size.height === 630 && size.width === 1366) { assert.equal(await inWindow(page, "#e-also"), true, "the whole form shows at 1366 x 630"); await shot(page, "08-add-item"); }
+      await page.click("#edit-cancel");
+    }
+    await page.setViewportSize(SIZE);
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
+// 5. Administrators
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh();
+  await check("choosing the password: the first-time warning, the two entries must agree, then the list opens", async () => {
+    await page.click("#admin-btn");
+    assert.equal(await text(page, "#login-title"), "Choose the administrator password");
+    assert.match(await text(page, "#login-first"), /You should see this only when the app is first set up on this computer/);
+    await page.fill("#pw", PASSWORD); await page.fill("#pw2", PASSWORD + "x");
+    await page.click("#login-submit");
+    assert.equal(await text(page, "#login-error"), "The two passwords are not the same. Type both again.");
+    await page.fill("#pw", "abc"); await page.fill("#pw2", "abc");
+    await page.click("#login-submit");
+    assert.equal(await text(page, "#login-error"), "Use at least 4 characters.");
+    await page.fill("#pw", PASSWORD); await page.fill("#pw2", PASSWORD);
+    await page.click("#login-submit");
+    assert.equal(await visible(page, "#s-admin"), true);
+    const auth = await stored(page, "sfbdi.auth.v1");
+    assert.deepEqual(Object.keys(auth).sort(), ["hash", "rounds", "salt", "set"]);
+    assert.ok(!JSON.stringify(auth).includes(PASSWORD), "the password itself is not kept");
+    assert.equal((await stored(page, "sfbdi.list.v1")).items.length, 120, "the list is kept with it from now on");
+  });
+  await check("the list: description, price, store, also found by; no Type or Group; the day the password was set", async () => {
+    assert.deepEqual(await page.locator("#admin-table thead th").allInnerTexts(), ["Description", "Price", "Store", "Also found by", "Actions"]);
+    assert.equal(await page.locator("#admin-table tbody tr").count(), 120);
+    assert.match(await text(page, "#admin-info"), /^120 items · last changed November 1, 2026 · last backup copy: never · password set \w+ \d+, \d{4}$/);
+    assert.equal(await visible(page, "#admin-backup"), false);
+    await shot(page, "09-price-list");
+  });
+  await check("Find uses the same matcher as the lookup, misspellings included", async () => {
+    await page.fill("#admin-q", "jif");
+    assert.ok((await page.locator("#admin-table tbody tr td:first-child").allInnerTexts()).every((n) => /^Peanut Butter/.test(n)));
+    await page.fill("#admin-q", "ceral");
+    assert.deepEqual(await page.locator("#admin-table tbody tr td:first-child").allInnerTexts(), ["Cereal - family -18-24oz", "Cereal - small 8-12oz"]);
+    await page.fill("#admin-q", "");
+  });
+  await check("Add an item: bad prices are refused, a price over $25 is asked about, the saved price is repeated", async () => {
+    await page.click("#item-add");
+    await page.fill("#e-name", "Zebra Cakes box");
+    for (const bad of ["", "1,25", "abc", "1 25", "-1"]) {
+      await page.fill("#e-price", bad);
+      await page.click("#edit button[type=submit]");
+      assert.equal(await text(page, "#e-price-error"), "Type the price as a number, for example 1.25", JSON.stringify(bad));
+    }
+    await page.fill("#e-price", "31.50");
+    await page.fill("#e-also", "little debbie, snack cakes; zebras");
+    await page.click("#edit button[type=submit]");
+    assert.equal(await text(page, "#ask-title"), "Is $31.50 each correct?");
+    await page.keyboard.press("Enter");                         // No is the default
+    assert.equal(await visible(page, "#edit"), true);
+    await page.fill("#e-price", "$2.50");
+    await page.click("#edit button[type=submit]");
+    assert.equal(await visible(page, "#edit"), false);
+    assert.equal(await text(page, "#admin-status"), "Added Zebra Cakes box at $2.50.");
+    const it = (await stored(page, "sfbdi.list.v1")).items.find((x) => x.name === "Zebra Cakes box");
+    assert.deepEqual(it, { id: 121, name: "Zebra Cakes box", cents: 250, store: "", also: "little debbie, snack cakes, zebras" });
+    assert.equal(await visible(page, "#admin-backup"), true, "changed since the last backup copy");
+    await page.click("#item-add");                              // the same name twice is refused
+    await page.fill("#e-name", "zebra cakes BOX"); await page.fill("#e-price", "1");
+    await page.click("#edit button[type=submit]");
+    assert.equal(await text(page, "#e-name-error"), "This item is already in the list.");
+    await page.click("#edit-cancel");
+  });
+  await check("Change and Delete; a price of $0.00 is asked about; a deleted item's number is never given again", async () => {
+    await page.fill("#admin-q", "zebra");
+    await page.click("#admin-table [data-act=edit]");
+    assert.equal(await page.inputValue("#e-price"), "2.50");
+    await page.fill("#e-price", "0");
+    await page.click("#edit button[type=submit]");
+    assert.equal(await text(page, "#ask-title"), "Is $0.00 each correct?");
+    await no(page);
+    await page.fill("#e-price", "3");
+    await page.click("#edit button[type=submit]");
+    assert.equal(await text(page, "#admin-status"), "Saved Zebra Cakes box at $3.00.");
+    await page.click("#admin-table [data-act=delete]");
+    assert.equal(await text(page, "#ask-title"), "Delete this item?");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator("#admin-table tbody tr td:first-child").innerText(), "Zebra Cakes box", "No is the default");
+    await page.click("#admin-table [data-act=delete]");
+    await yes(page);
+    assert.equal(await text(page, "#admin-status"), "Deleted Zebra Cakes box.");
+    await page.fill("#admin-q", "");
+    await page.click("#item-add");
+    await page.fill("#e-name", "Yak Milk 1 qt"); await page.fill("#e-price", "4"); await page.fill("#e-also", "yak");
+    await page.click("#edit button[type=submit]");
+    const l = await stored(page, "sfbdi.list.v1");
+    assert.equal(l.items.find((x) => x.name === "Yak Milk 1 qt").id, 122);
+    assert.equal(l.items.length, 121);
+  });
+  let backup;
+  await check("Save a backup copy: the file holds the list, the screen says to take it off this computer", async () => {
+    backup = await download(page, () => page.click("#list-backup"));
+    assert.match(backup.name, /^SEFB-price-list-backup-\d{4}-\d{2}-\d{2}-\d{4}\.json$/);
+    backup.buffer = readFileSync(backup.path);                  // the file itself goes away with this browser
+    const data = JSON.parse(backup.buffer.toString("utf8"));
+    assert.equal(data.app, "sfb-donation-inventory");
+    assert.equal(data.version, 2);
+    assert.equal(data.items.length, 121);
+    assert.equal(data.nextId, 123);
+    assert.deepEqual(Object.keys(data.items[0]), ["id", "name", "cents", "store", "also"]);
+    assert.match(await text(page, "#admin-status"), /^Saved a backup copy in the Downloads folder\. Now email that file to yourself or copy it to a USB stick/);
+    assert.equal(await visible(page, "#admin-backup"), false);
+    assert.match(await text(page, "#admin-info"), /last backup copy: today at /);
+  });
+  await check("Make an Excel copy: a spreadsheet file Excel reads, with the four columns", async () => {
+    const csv = await download(page, () => page.click("#list-csv"));
+    assert.match(csv.name, /^SEFB-price-list-\d{4}-\d{2}-\d{2}\.csv$/);
+    const bytes = readFileSync(csv.path);
+    assert.deepEqual([bytes[0], bytes[1], bytes[2]], [0xef, 0xbb, 0xbf], "the mark Excel needs to read accents");
+    const body = bytes.toString("utf8").slice(1).split("\r\n");
+    assert.equal(body[0], "Description,Price,Store,Also found by");
+    assert.equal(body.length, 123);
+    assert.match(await text(page, "#admin-status"), /it is not a backup/);
+  });
+  await check("leaving with changes not backed up is asked about, and Yes (the default) saves the copy", async () => {
+    await page.fill("#admin-q", "yak");
+    await page.click("#admin-table [data-act=edit]");
+    await page.fill("#e-price", "5");
+    await page.click("#edit button[type=submit]");
+    assert.equal(await visible(page, "#admin-backup"), true);
+    await page.click("#admin-lock");
+    assert.equal(await text(page, "#ask-title"), "Save a backup copy first?");
+    assert.equal(await focusId(page), "ask-yes");
+    const d = await download(page, () => page.keyboard.press("Enter"));
+    assert.equal(JSON.parse(readFileSync(d.path, "utf8")).items.find((x) => x.name === "Yak Milk 1 qt").cents, 500);
+    assert.equal(await visible(page, "#s-home"), true);
+    assert.match(await text(page, "#home-note"), /^A backup copy was saved in the Downloads folder\./);
+    assert.equal(await visible(page, "#setup-notice"), false, "set-up is finished");
+  });
+  await check("an item's own 'also found by' words work in the lookup; the price list is closed to volunteers", async () => {
+    await page.click("#start-btn");
+    await page.fill("#q", "yak");
+    assert.deepEqual(await rows(page), ["Yak Milk 1 qt"]);
+    await page.fill("#q", "yaks milk");
+    assert.equal((await rows(page))[0], "Yak Milk 1 qt");
+    await page.click("#home-btn");
+    await page.click("#admin-btn");
+    assert.equal(await text(page, "#login-title"), "Administrator");
+    assert.equal(await visible(page, "#pw2"), false);
+    assert.equal(await visible(page, "#s-admin"), false);
+  });
+  await check("a wrong password is refused; five wrong tries bring a wait", async () => {
+    for (let i = 0; i < 5; i++) {
+      await page.fill("#pw", "wrong" + i);
+      await page.click("#login-submit");
+      assert.equal(await text(page, "#login-error"), "That password is not right.");
+    }
+    await page.fill("#pw", PASSWORD);
+    await page.click("#login-submit");
+    assert.match(await text(page, "#login-error"), /^Too many wrong tries\. Wait \d+ seconds\.$/);
+    assert.equal(await visible(page, "#s-admin"), false);
+    await page.click("#home-btn");
+  });
+  await ctx.close();
+
+  // A second computer (or this one after a repair): the backup copy brings the list back.
+  const { ctx: ctx2, page: p2 } = await fresh();
+  await signIn(p2);
+  await check("Load a backup copy: asked first, then the list is the backup's; a file that is not a backup is refused", async () => {
+    await p2.setInputFiles("#restore-file", { name: "notes.json", mimeType: "application/json", buffer: Buffer.from("{\"hello\":1}") });
+    await p2.waitForFunction(() => document.getElementById("admin-status").textContent !== "");
+    assert.equal(await text(p2, "#admin-status"), "This is not a backup file from this app.");
+    await loadBackup(p2, backup);
+    assert.equal(await text(p2, "#ask-title"), "Load this backup copy?");
+    assert.match(await text(p2, "#ask-text"), /^The backup copy: 121 items, last changed \w+ \d+, \d{4}\.\nOn this computer: 120 items, last changed November 1, 2026\.\nThe backup copy differs: 1 item only in the backup copy\.$/);
+    await yes(p2);
+    assert.match(await text(p2, "#admin-status"), /^Loaded the backup copy: 121 items, last changed \w+ \d+, \d{4}\.$/);
+    const l = await stored(p2, "sfbdi.list.v1");
+    assert.equal(l.items.find((x) => x.name === "Yak Milk 1 qt").id, 122, "items keep their numbers");
+    assert.equal(l.nextId, 123);
+    assert.equal(l.dirty, false);
+    assert.equal(l.changed, JSON.parse(backup.buffer.toString("utf8")).listDate, "the list is as old as the copy is, not 'changed today'");
+  });
+  await check("Load a backup copy: an OLDER copy is called older and the differences are counted; the same list says so", async () => {
+    await loadBackup(p2, backup);
+    assert.match(await text(p2, "#ask-text"), /The two lists are the same: loading changes nothing\.$/);
+    await no(p2);
+    await p2.fill("#admin-q", "bread");
+    await p2.click("#admin-table [data-act=edit] >> nth=0");
+    await p2.fill("#e-price", "1.99");
+    await p2.click("#edit button[type=submit]");
+    await p2.fill("#admin-q", "yak");
+    await p2.click("#admin-table [data-act=delete]");
+    await yes(p2);
+    await p2.fill("#admin-q", "");
+    assert.equal(await visible(p2, "#list-undo"), false, "the Undo of a replaced list ends at the next edit");
+    await loadBackup(p2, backup);
+    assert.equal(await text(p2, "#ask-title"), "Load this OLDER backup copy?");
+    assert.match(await text(p2, "#ask-text"), /^The backup copy: 121 items, last changed today at \d+:\d\d [AP]M\.\nOn this computer: 120 items, last changed today at \d+:\d\d [AP]M\.\n/, "the time of day tells two copies of one day apart");
+    assert.match(await text(p2, "#ask-text"), /The backup copy differs: 1 item with a different price; 1 item only in the backup copy\.\nThis backup copy is OLDER than the list on this computer: loading it undoes the changes made since\.$/);
+    assert.equal(await focusId(p2), "ask-no");
+    await shot(p2, "10-load-older-backup");
+    await p2.keyboard.press("Enter");                          // No is the default
+    assert.equal((await stored(p2, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, 199);
+  });
+  await check("a list replaced by mistake comes back with one Undo: after Load a backup copy and after Put back the starting list", async () => {
+    await loadBackup(p2, backup);
+    await yes(p2);
+    assert.equal((await stored(p2, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, cents("Bread"));
+    assert.equal(await text(p2, "#list-undo"), "Undo: bring back the list as it was");
+    await p2.reload();                                          // it survives closing the window
+    await signIn(p2);
+    await p2.click("#list-undo");
+    let l = await stored(p2, "sfbdi.list.v1");
+    assert.equal(l.items.find((x) => x.name === "Bread").cents, 199);
+    assert.equal(l.items.length, 120);
+    assert.equal(l.dirty, true, "and it still says a backup copy is due");
+    assert.match(await text(p2, "#admin-status"), /^The price list is as it was before: 120 items, last changed /);
+    assert.equal(await visible(p2, "#list-undo"), false);
+    await download(p2, async () => { await p2.click("#list-reset"); await yes(p2); });
+    assert.equal((await stored(p2, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, cents("Bread"));
+    await p2.click("#list-undo");
+    l = await stored(p2, "sfbdi.list.v1");
+    assert.equal(l.items.find((x) => x.name === "Bread").cents, 199);
+    await loadBackup(p2, backup);   // back to the backup's list for what follows
+    await yes(p2);
+    assert.equal((await stored(p2, "sfbdi.list.v1")).items.length, 121);
+  });
+  await check("Put back the starting list: a backup copy of the current list is saved first", async () => {
+    const d = await download(p2, async () => { await p2.click("#list-reset"); await yes(p2); });
+    assert.equal(JSON.parse(readFileSync(d.path, "utf8")).items.length, 121);
+    const l = await stored(p2, "sfbdi.list.v1");
+    assert.equal(l.items.length, 120);
+    assert.equal(l.changed, "2026-11-01");
+    assert.equal(l.nextId, 123, "numbers already used stay used");
+    assert.match(await text(p2, "#admin-status"), /^The starting list is back\./);
+  });
+  await check("Change password: the current one is needed, the new one works, the old one does not", async () => {
+    await p2.click("#pw-change");
+    await p2.fill("#p-old", "nope"); await p2.fill("#p-new", "second-2026"); await p2.fill("#p-new2", "second-2026");
+    await p2.click("#pwd button[type=submit]");
+    assert.equal(await text(p2, "#pwd-error"), "The current password is not right.");
+    await p2.fill("#p-old", PASSWORD);
+    await p2.click("#pwd button[type=submit]");
+    assert.equal(await text(p2, "#admin-status"), "The password was changed.");
+    await p2.click("#admin-lock");
+    if (await visible(p2, "#ask")) await no(p2);
+    await p2.click("#admin-btn");
+    await p2.fill("#pw", PASSWORD); await p2.click("#login-submit");
+    assert.equal(await text(p2, "#login-error"), "That password is not right.");
+    await p2.fill("#pw", "second-2026"); await p2.click("#login-submit");
+    assert.equal(await visible(p2, "#s-admin"), true);
+  });
+  await check("the instructions are inside the price list screen, with this computer's facts", async () => {
+    await p2.click("#guide-btn");
+    assert.match(await text(p2, "#guide-text"), /If the password is forgotten[\s\S]*#reset-password/);
+    const f = await text(p2, "#guide-computer");
+    assert.match(f, /Saving on this computer: works\./);
+    assert.match(f, /Price list: 120 items, last changed November 1, 2026\./);
+    assert.match(f, /Administrator password: set \w+ \d+, \d{4}\./);
+    assert.match(f, /Opened from: a file on this computer\. Version 2\.[0-9a-f]{6}\./);
+    await p2.click("#guide-back");
+    assert.equal(await visible(p2, "#s-admin"), true);
+  });
+  await check("printing: the list is two columns of description and price; made when printing starts, gone after", async () => {
+    await p2.evaluate(() => { window.print = () => { window.printed = [document.body.className, document.querySelectorAll("#print-area .prow").length, document.querySelector("#print-area h1").textContent, document.querySelector("#print-area p").textContent]; window.dispatchEvent(new Event("afterprint")); }; });
+    await p2.click("#list-print");
+    const [cls, n, h1, sub] = await p2.evaluate(() => window.printed);
+    assert.equal(cls, "print-job");
+    assert.equal(n, 120);
+    assert.equal(h1, "Strongsville Emergency Food Bank: donation price list");
+    assert.match(sub, /^120 items · last changed November 1, 2026 · printed \w+ \d+, \d{4}$/);
+    assert.equal(await p2.locator("#print-area *").count(), 0, "nothing is left behind");
+    await p2.evaluate(() => window.dispatchEvent(new Event("beforeprint")));           // Ctrl+P on this screen prints the same
+    assert.equal(await p2.locator("#print-area .prow").count(), 120);
+    assert.deepEqual(await p2.locator("#print-area .prow >> nth=0").locator("span").allTextContents(), ["Air freshener", "$1.50"]);
+    await p2.emulateMedia({ media: "print" });
+    assert.equal(await visible(p2, "#print-area"), true);
+    assert.equal(await visible(p2, "#s-admin"), false);
+    assert.equal(await p2.evaluate(() => getComputedStyle(document.querySelector(".plist")).columnCount), "2");
+    if (BROWSER === "chromium") {
+      const pdf = (await p2.pdf({ format: "Letter", margin: { top: "0.5in", bottom: "0.5in", left: "0.5in", right: "0.5in" } })).toString("latin1");
+      const pages = (pdf.match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
+      assert.ok(pages >= 1 && pages <= 2, "the list prints on " + pages + " pages");
+      await p2.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    }
+    await p2.emulateMedia({ media: null });
+    await p2.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    assert.equal(await p2.locator("#print-area *").count(), 0);
+    assert.equal(await p2.evaluate(() => document.body.className), "");
+  });
+  await check("printing elsewhere: the total screen prints the donation; the first screen prints as it is; never the list", async () => {
+    await p2.click("#admin-lock");
+    if (await visible(p2, "#ask")) await no(p2);
+    await p2.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    assert.equal(await p2.locator("#print-area *").count(), 0);
+    assert.equal(await p2.evaluate(() => document.body.className), "");
+    await p2.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    await p2.click("#start-btn");
+    await add(p2, "corn", 2); await add(p2, "milk", 1);
+    await p2.click("#finish-btn");
+    await p2.evaluate(() => { window.print = () => { window.printed = document.getElementById("print-area").innerText; window.dispatchEvent(new Event("afterprint")); }; });
+    await p2.click("#finish-print");
+    const out = await p2.evaluate(() => window.printed);
+    assert.match(out, /Strongsville Emergency Food Bank: donation/);
+    assert.match(out, /Finished .* · price list of November 1, 2026/);
+    assert.match(out, /Donation total\s*3\s*\$3\.81$/);
+    assert.equal(await p2.locator("#print-area *").count(), 0);
+  });
+  await check("a forgotten password: #Reset Password (any capitals or spacing) clears it after a question; the list is kept", async () => {
+    await p2.click("#home-btn");
+    await p2.goto(file.href + "#Reset%20Password");
+    assert.equal(await text(p2, "#ask-title"), "Clear the administrator password?");
+    await p2.keyboard.press("Enter");                           // No is the default
+    assert.ok(await stored(p2, "sfbdi.auth.v1"));
+    assert.ok(!p2.url().includes("#"), "the address is clean again");
+    await p2.goto(file.href + "#reset-password");
+    await yes(p2);
+    assert.equal(await stored(p2, "sfbdi.auth.v1"), null);
+    assert.equal((await stored(p2, "sfbdi.list.v1")).items.length, 120);
+    assert.match(await text(p2, "#home-note"), /^The administrator password was cleared\./);
+    assert.match(await text(p2, "#setup-notice"), /^No administrator password is set on this computer\./);
+    await p2.click("#admin-btn");
+    assert.equal(await text(p2, "#login-title"), "Choose the administrator password");
+  });
+  await ctx2.close();
+}
+
+// =====================================================================================================================
+// 6. One computer: the same file open twice, and what the browser keeps
+// =====================================================================================================================
+{
+  const { ctx, page: a } = await fresh();
+  const b = await ctx.newPage();
+  watch(b);
+  await b.goto(file.href);
+  await check("two windows: a donation built in one shows in the other, both ways, and Finish in one ends it in both", async () => {
+    await a.click("#start-btn");
+    await add(a, "corn", 2);
+    await b.waitForFunction(() => !document.getElementById("resume-btn").hidden);
+    await b.click("#resume-btn");
+    assert.deepEqual(await lines(b), ["Corn - 15 oz can x2"]);
+    await add(b, "tuna", 1);
+    await a.waitForFunction(() => document.querySelectorAll("#lines li").length === 2);
+    assert.equal(await total(a), await total(b));
+    await a.click("#lines li:last-child [data-act=plus]");
+    await b.waitForFunction(() => document.querySelector("#lines li:last-child .line-qty").textContent === "3");
+    await b.click("#finish-btn");
+    await a.waitForFunction(() => !document.getElementById("s-finish").hidden);
+    assert.equal(await text(a, "#finish-total"), await text(b, "#finish-total"));
+    await a.click("#again-btn");
+    await b.waitForFunction(() => !document.getElementById("s-donation").hidden);
+    assert.deepEqual(await lines(b), []);
+  });
+  await check("two windows: a price changed in one is the price in the other at once; lines already added keep theirs", async () => {
+    await add(a, "bread", 2);                                    // Bread at the old price
+    await b.click("#home-btn");
+    await signIn(b);
+    await b.fill("#admin-q", "bread");
+    await b.click("#admin-table tbody tr:first-child [data-act=edit]");
+    assert.equal(await b.inputValue("#e-name"), "Bread");
+    await b.fill("#e-price", "2.00");
+    await b.click("#edit button[type=submit]");
+    await a.fill("#q", "bread");
+    await a.waitForFunction(() => document.querySelector("#results .result .price").textContent === "$2.00");
+    await a.keyboard.press("ArrowDown");
+    await a.keyboard.press("Enter");
+    await a.keyboard.type("1");
+    await a.keyboard.press("Enter");
+    assert.deepEqual(await lines(a), ["Bread x1", "Bread x2"], "a new price is a new line, never added to the old one");
+    assert.equal(await total(a), money(200 + 2 * cents("Bread")));
+  });
+  await check("an item deleted and another added in its place never joins the old line", async () => {
+    await b.fill("#admin-q", "");
+    await b.click("#item-add");
+    await b.fill("#e-name", "Test A"); await b.fill("#e-price", "1"); await b.click("#edit button[type=submit]");
+    await a.fill("#q", "test a");
+    await a.waitForFunction(() => document.querySelectorAll("#results .result").length === 1);
+    await a.keyboard.press("Enter"); await a.keyboard.type("21"); await a.keyboard.press("Enter");
+    await b.fill("#admin-q", "test a");
+    await b.click("#admin-table [data-act=delete]"); await yes(b);
+    await b.click("#item-add");
+    await b.fill("#e-name", "Test B"); await b.fill("#e-price", "23"); await b.click("#edit button[type=submit]");
+    await a.fill("#q", "test b");
+    await a.waitForFunction(() => document.querySelectorAll("#results .result").length === 1);
+    await a.keyboard.press("Enter"); await a.keyboard.type("1"); await a.keyboard.press("Enter");
+    assert.deepEqual((await lines(a)).slice(0, 2), ["Test B x1", "Test A x21"]);
+    assert.equal(await total(a), money(2300 + 2100 + 200 + 2 * cents("Bread")));
+    const ids = (await stored(a, "sfbdi.list.v1")).items.filter((x) => /^Test/.test(x.name)).map((x) => x.id);
+    assert.deepEqual(ids, [122]);
+  });
+  await check("the browser's data cleared: the first screen says the list is the starting one, before anyone goes on", async () => {
+    await a.click("#home-btn");
+    assert.equal(await visible(a, "#setup-notice"), false);
+    await a.evaluate(() => localStorage.clear());
+    await a.reload();
+    assert.match(await text(a, "#setup-notice"), /^Set-up is not finished on this computer.*If the food bank already uses this app on this computer, tell an administrator before going on\.$/);
+    assert.match(await text(a, "#home-list-info"), /^120 items/);
+    await a.click("#admin-btn");
+    assert.match(await text(a, "#login-first"), /stop and tell an administrator: the saved price list and password are missing/);
+    await a.click("#home-btn");
+  });
+  await check("a saved list that cannot be read is kept aside and said, not silently replaced", async () => {
+    await a.evaluate(() => localStorage.setItem("sfbdi.list.v1", "{\"items\":[{\"id\":1,\"name\":\"Broken\"}]}"));
+    await a.reload();
+    assert.match(await text(a, "#warning"), /^The price list saved on this computer could not be read, so the starting list of November 1, 2026 is shown\./);
+    assert.equal(await a.evaluate(() => localStorage.getItem("sfbdi.list.damaged")), "{\"items\":[{\"id\":1,\"name\":\"Broken\"}]}");
+    assert.equal(await a.evaluate(() => localStorage.getItem("sfbdi.list.v1")), "{\"items\":[{\"id\":1,\"name\":\"Broken\"}]}", "left where it was");
+    await a.evaluate(() => localStorage.clear());
+  });
+  await check("what the first version saved is still read: its list (without search words) and its donation", async () => {
+    await a.evaluate((seed) => {
+      localStorage.setItem("sfbdi.list.v1", JSON.stringify({ items: seed.map((it) => ({ id: it.id, name: it.name, type: "Food", group: "Other", cents: it.id === 1 ? 999 : it.cents, store: it.store })), changed: "2026-12-01" }));
+      localStorage.setItem("sfbdi.donation.v1", JSON.stringify([{ id: 1, name: seed[0].name, cents: 999, qty: 2 }]));
+      localStorage.setItem("sfbdi.auth.v1", JSON.stringify({ salt: "00", rounds: 2000, hash: "00" }));
+    }, LIST);
+    await a.reload();
+    assert.equal(await visible(a, "#warning"), false);
+    assert.match(await text(a, "#home-list-info"), /^120 items in the price list · last changed December 1, 2026$/);
+    assert.match(await text(a, "#resume-info"), /^2 items, \$19\.98/);
+    await a.click("#resume-btn");
+    await a.fill("#q", "jif");
+    assert.match((await rows(a))[0], /^Peanut Butter/, "the starting list's search words are given to the items that are still the same");
+    assert.equal(await a.evaluate(() => localStorage.getItem("sfbdi.donation.v1")), null);
+    await a.click("#home-btn");
+  });
+  await check("Help: the steps, and whether this computer is keeping what is saved", async () => {
+    await a.click("#help-btn");
+    assert.match(await text(a, "#s-help"), /Click Start Donation\./);
+    assert.match(await text(a, "#help-computer"), /Saving on this computer: works\./);
+    assert.match(await text(a, "#help-computer"), /Last backup copy: never\./);
+    assert.doesNotMatch(await text(a, "#s-help"), /reset-password/i, "how to clear the password is not told to everyone");
+    await a.click("#help-back");
+    assert.equal(await visible(a, "#s-home"), true);
+  });
+  await ctx.close();
+}
+{
+  const { ctx, page } = await fresh({ clock: true });
+  await check("an unattended price list locks itself after 10 minutes", async () => {
+    await signIn(page);
+    await page.click("#item-add");
+    await page.clock.fastForward(9 * 60 * 1000);
+    assert.equal(await visible(page, "#s-admin"), true);
+    await page.mouse.move(300, 300);                            // still in use
+    await page.clock.fastForward(9 * 60 * 1000);
+    assert.equal(await visible(page, "#s-admin"), true);
+    await page.clock.fastForward(11 * 60 * 1000);
+    assert.equal(await visible(page, "#s-home"), true);
+    assert.equal(await visible(page, "#edit"), false);
+    assert.equal(await text(page, "#home-note"), "The price list was locked after 10 minutes without use.");
+    await page.click("#admin-btn");
+    assert.equal(await text(page, "#login-title"), "Administrator");
+  });
+  await ctx.close();
+}
+{
+  // A browser that keeps nothing (storage blocked): the app works for the donation at hand and says so.
+  const profile = mkdtempSync(path.join(tmpdir(), "sfbdi-"));
+  const launch = { viewport: SIZE };
+  if (BROWSER === "firefox") launch.firefoxUserPrefs = { "security.fileuri.strict_origin_policy": true };
+  const ctx = await engine.launchPersistentContext(profile, launch);
+  const page = ctx.pages()[0] || (await ctx.newPage());
+  watch(page);
+  await page.addInitScript(() => { const fail = () => { throw new Error("blocked"); }; Storage.prototype.getItem = fail; Storage.prototype.setItem = fail; Storage.prototype.removeItem = fail; });
+  await page.goto(file.href);
+  await check("a browser that saves nothing: said at the top, and a donation can still be totalled", async () => {
+    assert.match(await text(page, "#warning"), /^This browser is not saving anything/);
+    await page.click("#start-btn");
+    await add(page, "corn", 2); await add(page, "corn", 3);
+    assert.deepEqual(await lines(page), ["Corn - 15 oz can x5"]);
+    await page.click("#finish-btn");
+    assert.equal(await text(page, "#finish-total"), money(5 * cents("Corn - 15 oz can")));
+    await page.click("#home-btn"); await page.click("#help-btn");
+    assert.match(await text(page, "#help-computer"), /Saving on this computer: DOES NOT WORK/);
+  });
+  await ctx.close();
+}
+
+await check("the page is closed to the outside: its own rules allow no network, images or forms; nothing was requested; no errors", async () => {
+  const html = readFileSync(file, "utf8");
+  const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)[1];
+  assert.equal(csp, "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
+  assert.ok(!/https?:\/\//.test(html.replace(/<!--[\s\S]*?-->/g, "")), "no web address anywhere in the file");
+  assert.deepEqual(problems, []);
+});
+
+for (const c of open) await c.close().catch(() => {});
+console.log("\n" + BROWSER + ": " + (done - failed.length) + " of " + done + " checks passed");
+if (failed.length) { console.log("failed:\n  " + failed.join("\n  ")); process.exit(1); }
