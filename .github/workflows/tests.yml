@@ -56,6 +56,11 @@ jobs:
           node-version: "22"
       - name: App tests
         run: node --test tests/*.test.mjs
+      - name: Donation Inventory tests, and the single file is what its sources build
+        working-directory: donation
+        run: |
+          node --test tests/*.test.mjs
+          node build.mjs --check
 
   app-fixture:
     # the 3,000-item fixture the browser checks run on (python: crawler.normalize), handed to app-ui as an artifact so

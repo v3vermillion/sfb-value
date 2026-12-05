@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>SEFB Donation Inventory</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top no-print">
+  <div class="brand">Strongsville Emergency Food Bank <span>Donation Inventory</span></div>
+  <button type="button" id="home-btn" class="link" hidden>Home</button>
+</header>
+<p id="storage-warning" class="warning no-print" hidden>This browser is not saving changes. Anything added or edited will be lost when this window closes.</p>
+
+<main class="no-print">
+  <!-- Home -->
+  <section id="s-home" class="screen center">
+    <h1>Donation Inventory</h1>
+    <p class="lead">Look up the standard price of donated items and total a donation.</p>
+    <button type="button" id="start-btn" class="primary huge">Start Donation</button>
+    <button type="button" id="resume-btn" class="secondary big" hidden></button>
+    <p class="quiet" id="home-list-info"></p>
+    <p><button type="button" id="admin-btn" class="link">Item list (administrator)</button></p>
+  </section>
+
+  <!-- Donation -->
+  <section id="s-donation" class="screen" hidden>
+    <div class="cols">
+      <div class="col lookup">
+        <h2>Add an item</h2>
+        <div id="find">
+          <label for="q">Start typing the product name</label>
+          <div class="row">
+            <input id="q" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" aria-controls="results" aria-describedby="q-help">
+            <button type="button" id="q-clear" class="secondary">Clear</button>
+          </div>
+          <p id="q-help" class="quiet">Click an item, or use the ↑ ↓ keys and press Enter.</p>
+          <div id="results" role="listbox" aria-label="Products"></div>
+        </div>
+        <form id="pick" hidden novalidate>
+          <p class="quiet">Selected item</p>
+          <p id="pick-name" class="pick-name"></p>
+          <p id="pick-price" class="pick-price"></p>
+          <label for="qty">Quantity</label>
+          <div class="row">
+            <input id="qty" type="text" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="qty-error">
+            <button type="submit" id="add-btn" class="primary big">Add</button>
+          </div>
+          <p id="qty-error" class="error" role="alert"></p>
+          <button type="button" id="pick-back" class="secondary">← Choose a different item</button>
+        </form>
+        <p id="added" class="added" role="status" aria-live="polite"></p>
+      </div>
+      <div class="col tally">
+        <div class="total-box">
+          <span class="total-label">Running total</span>
+          <span id="running-total" class="total-amount" aria-live="polite">$0.00</span>
+          <span id="running-count" class="quiet"></span>
+        </div>
+        <div id="lines-wrap">
+          <table id="lines" class="lines">
+            <thead><tr><th scope="col">Item</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Each</th><th scope="col" class="num">Total</th><th scope="col"><span class="sr">Remove</span></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p id="lines-empty" class="quiet">Nothing added yet.</p>
+        </div>
+        <div class="row end">
+          <button type="button" id="cancel-btn" class="secondary">Cancel donation</button>
+          <button type="button" id="finish-btn" class="primary big">Finish</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Finished -->
+  <section id="s-finish" class="screen center" hidden>
+    <h1>Donation total</h1>
+    <p id="finish-total" class="finish-total"></p>
+    <p id="finish-count" class="lead"></p>
+    <p class="lead">Record this total in the donation log.</p>
+    <button type="button" id="again-btn" class="primary huge">Start Donation</button>
+    <div class="row mid">
+      <button type="button" id="finish-back" class="secondary">← Go back to this donation</button>
+      <button type="button" id="finish-print" class="secondary">Print this donation</button>
+    </div>
+    <table id="finish-lines" class="lines narrow">
+      <thead><tr><th scope="col">Item</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Each</th><th scope="col" class="num">Total</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <!-- Administrator sign-in -->
+  <section id="s-login" class="screen center" hidden>
+    <h1 id="login-title">Administrator</h1>
+    <p id="login-lead" class="lead"></p>
+    <form id="login-form" class="stack" novalidate>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="off" maxlength="100">
+      <div id="pw2-wrap" hidden>
+        <label for="pw2">Type it again</label>
+        <input id="pw2" type="password" autocomplete="off" maxlength="100">
+      </div>
+      <p id="login-error" class="error" role="alert"></p>
+      <button type="submit" class="primary big" id="login-submit">Open the item list</button>
+    </form>
+    <p class="quiet" id="login-forgot">Forgot the password? See “If the password is forgotten” in the instructions that came with this app.</p>
+  </section>
+
+  <!-- Administrator: the list -->
+  <section id="s-admin" class="screen" hidden>
+    <div class="admin-head">
+      <h1>Item list</h1>
+      <p class="quiet" id="admin-info"></p>
+    </div>
+    <div class="row wrap">
+      <button type="button" id="item-add" class="primary">Add an item</button>
+      <button type="button" id="list-print" class="secondary">Print the list</button>
+      <button type="button" id="list-csv" class="secondary">Save as spreadsheet</button>
+      <button type="button" id="list-backup" class="secondary">Save a backup</button>
+      <button type="button" id="list-restore" class="secondary">Load a backup</button>
+      <button type="button" id="pw-change" class="secondary">Change password</button>
+      <button type="button" id="admin-lock" class="secondary">Lock and leave</button>
+      <input type="file" id="restore-file" accept=".json,application/json" hidden>
+    </div>
+    <div class="row">
+      <label for="admin-q" class="inline">Find</label>
+      <input id="admin-q" type="text" autocomplete="off" spellcheck="false" maxlength="60">
+    </div>
+    <p id="admin-status" class="added" role="status" aria-live="polite"></p>
+    <table id="admin-table" class="lines">
+      <thead><tr><th scope="col">Description</th><th scope="col">Type</th><th scope="col">Group</th><th scope="col" class="num">Price</th><th scope="col">Store</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="quiet"><button type="button" id="list-reset" class="link">Put back the original list (November 2026)</button></p>
+  </section>
+</main>
+
+<!-- Yes / No question -->
+<dialog id="ask" class="no-print">
+  <h2 id="ask-title"></h2>
+  <p id="ask-text"></p>
+  <div class="row end">
+    <button type="button" id="ask-no" class="secondary big"></button>
+    <button type="button" id="ask-yes" class="primary big"></button>
+  </div>
+</dialog>
+
+<!-- Add or modify an item -->
+<dialog id="edit" class="no-print">
+  <form id="edit-form" class="stack" novalidate>
+    <h2 id="edit-title"></h2>
+    <label for="e-name">Description</label>
+    <input id="e-name" type="text" autocomplete="off" maxlength="80">
+    <p id="e-name-error" class="error" role="alert"></p>
+    <label for="e-price">Price for one ($)</label>
+    <input id="e-price" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+    <p id="e-price-error" class="error" role="alert"></p>
+    <label for="e-type">Type <span class="quiet">(optional)</span></label>
+    <input id="e-type" type="text" autocomplete="off" maxlength="40" list="types">
+    <label for="e-group">Group <span class="quiet">(optional)</span></label>
+    <input id="e-group" type="text" autocomplete="off" maxlength="40" list="groups">
+    <label for="e-store">Store the price is from <span class="quiet">(optional)</span></label>
+    <input id="e-store" type="text" autocomplete="off" maxlength="60" list="stores">
+    <datalist id="types"></datalist><datalist id="groups"></datalist><datalist id="stores"></datalist>
+    <div class="row end">
+      <button type="button" id="edit-cancel" class="secondary big">Cancel</button>
+      <button type="submit" class="primary big">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Change password -->
+<dialog id="pwd" class="no-print">
+  <form id="pwd-form" class="stack" novalidate>
+    <h2>Change the administrator password</h2>
+    <label for="p-old">Current password</label>
+    <input id="p-old" type="password" autocomplete="off" maxlength="100">
+    <label for="p-new">New password</label>
+    <input id="p-new" type="password" autocomplete="off" maxlength="100">
+    <label for="p-new2">Type the new password again</label>
+    <input id="p-new2" type="password" autocomplete="off" maxlength="100">
+    <p id="pwd-error" class="error" role="alert"></p>
+    <div class="row end">
+      <button type="button" id="pwd-cancel" class="secondary big">Cancel</button>
+      <button type="submit" class="primary big">Change</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="print-area"></div>
+
+<script type="application/json" id="default-list">/*DATA*/</script>
+<script>/*CORE*/</script>
+<script>/*UI*/</script>
+</body>
+</html>
