@@ -79,7 +79,7 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 .col { background: var(--card); border: 1px solid var(--line); border-radius: .8rem; padding: .8rem; min-width: 0; }
 @media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 
-#results { overflow-y: auto; border: 1px solid var(--line); border-radius: .5rem; }
+#results { overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: .5rem; }
 .result { display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; font-size: 1.15rem; padding: .5rem .8rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: #fff; color: var(--ink); }
 .result:last-child { border-bottom: 0; }
 /* The pointer resting on a row is not the row Enter chooses: the two never look alike. */
@@ -159,7 +159,7 @@ dialog h2 { margin-bottom: .3rem; }
 }
 </style>
 </head>
-<body data-version="2.eab96c">
+<body data-version="2.4bd402">
 <header class="top no-print">
   <div class="brand">Strongsville Emergency Food Bank <span>Donation Inventory</span></div>
   <button type="button" id="home-btn" class="link" hidden>Home</button>
@@ -251,7 +251,7 @@ dialog h2 { margin-bottom: .3rem; }
   <section id="s-login" class="screen center" hidden>
     <h1 id="login-title">Administrator</h1>
     <p id="login-lead" class="lead"></p>
-    <p id="login-first" class="notice" hidden>You should see this only when the app is first set up on this computer. If the food bank already uses it here, stop and tell an administrator: the saved price list and password are missing.</p>
+    <p id="login-first" class="notice" hidden>You should see this only when the app is first set up on this computer. If the food bank already uses it here, stop and tell an administrator: the saved price list and password are missing. An administrator then chooses a password here and clicks Load a backup copy on the next screen.</p>
     <form id="login-form" class="stack" novalidate>
       <label for="pw">Password</label>
       <input id="pw" type="password" autocomplete="off" maxlength="100">
@@ -262,7 +262,7 @@ dialog h2 { margin-bottom: .3rem; }
       <p id="login-error" class="error" role="alert"></p>
       <button type="submit" class="primary big" id="login-submit">Open the price list</button>
     </form>
-    <p class="quiet" id="login-forgot">Forgot the password? The steps are in the administrators’ instructions (printed from the price list screen). Otherwise ask the person who set this app up.</p>
+    <p class="quiet" id="login-forgot">Forgot the password? The steps are in the administrators’ instructions (a printed copy is kept in the office). Otherwise ask the person who set this app up.</p>
   </section>
 
   <!-- Administrator: the list -->
@@ -287,7 +287,8 @@ dialog h2 { margin-bottom: .3rem; }
       <label for="admin-q" class="inline">Find</label>
       <input id="admin-q" type="text" autocomplete="off" spellcheck="false" maxlength="60">
     </div>
-    <p class="status"><span id="admin-status" class="added" role="status" aria-live="polite"></span> <button type="button" id="list-undo" class="link" hidden>Undo: bring back the list as it was</button></p>
+    <p class="status"><span id="admin-status" class="added" role="status" aria-live="polite"></span></p>
+    <p id="list-undo-row" class="quiet" hidden><span id="list-undo-text"></span> <button type="button" id="list-undo" class="link">Undo: bring back the list as it was</button></p>
     <table id="admin-table" class="table">
       <thead><tr><th scope="col">Description</th><th scope="col" class="num">Price</th><th scope="col">Store</th><th scope="col">Also found by</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
       <tbody></tbody>
@@ -312,17 +313,19 @@ dialog h2 { margin-bottom: .3rem; }
         <li>Email that file to yourself, or copy it to a USB stick. A copy that stays on this computer does not help if the computer breaks.</li>
         <li>To get the list back, on this or a new computer: open the app, open the price list, click <b>Load a backup copy</b> and choose the file. The file’s name holds the day and time it was saved. Before anything is replaced, the app says how the copy differs from the list on the computer and whether it is older.</li>
       </ol>
-      <p>If the wrong copy was loaded, or the starting list was put back by mistake, click <b>Undo: bring back the list as it was</b>. It is offered until the next change to the list.</p>
+      <p>If the wrong copy was loaded, or the starting list was put back by mistake, click <b>Undo: bring back the list as it was</b>. The app says how the two lists differ and asks before anything changes. It is offered until the next change to the list.</p>
       <p>A printed price list is your paper backup. <b>Make an Excel copy</b> is for reading the list in Excel; it cannot be loaded back.</p>
       <h2>Changing the list</h2>
-      <p><b>Add an item</b>, or <b>Change</b> / <b>Delete</b> beside an item. A donation already under way keeps the prices it was started with.</p>
+      <p><b>Add an item</b>, or <b>Change</b> / <b>Delete</b> beside an item. Products already added to a donation keep the price they were added with; products added after your change use the new price.</p>
       <p>In “Also found by” type the other names people use for the item, separated by commas (for Jam: jelly, preserves, marmalade). Volunteers who type one of those words are shown the item. Add a brand only when it sells one kind of product (Jif for peanut butter). A brand that sells several kinds (Kraft) would bring the item up for all of them; volunteers who type the brand with the product (“Kraft mac and cheese”) are shown the product anyway. Misspellings do not need to be added: near spellings are corrected by the app.</p>
+      <p>An item that comes in several sizes needs the same words on every size: when you add a new size, copy the words from another size. Without commas the words are read as one name, and all of them must be typed to find the item. After <b>Save</b> the app shows the names as it read them.</p>
       <h2>If the password is forgotten</h2>
       <ol>
-        <li>Open the app. Click once in the address bar at the top of the browser, at the very end of the address.</li>
-        <li>Type <b>#reset-password</b> there and press Enter.</li>
+        <li>Open the app and click <b>Price list (administrators)</b>.</li>
+        <li>In the Password box type <b>#reset-password</b> and press Enter. The box shows dots, not the letters you type.</li>
         <li>Answer <b>Yes, clear it</b>. The price list is kept. The next person to open the price list chooses a new password.</li>
       </ol>
+      <p>The same words also work in the browser’s address bar: click in the address bar at the top of the browser (the whole address turns blue), press the End key or the right-arrow key once (the blue is gone), type <b>#reset-password</b> and press Enter. If a search page or an error page opens instead, click the browser’s Back arrow and try again.</p>
       <p>The price list screen shows the day the password was set, so a change made by someone else can be noticed.</p>
       <h2>A newer version of the app</h2>
       <p>Put the new file where the old one was and delete the old one. In Microsoft Edge and Google Chrome the price list stays. Then check the version shown on the first screen. Save a backup copy first to be safe.</p>
@@ -340,7 +343,7 @@ dialog h2 { margin-bottom: .3rem; }
       <ol>
         <li>Click <b>Start Donation</b>.</li>
         <li>Start typing the product name. The list shows the products that begin with what you typed. Other names for a product and near spellings are understood too. Type what the product is (“green beans”), not only its brand.</li>
-        <li>Click the product (or press the ↓ key until it is marked, then Enter), type how many, and click <b>Add</b>. When only one product begins with what you typed, it is already marked and Enter chooses it.</li>
+        <li>Click the product (or press the ↓ key until it is marked, then Enter), type how many, and click <b>Add</b>. When a product is already marked, Enter chooses it.</li>
         <li>Repeat for every product. The running total is always at the top.</li>
         <li>Click <b>Finish</b> and record the total in the donation log. Then click <b>Start Donation</b> for the next one.</li>
       </ol>
@@ -383,7 +386,7 @@ dialog h2 { margin-bottom: .3rem; }
     <p id="e-price-error" class="error" role="alert"></p>
     <label for="e-also">Also found by <span class="quiet">(optional)</span></label>
     <textarea id="e-also" rows="2" maxlength="400" autocomplete="off" spellcheck="false" aria-describedby="e-also-help"></textarea>
-    <p id="e-also-help" class="quiet">Other names, brands and spellings people type for this item, separated by commas.</p>
+    <p id="e-also-help" class="quiet">Other names people type for this item, separated by commas. Add a brand only if it sells just this kind of product. Every size of a product needs the same words. Misspellings are not needed.</p>
     <div class="row end foot">
       <button type="button" id="edit-cancel" class="secondary big">Cancel</button>
       <button type="submit" class="primary big">Save</button>
@@ -411,7 +414,7 @@ dialog h2 { margin-bottom: .3rem; }
 
 <div id="print-area"></div>
 
-<script type="application/json" id="default-list">{"listDate":"2026-11-01","items":[{"id":1,"name":"Applesauce 24 oz","cents":282,"store":"Walmart","also":"musselmans"},{"id":2,"name":"Applesauce 48 oz","cents":324,"store":"Walmart","also":"musselmans"},{"id":3,"name":"Applesauce 6-pack 4 oz","cents":150,"store":"Dollar Tree","also":"musselmans, applesauce cups"},{"id":4,"name":"Applesauce 12-Squeeze Pouch","cents":650,"store":"Walmart","also":"musselmans, gogo squeez"},{"id":5,"name":"Applesauce 1-Squeeze Pouch","cents":50,"store":"Walmart","also":"musselmans, gogo squeez"},{"id":6,"name":"Bakery - small","cents":400,"store":"Donated","also":"donuts, doughnuts, cake, pie, muffins, cupcakes, pastry, pastries"},{"id":7,"name":"Bakery - large","cents":500,"store":"Donated","also":"donuts, doughnuts, cake, pie, muffins, cupcakes, pastry, pastries"},{"id":8,"name":"Bakery (box/bag)- Large","cents":500,"store":"Walmart","also":"cake mix, brownie mix, muffin mix, baking mix, bisquick, jiffy"},{"id":9,"name":"Bakery (box/bag) - medium","cents":300,"store":"","also":"cake mix, brownie mix, muffin mix, baking mix, bisquick, jiffy"},{"id":10,"name":"Bakery (box/bag) - small","cents":150,"store":"Walmart","also":"cake mix, brownie mix, muffin mix, baking mix, bisquick, jiffy"},{"id":11,"name":"Bakery (Jell-O /Pudding Mix) 3 oz","cents":98,"store":"Walmart","also":"jello, gelatin"},{"id":12,"name":"Beans - misc - 15 oz","cents":92,"store":"Walmart","also":"kidney beans, black beans, pinto beans, garbanzo beans, chickpeas, baked beans, refried beans, chili beans, navy beans, lima beans"},{"id":13,"name":"Biscuits - bag","cents":100,"store":"Donated","also":""},{"id":14,"name":"Bread or Buns","cents":200,"store":"Donated","also":"hamburger buns, hot dog buns, rolls, schwebels"},{"id":15,"name":"Bread","cents":148,"store":"Grocery Outlet","also":"loaf, schwebels, wonder"},{"id":16,"name":"Beef Stew (Generic) 15 oz","cents":125,"store":"Dollar Tree","also":""},{"id":17,"name":"Beef Stew (Dinty Moore) 15 oz","cents":297,"store":"Walmart","also":""},{"id":18,"name":"Beef Stew (Dinty Moore) 20 oz","cents":359,"store":"Walmart","also":""},{"id":19,"name":"Bagels","cents":300,"store":"Donated","also":""},{"id":20,"name":"Butter - Case 4/1lb packs","cents":999,"store":"Costco","also":""},{"id":21,"name":"Carrots 1 lb","cents":132,"store":"Walmart","also":""},{"id":22,"name":"Cereal - family -18-24oz","cents":282,"store":"Walmart","also":"cheerios, frosted flakes, corn flakes, raisin bran, lucky charms, rice krispies, froot loops, chex, cinnamon toast crunch, honey bunches of oats, malt o meal, serial"},{"id":23,"name":"Cereal - small 8-12oz","cents":187,"store":"Walmart","also":"cheerios, frosted flakes, corn flakes, raisin bran, lucky charms, rice krispies, froot loops, chex, cinnamon toast crunch, honey bunches of oats, malt o meal, serial"},{"id":24,"name":"Cheese - American 16 slices","cents":198,"store":"Walmart","also":"kraft singles, sliced cheese"},{"id":25,"name":"Cheese - American 24 slices","cents":248,"store":"Walmart","also":"kraft singles, sliced cheese"},{"id":26,"name":"Cheese - shredded 16 oz bag","cents":378,"store":"Walmart","also":"shredded mozzarella, shredded cheddar"},{"id":27,"name":"Cheese - Shredded Bag 8 oz","cents":197,"store":"Walmart","also":"shredded mozzarella, shredded cheddar"},{"id":28,"name":"Chicken - can - 12.5 oz","cents":224,"store":"Walmart","also":"canned chicken, chunk chicken"},{"id":29,"name":"Chicken Thighs 6/1lb","cents":1750,"store":"Costco","also":""},{"id":30,"name":"Chicken Nugget","cents":400,"store":"Donated","also":""},{"id":31,"name":"Condiment","cents":300,"store":"Donated","also":"ketchup, catsup, mustard, mayo, mayonnaise, relish, salad dressing, bbq sauce, barbecue sauce, hot sauce, soy sauce, hellmanns, miracle whip"},{"id":32,"name":"Corn - 15 oz can","cents":76,"store":"Walmart","also":"sweet corn, creamed corn, whole kernel corn"},{"id":33,"name":"Corn - 29 oz can","cents":116,"store":"Walmart","also":"sweet corn, creamed corn, whole kernel corn"},{"id":34,"name":"Eggs - 18","cents":397,"store":"Walmart","also":""},{"id":35,"name":"Eggs - 12dz Large","cents":167,"store":"Walmart","also":""},{"id":36,"name":"Eggs - 12dz Medium","cents":99,"store":"Marc's","also":""},{"id":37,"name":"Fish (Tilapia) 2lb bag","cents":887,"store":"Walmart","also":"frozen fish, fish fillets, tilapia fillets"},{"id":38,"name":"Fruit 15 oz can","cents":125,"store":"Dollar Tree","also":"canned fruit, peaches, pears, pineapple, fruit cocktail, mandarin oranges, mixed fruit, apricots"},{"id":39,"name":"Fruit 20 oz can","cents":162,"store":"Walmart","also":"canned fruit, peaches, pears, pineapple, fruit cocktail, mandarin oranges, mixed fruit, apricots"},{"id":40,"name":"Green Beans - 15 oz can","cents":76,"store":"Walmart","also":"french cut, string beans"},{"id":41,"name":"Green Beans 28 oz can","cents":137,"store":"Walmart","also":"french cut, string beans"},{"id":42,"name":"Ground Beef - 80/20 1lb","cents":399,"store":"Grocery Outlet","also":"hamburger, hamburger meat, ground chuck"},{"id":43,"name":"Hot Dogs (Beef) 10 ct","cents":425,"store":"Walmart","also":"franks, wieners, weiners, hebrew national"},{"id":44,"name":"Hot Dogs (Turkey & Pork) 10 ct.","cents":287,"store":"Walmart","also":"franks, wieners, weiners, hebrew national"},{"id":45,"name":"Jam - regular 30-32 oz","cents":274,"store":"Walmart","also":"jelly, preserves, marmalade, grape jelly, strawberry jam"},{"id":46,"name":"Jam -small - 18 oz","cents":198,"store":"Walmart","also":"jelly, preserves, marmalade, grape jelly, strawberry jam"},{"id":47,"name":"Juice 64 oz","cents":125,"store":"Dollar Tree","also":"apple juice, orange juice, grape juice, cranberry juice, old orchard, juicy juice"},{"id":48,"name":"Large Potato/Rice","cents":172,"store":"Walmart","also":"instant potatoes, mashed potatoes, idahoan"},{"id":49,"name":"Large Snack","cents":300,"store":"Donated","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":50,"name":"Macaroni and Cheese 7.25 oz box","cents":88,"store":"Walmart","also":"mac n cheese, kraft dinner"},{"id":51,"name":"Milk 1/2 gallon","cents":229,"store":"Walmart","also":"half gallon"},{"id":52,"name":"Milk Gallon","cents":349,"store":"Walmart","also":""},{"id":53,"name":"Mixed Vegetables 15 oz can","cents":76,"store":"Walmart","also":"peas, sweet peas, mixed veggies, veg all"},{"id":54,"name":"Oatmeal 1-1.5 oz packets","cents":187,"store":"Walmart","also":"oats, quaker oats, instant oatmeal"},{"id":55,"name":"Oatmeal container 18 oz","cents":266,"store":"Walmart","also":"oats, quaker oats"},{"id":56,"name":"Oatmeal container 42 oz","cents":418,"store":"Walmart","also":"oats, quaker oats"},{"id":57,"name":"Onions 3 lb bag","cents":379,"store":"Giant Eagle","also":""},{"id":58,"name":"Pasta 16 oz","cents":98,"store":"Walmart","also":"spaghetti, noodles, macaroni, elbow macaroni, penne, rotini, linguine, fettuccine, lasagna noodles, egg noodles, angel hair, ziti, pasta shells, dry pasta, ronzoni, muellers, san giorgio, creamette"},{"id":59,"name":"Pasta 32 oz","cents":192,"store":"Walmart","also":"spaghetti, noodles, macaroni, elbow macaroni, penne, rotini, linguine, fettuccine, lasagna noodles, egg noodles, angel hair, ziti, pasta shells, dry pasta, ronzoni, muellers, san giorgio, creamette"},{"id":60,"name":"Pasta sauce - large 45 oz","cents":298,"store":"Walmart","also":"spaghetti sauce, tomato sauce, marinara, alfredo, prego, ragu, classico"},{"id":61,"name":"Pasta sauce - med - 24-29 oz","cents":148,"store":"Walmart","also":"spaghetti sauce, tomato sauce, marinara, alfredo, prego, ragu, classico"},{"id":62,"name":"Pasta sauce - small - 15 oz","cents":108,"store":"Walmart","also":"spaghetti sauce, tomato sauce, marinara, alfredo, prego, ragu, classico"},{"id":63,"name":"Peanut Butter - large - 50-65 oz","cents":647,"store":"Walmart","also":"pb, jif, jiff, skippy, peter pan"},{"id":64,"name":"Peanut Butter - med -28- 40 oz","cents":398,"store":"Walmart","also":"pb, jif, jiff, skippy, peter pan"},{"id":65,"name":"Peanut Butter -small -16 oz","cents":194,"store":"Walmart","also":"pb, jif, jiff, skippy, peter pan"},{"id":66,"name":"Pork and Beans 15 oz can","cents":86,"store":"Walmart","also":"baked beans, van camps"},{"id":67,"name":"Pork and Beans 28 oz can","cents":194,"store":"Walmart","also":"baked beans, van camps"},{"id":68,"name":"Potatoes 5 lb bag","cents":394,"store":"Walmart","also":"russet"},{"id":69,"name":"Ramen Noodles 3oz","cents":30,"store":"Walmart","also":"maruchan, top ramen, nissin, cup noodles, cup of noodles, instant noodles"},{"id":70,"name":"Ravioli 15oz can","cents":148,"store":"Walmart","also":"chef boyardee"},{"id":71,"name":"Beef-a-Roni 15oz can","cents":148,"store":"Walmart","also":"chef boyardee"},{"id":72,"name":"Side Dish (Box or Bag) Large","cents":300,"store":"Walmart","also":"stuffing, stove top, rice a roni, pasta roni, knorr, hamburger helper, tuna helper, scalloped potatoes, au gratin, rice mix"},{"id":73,"name":"Side Dish (Box or Bag) Medium","cents":200,"store":"Walmart","also":"stuffing, stove top, rice a roni, pasta roni, knorr, hamburger helper, tuna helper, scalloped potatoes, au gratin, rice mix"},{"id":74,"name":"Side Dish (Box or Bag) Small","cents":100,"store":"Walmart","also":"stuffing, stove top, rice a roni, pasta roni, knorr, hamburger helper, tuna helper, scalloped potatoes, au gratin, rice mix"},{"id":75,"name":"Snacks Individual","cents":25,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":76,"name":"Snacks Small","cents":200,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":77,"name":"Snacks Medium","cents":300,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":78,"name":"Snacks Large","cents":400,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":79,"name":"Snacks Xlarge","cents":500,"store":"Walmart","also":"chips, pretzels, popcorn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":80,"name":"Soup - (Broth-based) 32 oz carton","cents":86,"store":"Walmart","also":"chicken broth, beef broth, vegetable broth, stock"},{"id":81,"name":"Soup - Chunky 18.8 oz","cents":248,"store":"Walmart","also":""},{"id":82,"name":"Soup - Cream - 10.75 oz can","cents":70,"store":"Walmart","also":"cream of mushroom, cream of chicken, cream of celery"},{"id":83,"name":"Soup - (Chicken/-or-Tomato) Large","cents":172,"store":"Walmart","also":""},{"id":84,"name":"Soup - (Cream-based) 10.75 oz can","cents":86,"store":"Walmart","also":"cream of mushroom, cream of chicken, cream of celery"},{"id":85,"name":"Soup - Progresso - 19 oz","cents":238,"store":"Walmart","also":""},{"id":86,"name":"Soup - (Tomato-based) - 10.75 oz can","cents":86,"store":"Walmart","also":""},{"id":87,"name":"Spaghetti & Meatballs 15oz","cents":148,"store":"Walmart","also":"chef boyardee"},{"id":88,"name":"Spaghetti-O's 15 oz","cents":149,"store":"Walmart","also":""},{"id":89,"name":"Raisins (Craisins)","cents":150,"store":"Dollar Tree","also":"dried cranberries, sun maid"},{"id":90,"name":"Tuna 12 oz can","cents":238,"store":"Walmart","also":"tuna fish, chicken of the sea"},{"id":91,"name":"Tuna 5 oz can","cents":98,"store":"Walmart","also":"tuna fish, chicken of the sea"},{"id":92,"name":"Yogurt 32 oz","cents":276,"store":"Walmart","also":"yoplait, dannon, chobani"},{"id":93,"name":"Shampoo","cents":150,"store":"Walmart / Dollar Tree","also":"head and shoulders"},{"id":94,"name":"Conditioner","cents":150,"store":"Walmart / Dollar Tree","also":"hair conditioner"},{"id":95,"name":"Bar of Soap","cents":100,"store":"Walmart / Dollar Tree","also":"zest"},{"id":96,"name":"Body Wash","cents":250,"store":"Walmart / Dollar Tree","also":"shower gel"},{"id":97,"name":"Hand (Liquid) Soap","cents":125,"store":"Walmart / Dollar Tree","also":""},{"id":98,"name":"Lotion","cents":300,"store":"Walmart / Dollar Tree","also":"jergens, moisturizer"},{"id":99,"name":"First Aid Products","cents":125,"store":"Walmart / Dollar Tree","also":"band aids, bandaids, bandages, gauze, neosporin"},{"id":100,"name":"OTC Medicine","cents":400,"store":"Walmart / Dollar Tree","also":"over the counter, tylenol, advil, aspirin, ibuprofen, cough drops, cough syrup, cold medicine, pain reliever, tums, pepto"},{"id":101,"name":"Kleenex","cents":125,"store":"Walmart / Dollar Tree","also":"tissue, tissues, facial tissue, puffs"},{"id":102,"name":"Paper Towel","cents":100,"store":"Walmart / Dollar Tree","also":"bounty, viva, brawny, sparkle"},{"id":103,"name":"Toilet Paper /Roll","cents":50,"store":"Amazon","also":"tp, toilet tissue, bath tissue, bathroom tissue, toilet rolls, charmin, angel soft, quilted northern"},{"id":104,"name":"Toilet Paper 6 Pack","cents":999,"store":"Giant Eagle","also":"tp, toilet tissue, bath tissue, bathroom tissue, toilet rolls, charmin, angel soft, quilted northern"},{"id":105,"name":"Toothbrush","cents":97,"store":"Walmart / Dollar Tree","also":""},{"id":106,"name":"Toothpaste","cents":150,"store":"Walmart / Dollar Tree","also":"aquafresh, sensodyne"},{"id":107,"name":"Floss","cents":125,"store":"Walmart / Dollar Tree","also":"dental floss"},{"id":108,"name":"Mouthwash","cents":198,"store":"Walmart / Dollar Tree","also":"mouth rinse, listerine, scope"},{"id":109,"name":"Shaving Cream","cents":200,"store":"Walmart / Dollar Tree","also":"shave gel, shave cream, barbasol"},{"id":110,"name":"Razors","cents":40,"store":"Walmart / Dollar Tree","also":"schick"},{"id":111,"name":"Deodorant","cents":125,"store":"Walmart / Dollar Tree","also":"antiperspirant, secret, degree, speed stick"},{"id":112,"name":"Wipes","cents":125,"store":"Walmart / Dollar Tree","also":""},{"id":113,"name":"Dish Soap","cents":125,"store":"Walmart / Dollar Tree","also":"dish detergent, dish liquid, dishwashing liquid, dawn, palmolive"},{"id":114,"name":"Dishwasher Detergent","cents":150,"store":"Walmart / Dollar Tree","also":"cascade, dishwasher pods, dishwasher tabs"},{"id":115,"name":"Clothes Detergent","cents":1000,"store":"Walmart / Dollar Tree","also":"laundry detergent, laundry soap, laundry pods, tide, purex, persil"},{"id":116,"name":"Dryer Sheets","cents":400,"store":"Walmart / Dollar Tree","also":"bounce, fabric softener sheets"},{"id":117,"name":"Air freshener","cents":150,"store":"Walmart / Dollar Tree","also":"febreze, glade"},{"id":118,"name":"Cleanser","cents":150,"store":"Walmart / Dollar Tree","also":"comet, scouring powder"},{"id":119,"name":"Kitchen & Bath Cleaner","cents":150,"store":"Walmart / Dollar Tree","also":"409, all purpose cleaner, bathroom cleaner, spray cleaner"},{"id":120,"name":"Floor Cleaner","cents":150,"store":"Walmart / Dollar Tree","also":"pine sol"}]}</script>
+<script type="application/json" id="default-list">{"listDate":"2026-11-01","items":[{"id":1,"name":"Applesauce 24 oz","cents":282,"store":"Walmart","also":"musselmans"},{"id":2,"name":"Applesauce 48 oz","cents":324,"store":"Walmart","also":"musselmans"},{"id":3,"name":"Applesauce 6-pack 4 oz","cents":150,"store":"Dollar Tree","also":"musselmans, applesauce cups"},{"id":4,"name":"Applesauce 12-Squeeze Pouch","cents":650,"store":"Walmart","also":"musselmans, gogo squeez, gogo squeeze"},{"id":5,"name":"Applesauce 1-Squeeze Pouch","cents":50,"store":"Walmart","also":"musselmans, gogo squeez, gogo squeeze"},{"id":6,"name":"Bakery - small","cents":400,"store":"Donated","also":"donuts, doughnuts, cake, pie, muffins, cupcakes, pastry, pastries"},{"id":7,"name":"Bakery - large","cents":500,"store":"Donated","also":"donuts, doughnuts, cake, pie, muffins, cupcakes, pastry, pastries"},{"id":8,"name":"Bakery (box/bag)- Large","cents":500,"store":"Walmart","also":"cake mix, brownie mix, muffin mix, baking mix, bisquick, jiffy"},{"id":9,"name":"Bakery (box/bag) - medium","cents":300,"store":"","also":"cake mix, brownie mix, muffin mix, baking mix, bisquick, jiffy"},{"id":10,"name":"Bakery (box/bag) - small","cents":150,"store":"Walmart","also":"cake mix, brownie mix, muffin mix, baking mix, bisquick, jiffy"},{"id":11,"name":"Bakery (Jell-O /Pudding Mix) 3 oz","cents":98,"store":"Walmart","also":"jello, gelatin, pudding"},{"id":12,"name":"Beans - misc - 15 oz","cents":92,"store":"Walmart","also":"kidney beans, black beans, pinto beans, garbanzo beans, garbanzo, chickpeas, chick peas, baked beans, refried beans, navy beans, lima beans"},{"id":13,"name":"Biscuits - bag","cents":100,"store":"Donated","also":""},{"id":14,"name":"Bread or Buns","cents":200,"store":"Donated","also":"hamburger buns, hot dog buns, rolls, schwebels"},{"id":15,"name":"Bread","cents":148,"store":"Grocery Outlet","also":"loaf, schwebels, wonder"},{"id":16,"name":"Beef Stew (Generic) 15 oz","cents":125,"store":"Dollar Tree","also":"stew"},{"id":17,"name":"Beef Stew (Dinty Moore) 15 oz","cents":297,"store":"Walmart","also":"stew"},{"id":18,"name":"Beef Stew (Dinty Moore) 20 oz","cents":359,"store":"Walmart","also":"stew"},{"id":19,"name":"Bagels","cents":300,"store":"Donated","also":""},{"id":20,"name":"Butter - Case 4/1lb packs","cents":999,"store":"Costco","also":""},{"id":21,"name":"Carrots 1 lb","cents":132,"store":"Walmart","also":""},{"id":22,"name":"Cereal - family -18-24oz","cents":282,"store":"Walmart","also":"cheerios, frosted flakes, corn flakes, raisin bran, lucky charms, rice krispies, froot loops, fruit loops, cocoa puffs, cornflakes, chex, cinnamon toast crunch, honey bunches of oats, malt o meal, serial"},{"id":23,"name":"Cereal - small 8-12oz","cents":187,"store":"Walmart","also":"cheerios, frosted flakes, corn flakes, raisin bran, lucky charms, rice krispies, froot loops, fruit loops, cocoa puffs, cornflakes, chex, cinnamon toast crunch, honey bunches of oats, malt o meal, serial"},{"id":24,"name":"Cheese - American 16 slices","cents":198,"store":"Walmart","also":"kraft singles, sliced cheese"},{"id":25,"name":"Cheese - American 24 slices","cents":248,"store":"Walmart","also":"kraft singles, sliced cheese"},{"id":26,"name":"Cheese - shredded 16 oz bag","cents":378,"store":"Walmart","also":"shredded mozzarella, shredded cheddar"},{"id":27,"name":"Cheese - Shredded Bag 8 oz","cents":197,"store":"Walmart","also":"shredded mozzarella, shredded cheddar"},{"id":28,"name":"Chicken - can - 12.5 oz","cents":224,"store":"Walmart","also":"canned chicken, chunk chicken"},{"id":29,"name":"Chicken Thighs 6/1lb","cents":1750,"store":"Costco","also":"chicken"},{"id":30,"name":"Chicken Nugget","cents":400,"store":"Donated","also":"chicken, nuggets"},{"id":31,"name":"Condiment","cents":300,"store":"Donated","also":"ketchup, catsup, mustard, mayo, mayonnaise, relish, salad dressing, dressing, ranch dressing, italian dressing, bbq sauce, barbecue sauce, hot sauce, soy sauce, hellmanns, miracle whip"},{"id":32,"name":"Corn - 15 oz can","cents":76,"store":"Walmart","also":"sweet corn, creamed corn, whole kernel corn"},{"id":33,"name":"Corn - 29 oz can","cents":116,"store":"Walmart","also":"sweet corn, creamed corn, whole kernel corn"},{"id":34,"name":"Eggs - 18","cents":397,"store":"Walmart","also":""},{"id":35,"name":"Eggs - 12dz Large","cents":167,"store":"Walmart","also":""},{"id":36,"name":"Eggs - 12dz Medium","cents":99,"store":"Marc's","also":""},{"id":37,"name":"Fish (Tilapia) 2lb bag","cents":887,"store":"Walmart","also":"tilapia, frozen fish, fish fillets, tilapia fillets"},{"id":38,"name":"Fruit 15 oz can","cents":125,"store":"Dollar Tree","also":"canned fruit, peaches, pears, pineapple, fruit cocktail, mandarin oranges, mixed fruit, apricots"},{"id":39,"name":"Fruit 20 oz can","cents":162,"store":"Walmart","also":"canned fruit, peaches, pears, pineapple, fruit cocktail, mandarin oranges, mixed fruit, apricots"},{"id":40,"name":"Green Beans - 15 oz can","cents":76,"store":"Walmart","also":"french cut, string beans"},{"id":41,"name":"Green Beans 28 oz can","cents":137,"store":"Walmart","also":"french cut, string beans"},{"id":42,"name":"Ground Beef - 80/20 1lb","cents":399,"store":"Grocery Outlet","also":"hamburger, hamburger meat, ground chuck"},{"id":43,"name":"Hot Dogs (Beef) 10 ct","cents":425,"store":"Walmart","also":"franks, wieners, weiners, hebrew national"},{"id":44,"name":"Hot Dogs (Turkey & Pork) 10 ct.","cents":287,"store":"Walmart","also":"franks, wieners, weiners, hebrew national"},{"id":45,"name":"Jam - regular 30-32 oz","cents":274,"store":"Walmart","also":"jelly, jellies, preserves, marmalade, grape jelly, strawberry jam"},{"id":46,"name":"Jam -small - 18 oz","cents":198,"store":"Walmart","also":"jelly, jellies, preserves, marmalade, grape jelly, strawberry jam"},{"id":47,"name":"Juice 64 oz","cents":125,"store":"Dollar Tree","also":"apple juice, orange juice, grape juice, cranberry juice, old orchard, juicy juice"},{"id":48,"name":"Large Potato/Rice","cents":172,"store":"Walmart","also":"instant potatoes, mashed potatoes, idahoan"},{"id":49,"name":"Large Snack","cents":300,"store":"Donated","also":"chips, potato chips, corn chips, tortilla chips, cheese puffs, pretzels, popcorn, pop corn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":50,"name":"Macaroni and Cheese 7.25 oz box","cents":88,"store":"Walmart","also":"mac n cheese, kraft dinner"},{"id":51,"name":"Milk 1/2 gallon","cents":229,"store":"Walmart","also":"half gallon"},{"id":52,"name":"Milk Gallon","cents":349,"store":"Walmart","also":""},{"id":53,"name":"Mixed Vegetables 15 oz can","cents":76,"store":"Walmart","also":"vegetables, peas, sweet peas, mixed veggies, veg all"},{"id":54,"name":"Oatmeal 1-1.5 oz packets","cents":187,"store":"Walmart","also":"oats, quaker oats, instant oatmeal"},{"id":55,"name":"Oatmeal container 18 oz","cents":266,"store":"Walmart","also":"oats, quaker oats"},{"id":56,"name":"Oatmeal container 42 oz","cents":418,"store":"Walmart","also":"oats, quaker oats"},{"id":57,"name":"Onions 3 lb bag","cents":379,"store":"Giant Eagle","also":""},{"id":58,"name":"Pasta 16 oz","cents":98,"store":"Walmart","also":"spaghetti, noodles, macaroni, elbow macaroni, penne, rotini, linguine, fettuccine, lasagna noodles, lasagna, egg noodles, angel hair, ziti, pasta shells, dry pasta, ronzoni, muellers, san giorgio, creamette"},{"id":59,"name":"Pasta 32 oz","cents":192,"store":"Walmart","also":"spaghetti, noodles, macaroni, elbow macaroni, penne, rotini, linguine, fettuccine, lasagna noodles, lasagna, egg noodles, angel hair, ziti, pasta shells, dry pasta, ronzoni, muellers, san giorgio, creamette"},{"id":60,"name":"Pasta sauce - large 45 oz","cents":298,"store":"Walmart","also":"spaghetti sauce, tomato sauce, marinara, alfredo, prego, ragu, classico"},{"id":61,"name":"Pasta sauce - med - 24-29 oz","cents":148,"store":"Walmart","also":"spaghetti sauce, tomato sauce, marinara, alfredo, prego, ragu, classico"},{"id":62,"name":"Pasta sauce - small - 15 oz","cents":108,"store":"Walmart","also":"spaghetti sauce, tomato sauce, marinara, alfredo, prego, ragu, classico"},{"id":63,"name":"Peanut Butter - large - 50-65 oz","cents":647,"store":"Walmart","also":"pb, jif, jiff, skippy, peter pan"},{"id":64,"name":"Peanut Butter - med -28- 40 oz","cents":398,"store":"Walmart","also":"pb, jif, jiff, skippy, peter pan"},{"id":65,"name":"Peanut Butter -small -16 oz","cents":194,"store":"Walmart","also":"pb, jif, jiff, skippy, peter pan"},{"id":66,"name":"Pork and Beans 15 oz can","cents":86,"store":"Walmart","also":"baked beans, van camps"},{"id":67,"name":"Pork and Beans 28 oz can","cents":194,"store":"Walmart","also":"baked beans, van camps"},{"id":68,"name":"Potatoes 5 lb bag","cents":394,"store":"Walmart","also":"russet"},{"id":69,"name":"Ramen Noodles 3oz","cents":30,"store":"Walmart","also":"ramen, maruchan, top ramen, nissin, cup noodles, cup of noodles, instant noodles"},{"id":70,"name":"Ravioli 15oz can","cents":148,"store":"Walmart","also":"chef boyardee"},{"id":71,"name":"Beef-a-Roni 15oz can","cents":148,"store":"Walmart","also":"chef boyardee"},{"id":72,"name":"Side Dish (Box or Bag) Large","cents":300,"store":"Walmart","also":"stuffing, stove top, stovetop, rice a roni, pasta roni, knorr, hamburger helper, tuna helper, scalloped potatoes, au gratin, rice mix"},{"id":73,"name":"Side Dish (Box or Bag) Medium","cents":200,"store":"Walmart","also":"stuffing, stove top, stovetop, rice a roni, pasta roni, knorr, hamburger helper, tuna helper, scalloped potatoes, au gratin, rice mix"},{"id":74,"name":"Side Dish (Box or Bag) Small","cents":100,"store":"Walmart","also":"stuffing, stove top, stovetop, rice a roni, pasta roni, knorr, hamburger helper, tuna helper, scalloped potatoes, au gratin, rice mix"},{"id":75,"name":"Snacks Individual","cents":25,"store":"Walmart","also":"chips, potato chips, corn chips, tortilla chips, cheese puffs, pretzels, popcorn, pop corn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":76,"name":"Snacks Small","cents":200,"store":"Walmart","also":"chips, potato chips, corn chips, tortilla chips, cheese puffs, pretzels, popcorn, pop corn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":77,"name":"Snacks Medium","cents":300,"store":"Walmart","also":"chips, potato chips, corn chips, tortilla chips, cheese puffs, pretzels, popcorn, pop corn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":78,"name":"Snacks Large","cents":400,"store":"Walmart","also":"chips, potato chips, corn chips, tortilla chips, cheese puffs, pretzels, popcorn, pop corn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":79,"name":"Snacks Xlarge","cents":500,"store":"Walmart","also":"chips, potato chips, corn chips, tortilla chips, cheese puffs, pretzels, popcorn, pop corn, granola bars, fruit snacks, lays, doritos, cheetos, fritos, trail mix"},{"id":80,"name":"Soup - (Broth-based) 32 oz carton","cents":86,"store":"Walmart","also":"broth, chicken broth, beef broth, vegetable broth, stock"},{"id":81,"name":"Soup - Chunky 18.8 oz","cents":248,"store":"Walmart","also":"campbells chunky"},{"id":82,"name":"Soup - Cream - 10.75 oz can","cents":70,"store":"Walmart","also":"cream of mushroom, cream of chicken, cream of celery"},{"id":83,"name":"Soup - (Chicken/-or-Tomato) Large","cents":172,"store":"Walmart","also":""},{"id":84,"name":"Soup - (Cream-based) 10.75 oz can","cents":86,"store":"Walmart","also":"cream of mushroom, cream of chicken, cream of celery"},{"id":85,"name":"Soup - Progresso - 19 oz","cents":238,"store":"Walmart","also":"progresso"},{"id":86,"name":"Soup - (Tomato-based) - 10.75 oz can","cents":86,"store":"Walmart","also":""},{"id":87,"name":"Spaghetti & Meatballs 15oz","cents":148,"store":"Walmart","also":"chef boyardee"},{"id":88,"name":"Spaghetti-O's 15 oz","cents":149,"store":"Walmart","also":""},{"id":89,"name":"Raisins (Craisins)","cents":150,"store":"Dollar Tree","also":"craisins, dried cranberries, sun maid"},{"id":90,"name":"Tuna 12 oz can","cents":238,"store":"Walmart","also":"tuna fish, tunafish, chicken of the sea"},{"id":91,"name":"Tuna 5 oz can","cents":98,"store":"Walmart","also":"tuna fish, tunafish, chicken of the sea"},{"id":92,"name":"Yogurt 32 oz","cents":276,"store":"Walmart","also":"yoplait, dannon, chobani"},{"id":93,"name":"Shampoo","cents":150,"store":"Walmart / Dollar Tree","also":"head and shoulders"},{"id":94,"name":"Conditioner","cents":150,"store":"Walmart / Dollar Tree","also":"hair conditioner"},{"id":95,"name":"Bar of Soap","cents":100,"store":"Walmart / Dollar Tree","also":"soap, bars of soap, zest"},{"id":96,"name":"Body Wash","cents":250,"store":"Walmart / Dollar Tree","also":"shower gel"},{"id":97,"name":"Hand (Liquid) Soap","cents":125,"store":"Walmart / Dollar Tree","also":"soap"},{"id":98,"name":"Lotion","cents":300,"store":"Walmart / Dollar Tree","also":"jergens, moisturizer"},{"id":99,"name":"First Aid Products","cents":125,"store":"Walmart / Dollar Tree","also":"first aid, band aids, bandaids, bandages, gauze, neosporin"},{"id":100,"name":"OTC Medicine","cents":400,"store":"Walmart / Dollar Tree","also":"medicine, over the counter, tylenol, advil, aspirin, ibuprofen, cough drops, cough syrup, cold medicine, pain reliever, tums, pepto"},{"id":101,"name":"Kleenex","cents":125,"store":"Walmart / Dollar Tree","also":"tissue, tissues, facial tissue, puffs tissues"},{"id":102,"name":"Paper Towel","cents":100,"store":"Walmart / Dollar Tree","also":"towels, bounty, viva, brawny, sparkle"},{"id":103,"name":"Toilet Paper /Roll","cents":50,"store":"Amazon","also":"tp, toilet tissue, bath tissue, bathroom tissue, toilet rolls, charmin, angel soft, quilted northern"},{"id":104,"name":"Toilet Paper 6 Pack","cents":999,"store":"Giant Eagle","also":"tp, toilet tissue, bath tissue, bathroom tissue, toilet rolls, charmin, angel soft, quilted northern"},{"id":105,"name":"Toothbrush","cents":97,"store":"Walmart / Dollar Tree","also":""},{"id":106,"name":"Toothpaste","cents":150,"store":"Walmart / Dollar Tree","also":"aquafresh, sensodyne"},{"id":107,"name":"Floss","cents":125,"store":"Walmart / Dollar Tree","also":"dental floss"},{"id":108,"name":"Mouthwash","cents":198,"store":"Walmart / Dollar Tree","also":"mouth rinse, listerine, scope"},{"id":109,"name":"Shaving Cream","cents":200,"store":"Walmart / Dollar Tree","also":"shave gel, shave cream, barbasol"},{"id":110,"name":"Razors","cents":40,"store":"Walmart / Dollar Tree","also":"schick"},{"id":111,"name":"Deodorant","cents":125,"store":"Walmart / Dollar Tree","also":"antiperspirant, secret, degree, speed stick"},{"id":112,"name":"Wipes","cents":125,"store":"Walmart / Dollar Tree","also":""},{"id":113,"name":"Dish Soap","cents":125,"store":"Walmart / Dollar Tree","also":"soap, dish detergent, dish liquid, dishwashing liquid, dishwashing soap, dawn, palmolive"},{"id":114,"name":"Dishwasher Detergent","cents":150,"store":"Walmart / Dollar Tree","also":"detergent, dishwasher soap, cascade, dishwasher pods, dishwasher tabs"},{"id":115,"name":"Clothes Detergent","cents":1000,"store":"Walmart / Dollar Tree","also":"detergent, laundry detergent, laundry soap, laundry pods, tide, purex, persil"},{"id":116,"name":"Dryer Sheets","cents":400,"store":"Walmart / Dollar Tree","also":"bounce, fabric softener sheets"},{"id":117,"name":"Air freshener","cents":150,"store":"Walmart / Dollar Tree","also":"febreze, glade"},{"id":118,"name":"Cleanser","cents":150,"store":"Walmart / Dollar Tree","also":"comet, scouring powder"},{"id":119,"name":"Kitchen & Bath Cleaner","cents":150,"store":"Walmart / Dollar Tree","also":"cleaner, 409, all purpose cleaner, bathroom cleaner, spray cleaner"},{"id":120,"name":"Floor Cleaner","cents":150,"store":"Walmart / Dollar Tree","also":"cleaner, pine sol, pinesol"}]}</script>
 <script>// Donation Inventory: the rules of the app, with no screen code, so they can be tested on their own.
 // Loaded as a plain script in the page (window.SFBCore) and as a module in the tests.
 (function (root, factory) {
@@ -449,6 +452,7 @@ dialog h2 { margin-bottom: .3rem; }
   //   fixes   : only when both are empty: the same after correcting a likely misspelling ("Did you mean").
   //   closest : only when all three are empty: items named by some of the words, the rest ignored
   //             ("kroger green beans": the brand is not in the list, the green beans are).
+  // A whole number typed first is how many, not a size ("12 cans of tuna"): it is left out and reported as `count`.
   // Nothing here chooses an item: the screen offers rows and the volunteer picks one.
 
   /** Words that say nothing about the product; ignored when anything else was typed. */
@@ -468,7 +472,11 @@ dialog h2 { margin-bottom: .3rem; }
     "utensils, forks, spoons, straws, sponges, bleach, pads, tampons, sunscreen, chapstick, perfume, cologne, comb, brush, socks, gloves, blanket, " +
     "sour cream, cream cheese, cottage cheese, ice cream, whipped cream, baby food, pet food, dog food, cat food, cat litter, bird seed, tomato paste, " +
     "sweet potatoes, pork chops, pop tarts, rice cakes, taco shells, trash bags, garbage bags, sandwich bags, paper plates, plastic cups, light bulbs, " +
-    "cotton balls, hair spray, hair gel, nail polish, pull ups, corn starch, cornstarch, baking soda, baking powder, olive oil").split(", ");
+    "cotton balls, hair spray, hair gel, nail polish, pull ups, corn starch, cornstarch, baking soda, baking powder, olive oil, " +
+    "cherries, cherry, coke, custard, marinade, fries, glad, eggo, cash").split(", ");
+
+  /** What makes a number typed first a size and not a count ("12 oz tuna", "6 pack toilet paper"), also while it is still being typed. */
+  const UNITS = "oz ounce ounces lb lbs pound pounds ct count dz dozen pack packs pk gallon gallons slice slices squeeze".split(" ");
 
   /** Spellings brought to the list's own. */
   const SAME = { ounce: "oz", ounces: "oz", pound: "lb", pounds: "lb", lbs: "lb", canned: "can", cans: "can", dozen: "dz", count: "ct" };
@@ -542,18 +550,19 @@ dialog h2 { margin-bottom: .3rem; }
 
   /**
    * A typed word against a word of the name, as the same word. A plural names the thing itself, so a typed plural
-   * fits a singular only when that word is what the item is ("soups" is Soup; "peanuts" is not Peanut Butter).
+   * fits a singular only when that word is what the item is ("soups" is Soup; "peanuts" is not Peanut Butter),
+   * and never when the plural is itself known as another product ("tomatoes" is not the soup "(Tomato-based)").
    */
   function sameIn(x, t, ix) {
     if (x === t) return true;
     if (stem(x) !== stem(t)) return false;
-    return t.length <= x.length || !ix.head.length || ix.lasts.has(x) || !ix.head.includes(x);
+    return t.length <= x.length || !ix.head.length || ix.lasts.has(x) || (!ix.head.includes(x) && !otherOne.has(stem(t)));
   }
 
   /** How a typed word fits the item's NAME: c 3 = one of its words (whole, or its beginning), 1 = a likely misspelling, 0 = no. */
   function fitName(t, ix, last, opt, pair) {
     const num = /^\d/.test(t);
-    const whole = ix.name.find((x) => sameIn(x, t, ix));
+    const whole = ix.name.find((x) => sameIn(x, t, ix) || (x === "med" && t === "medium"));   // the sheet writes "med" on two items
     if (whole) return { c: 3, w: whole, d: 0, whole: true };
     const w = ix.name.find((x) => (num ? last : t.length >= 2 || last) && x.startsWith(t)) || ix.joined.find((x) => same(x.w, t) || (t.length >= x.at + 2 && x.w.startsWith(t)));
     if (w) return { c: 3, w: w.w || w, d: 0 };
@@ -594,30 +603,56 @@ dialog h2 { margin-bottom: .3rem; }
       const m = p.map((w) => toks.map((t, i) => Object.assign({ i }, fitAlso(t, w, keep[i] ? exact : opt))).sort((a, b) => b.c - a.c)[0]);
       if (!m.every((x) => x.c)) continue;
       if (m.every((x) => x.c === 2)) phrase = true;
-      for (const x of m) if (x.c > fits[x.i].c) fits[x.i] = x;
+      // a misspelled word of a name of several words is corrected to that name ("mout rinse" is "mouth rinse", not "mouthwash rinse")
+      const rest = p.length > 1 && m.some((x) => x.c === 2);
+      for (const x of m) if (x.c > fits[x.i].c || (rest && x.c === 1 && fits[x.i].c === 1)) fits[x.i] = x;
     }
     return { fits, phrase };
   }
 
-  const otherOne = new Set(), otherMany = [];
-  for (const p of OTHER) { const w = words(p).map(stem); if (w.length === 1) otherOne.add(w[0]); else otherMany.push(w); }
-  /** For each typed word: true when it is (part of) a product that is known not to be a misspelling. */
-  function known(toks) {
-    const st = toks.map(stem), keep = st.map((w) => otherOne.has(w));
-    for (const p of otherMany) for (let i = 0; i + p.length <= st.length; i++) if (p.every((w, j) => st[i + j] === w)) for (let j = 0; j < p.length; j++) keep[i + j] = true;
-    return keep;
+  const otherOne = new Set(), otherMany = [], otherSaid = new Set();
+  for (const p of OTHER) { const w = words(p); if (w.length === 1) { otherOne.add(stem(w[0])); otherSaid.add(w[0]); } else otherMany.push(w.map(stem)); }
+  /**
+   * The typed words that are (part of) a product known not to be a misspelling:
+   * { keep: one true/false per word (never corrected), named: the same, but only where the product itself was typed
+   *   ("peanuts", "sweet potatoes"; not "peanut" or "tomato", which are also words of names in the list `vocab`),
+   *   names: those products as typed, two-word ones as one ("cream cheese") }.
+   */
+  function known(toks, vocab) {
+    const st = toks.map(stem), keep = st.map(() => false), named = st.map(() => false), names = [];
+    for (let i = 0; i < st.length; i++) {
+      const many = otherMany.filter((p) => i + p.length <= st.length && p.every((w, j) => st[i + j] === w)).sort((x, y) => y.length - x.length)[0];
+      const n = many ? many.length : otherOne.has(st[i]) ? 1 : 0;
+      if (!n) continue;
+      const said = !!many || otherSaid.has(toks[i]) || !vocab.has(toks[i]);
+      for (let j = 0; j < n; j++) { keep[i + j] = true; named[i + j] = said; }
+      if (said) names.push(toks.slice(i, i + n).join(" "));
+      i += n - 1;
+    }
+    return { keep, named, names };
   }
+  const isSize = (w) => /^\d/.test(w) || SIZE.has(w) || UNITS.includes(w) || w === "cup" || w === "cups";   // "fruit cups" are fruit
+  const JOIN = new Set(["and", "or", "n"]), PREP = new Set(["in", "with", "for"]);
 
   /**
    * What to show for an entry:
-   *   { starts, others, fixes: [{ text, items }], closest, ignored, unlisted, digits }
-   * ignored: with `closest`, the typed words the list does not know; unlisted: typed words known to be other products.
+   *   { starts, others, fixes: [{ text, items }], closest, rest, ignored, unlisted, allOther, count, digits }
+   * With `closest`: rest is the part of the entry the rows were found for, ignored the typed words that were left out.
+   * unlisted: the typed products known to be other products (allOther: the whole entry is). count: a whole number
+   * typed first, left out of the lookup. digits: the entry is only a number.
    */
   function search(items, typed) {
     const sorted = sortItems(items), q = norm(typed), lq = loose(typed);
-    const out = { starts: [], others: [], fixes: [], closest: [], ignored: [], unlisted: [], digits: /^[\d\s./-]+$/.test(q) };
+    const out = { starts: [], others: [], fixes: [], closest: [], rest: "", ignored: [], unlisted: [], allOther: false, count: "", digits: /^[\d\s./-]+$/.test(q) };
     if (!q) { out.starts = sorted; return out; }
-    const all = words(typed), kept = all.filter((w) => !STOP.has(w)), toks = kept.length ? kept : all;   // "or" alone is still a word
+    // every typed word with the words it is read as ("15oz" -> 15, oz); `all` is every word read, each knowing the typed word it came from
+    const raws = String(typed).trim().split(/\s+/), all = [];
+    raws.forEach((raw, r) => { for (const w of words(raw)) all.push({ w, r }); });
+    // A count typed first ("12 cans of tuna", "6 rolls of toilet paper") is how many, not a size: it is left out, unless a
+    // unit follows it ("12 oz tuna", "6 pack toilet paper") or it is a word of an "also found by" name ("409 cleaner").
+    if (all.length > 1 && /^\d+$/.test(all[0].w) && /^[a-z]{3,}$/.test(all[1].w) && !UNITS.some((u) => u.startsWith(all[1].w)) &&
+        !items.some((it) => index(it).phrases.some((p) => p.includes(all[0].w)))) out.count = all.shift().w;
+    const kept = all.filter((t) => !STOP.has(t.w)), used = kept.length ? kept : all, toks = used.map((t) => t.w);   // "or" alone is still a word
     const rest = [];
     for (const it of sorted) {
       const n = norm(it.name), ln = loose(it.name);
@@ -625,41 +660,69 @@ dialog h2 { margin-bottom: .3rem; }
       else rest.push(it);
     }
     if (lq.length < 2 || !toks.length) return out;
-    const byKey = (a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1];
+    const byKey = (a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2];
     // First the certain matches. Misspellings are looked for only when there are none (a guess never sits beside a match).
     const others = [];
     rest.forEach((it, i) => {
       const worst = Math.min.apply(null, fitItem(toks, index(it), { fuzzy: false }).fits.map((f) => f.c));
-      if (worst >= 2) others.push({ it, key: [3 - worst, i] });
+      if (worst >= 2) others.push({ it, key: [3 - worst, i, 0] });
     });
     out.others = others.sort(byKey).map((x) => x.it);
     if (out.starts.length || out.others.length) return out;
-    const keep = known(toks), fixes = new Map(), closest = [], found = toks.map(() => false);
-    out.unlisted = toks.filter((w, i) => keep[i]);
-    const elsewhere = keep.every(Boolean);
+    const vocab = new Set();
+    for (const it of items) for (const w of index(it).name) vocab.add(w);
+    const other = known(toks, vocab), keep = other.keep, named = other.named, fixes = new Map(), closest = [];
+    out.unlisted = other.names;
+    out.allOther = keep.every(Boolean);
+    // What a product IS comes last ("chicken gravy" is gravy, "peanut butter cookies" are cookies) or before "in" and
+    // "with" ("tuna in water" is tuna): when that word is known as another product, nothing of the list is "close".
+    // Two things joined by "and" are left alone ("chips and salsa").
+    let noun = -1;
+    if (!all.some((t) => JOIN.has(t.w))) {
+      const prep = all.findIndex((t, a) => a > 0 && PREP.has(t.w));
+      used.forEach((t, j) => { if ((prep < 0 || all.indexOf(t) < prep) && !isSize(t.w)) noun = j; });
+    }
+    const elsewhere = out.allOther || (noun >= 0 && named[noun]);
     rest.forEach((it, i) => {
       const ix = index(it), r = fitItem(toks, ix, { keep }), fits = r.fits;
       if (Math.min.apply(null, fits.map((f) => f.c)) === 1) {
         let k = 0;                                     // the entry as typed, with only the misspelled words replaced
-        const said = all.map((w) => (kept.length && STOP.has(w) ? w : fits[k].c === 1 ? fits[k++].w : toks[k++]));
+        const said = all.map((t) => (kept.length && STOP.has(t.w) ? t.w : fits[k].c === 1 ? fits[k++].w : toks[k++]));
         const text = said.filter((w, j) => w !== said[j - 1]).join(" "), d = fits.reduce((sum, f) => sum + (f.d || 0), 0);
         const brand = fits.some((f) => f.c === 1 && f.also) ? 1 : 0;      // a correction to a word of a name comes before one to a brand
         if (!fixes.has(text)) fixes.set(text, { text, d, brand, items: [] });
         const f = fixes.get(text);
         f.brand = Math.min(f.brand, brand);
         f.items.push(it);
-      } else {
-        const got = fits.filter((f) => f.whole).map((f) => f.w);
-        if (elsewhere) return;                         // the whole entry is another product ("rice cakes"): nothing of the list is "close"
-        if (r.phrase || ix.heads.some((h) => h.every((x) => got.some((w) => same(w, x))))) closest.push({ it, fits, key: [-fits.filter((f) => f.c >= 2).length, i] });
+      } else if (!elsewhere) {
+        // Offered when the entry says what the item IS: all the words of its name's head, or one of its other names.
+        // A word known as another product supports nothing ("canned sweet potatoes" is not Potatoes).
+        const whole = (j) => fits[j].whole && !named[j];
+        const head = ix.heads.find((h) => h.every((x) => fits.some((f, j) => whole(j) && same(f.w, x))));
+        if (!r.phrase && !head) return;
+        const hit = fits.map((f, j) => f.c >= 2 && !named[j]);
+        closest.push({ it, hit, n: hit.filter(Boolean).length, i, head: head ? fits.map((f, j) => whole(j) && head.some((x) => same(f.w, x))) : null });
       }
     });
     out.fixes = Array.from(fixes.values()).sort((a, b) => a.brand - b.brand || a.d - b.d || b.items.length - a.items.length || a.text.localeCompare(b.text)).slice(0, 3)
       .map((f) => ({ text: f.text, items: f.items }));
-    if (!out.fixes.length) {
-      out.closest = closest.sort(byKey).map((x) => x.it);
-      for (const c of closest) c.fits.forEach((f, i) => { if (f.c >= 2) found[i] = true; });
-      if (closest.length) out.ignored = toks.filter((w, i) => !found[i]);
+    if (!out.fixes.length && closest.length) {
+      // An item named by fewer of the words than another item's whole name is not close ("creamy peanut butter" is not Butter).
+      const live = closest.filter((x) => !closest.some((y) => y.head && y.head.filter(Boolean).length > x.n && x.hit.every((h, j) => !h || y.head[j])));
+      // The rows for the last word that found anything come first: that word is what the product is ("potato chips" are chips).
+      let last = toks.length - 1;
+      while (last >= 0 && (isSize(toks[last]) || !live.some((x) => x.hit[last]))) last--;
+      for (const x of live) x.key = [last >= 0 && x.hit[last] ? 0 : 1, -x.n, x.i];
+      out.closest = live.sort(byKey).map((x) => x.it);
+      const found = toks.map((w, j) => live.some((x) => x.hit[j]));
+      out.ignored = toks.filter((w, j) => !found[j]);
+      // the entry as typed, without the words left out (and without a filler word left at either end)
+      const on = raws.map(() => false), filler = raws.map(() => false);
+      used.forEach((t, j) => { if (found[j]) on[t.r] = true; });
+      if (kept.length) all.forEach((t) => { if (STOP.has(t.w)) filler[t.r] = true; });
+      raws.forEach((raw, r) => { if (!words(raw).length) filler[r] = true; });          // "&"
+      const first = on.indexOf(true), end = on.lastIndexOf(true);
+      out.rest = raws.filter((w, r) => on[r] || (filler[r] && r > first && r < end)).join(" ");
     }
     return out;
   }
@@ -828,7 +891,7 @@ dialog h2 { margin-bottom: .3rem; }
       items: items.map((it) => ({ id: it.id, name: it.name, cents: it.cents, store: it.store || "", also: it.also || "" })) }, null, 1);
   }
 
-  /** Reads a backup file. Returns { items, listDate, listStamp, nextId } or { error }. Nothing in it is trusted. */
+  /** Reads a backup file. Returns { items, noWords, listDate, listStamp, nextId } or { error }. Nothing in it is trusted. */
   function parseBackup(text) {
     let data;
     try { data = JSON.parse(text); } catch (e) { return { error: "This is not a backup file from this app." }; }
@@ -836,8 +899,9 @@ dialog h2 { margin-bottom: .3rem; }
     if (data.items.length > 5000) return { error: "This backup holds too many items." };
     const r = readItems(data.items, true);
     if (!r || !r.items) return { error: "The backup file is damaged" + (r && r.bad ? " (" + String(r.bad).slice(0, 40) + ")." : ".") };
+    const noWords = r.items.length > 0 && r.items.every((it) => it.also === undefined);   // made before "Also found by" existed
     for (const it of r.items) if (it.also === undefined) it.also = "";
-    return { items: r.items, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "", listStamp: isTime(data.listStamp) ? data.listStamp : "", nextId: nextId(r.items, data.nextId) };
+    return { items: r.items, noWords, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "", listStamp: isTime(data.listStamp) ? data.listStamp : "", nextId: nextId(r.items, data.nextId) };
   }
 
   /** How list b differs from list a, item by item (by name): how many prices differ, how many items only one of them has. */
@@ -938,6 +1002,7 @@ dialog h2 { margin-bottom: .3rem; }
 
   function passwordProblem(pw, again) {
     if (String(pw).length < PW_MIN) return "Use at least " + PW_MIN + " characters.";
+    if (isResetText(pw)) return "Those words clear a forgotten password, so they cannot be the password. Choose another.";
     if (pw !== again) return "The two passwords are not the same. Type both again.";
     return "";
   }
@@ -949,12 +1014,15 @@ dialog h2 { margin-bottom: .3rem; }
     return /^#\s*reset[\s_-]*password\s*$/i.test(h);
   }
 
+  /** The same words typed in the password box of the sign-in screen: with or without the #. */
+  function isResetText(text) { return /^\s*#?\s*reset[\s_-]*password\s*$/i.test(String(text == null ? "" : text)); }
+
   return {
     CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,
     parsePrice, priceNeedsConfirm, formatMoney, parseQty, needsConfirm,
     findLine, addLine, canAdd, setLineQty, removeLine, lineTotal, donationTotal, donationCount, readDonation,
     cleanAlso, validateItem, nextId, readList, toCSV, makeBackup, parseBackup, listDiff, isOlder,
-    sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash,
+    sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash, isResetText,
   };
 });
 </script>
@@ -1010,6 +1078,7 @@ dialog h2 { margin-bottom: .3rem; }
     const text = JSON.stringify(value);
     try { localStorage.setItem(key, text); unsaved.delete(key); delete memory[key]; }
     catch (e) { memory[key] = text; unsaved.add(key); storageFailed(); }
+    if (key === KEY.list) unwarn("damaged");        // a list was written: the message about the unreadable one no longer holds
     remember();
   }
   function drop(key) {
@@ -1095,7 +1164,7 @@ dialog h2 { margin-bottom: .3rem; }
   /** An edit of the list (add, change, delete). The one-step "Undo" of a replaced list ends here. */
   function saveList() { list.changed = today(); list.stamp = nowISO(); list.dirty = true; save(KEY.list, list); listStored = true; drop(KEY.before); }
   /** The whole list is about to be replaced (a backup copy loaded, the starting list put back): what it was is kept for one Undo. */
-  function keepBefore() { save(KEY.before, { items: list.items, changed: list.changed, stamp: list.stamp, nextId: list.nextId, backup: list.backup, dirty: list.dirty }); }
+  function keepBefore(how) { save(KEY.before, { items: list.items, changed: list.changed, stamp: list.stamp, nextId: list.nextId, backup: list.backup, dirty: list.dirty, how, at: nowISO() }); }
   const readBefore = () => C.readList(load(KEY.before), original.items);
 
   // ---- screens ----
@@ -1117,8 +1186,8 @@ dialog h2 { margin-bottom: .3rem; }
   }
 
   // ---- questions ("No, ..." / "Yes, ...") ----
-  let askDone = null, askKeys = false, askAt = 0;
-  /** opts: { title, text, yes, no, danger, focus: "yes", keys: true (the Y and N keys answer) } -> Promise of true (yes) or false. */
+  let askDone = null;
+  /** opts: { title, text, yes, no, danger, focus: "yes" } -> Promise of true (yes) or false. Enter and Esc answer the button in focus: "No" unless focus says otherwise. */
   function ask(opts) {
     answer(false);
     $("ask-title").textContent = opts.title;
@@ -1126,8 +1195,6 @@ dialog h2 { margin-bottom: .3rem; }
     $("ask-yes").textContent = opts.yes;
     $("ask-no").textContent = opts.no;
     $("ask-yes").className = (opts.danger ? "danger" : "primary") + " big";
-    askKeys = !!opts.keys;
-    askAt = Date.now();
     return new Promise((resolve) => {
       askDone = resolve;
       $("ask").showModal();
@@ -1138,20 +1205,25 @@ dialog h2 { margin-bottom: .3rem; }
   $("ask-yes").addEventListener("click", () => answer(true));
   $("ask-no").addEventListener("click", () => answer(false));
   $("ask").addEventListener("close", () => { if (!$("ask").open) answer(false); });   // Esc; not the close of an earlier question that arrives late
-  $("ask").addEventListener("keydown", (e) => {
-    if (!askKeys || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-    const k = e.key.toLowerCase();
-    if (k === "n") { e.preventDefault(); answer(false); }
-    else if (k === "y" && Date.now() - askAt > 300) { e.preventDefault(); answer(true); }   // not a letter typed ahead of the question
-  });
   function closeDialogs() { answer(false); for (const d of document.querySelectorAll("dialog[open]")) d.close(); }
 
   // ---- slips of the hand ----
-  // The second click of a double-click lands on whatever the first one put under the pointer: it is never an order.
+  // A second mouse click in the same place lands on whatever the first one put under the pointer: it is never an order.
+  // "Second" is what the browser counts as a double-click, and also any click within 0.8 s and 15 px of the last click
+  // that was acted on (a double-click with an unsteady hand arrives as two single clicks). Only the same + or − may be
+  // pressed again and again. A button pressed with the keyboard is not a click here (its detail is 0).
+  let lastClick = null;
   document.addEventListener("click", (e) => {
-    if (e.detail < 2 || !e.target.closest) return;
-    if (e.target.closest("button") && !e.target.closest('[data-act="plus"],[data-act="minus"]')) { e.preventDefault(); e.stopPropagation(); }
-    if (current === "donation" && !document.querySelector("dialog[open]") && !e.target.closest("input,button")) focusBox();   // the extra click took the cursor out of the box
+    if (!e.target.closest) return;
+    if (e.detail > 0) {
+      const b = e.target.closest("button"), was = lastClick;
+      const step = b && b.matches('[data-act="plus"],[data-act="minus"]') ? b.getAttribute("data-act") + b.getAttribute("data-key") : "";
+      const near = was && e.timeStamp - was.t < 800 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15;
+      if (b && (e.detail >= 2 || near) && !(step && was && was.step === step)) { e.preventDefault(); e.stopPropagation(); }
+      else lastClick = { t: e.timeStamp, x: e.clientX, y: e.clientY, step };
+    }
+    // a click beside the controls takes the cursor out of the box: the keys the screen asks for would go nowhere
+    if (current === "donation" && !document.querySelector("dialog[open]") && !e.target.closest("input,button,label")) focusBox();
   }, true);
   // A key held down repeats; a repeated Enter is never an order either.
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.repeat) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -1209,6 +1281,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (inProgress()) { viewLast = true; show("finish"); return; }
     don = last; last = null;                                   // nothing is under way: the last one is the current one again
     drop(KEY.last); saveDon();
+    undo = null; say("");                                      // an Undo left from the donation that was on screen is not this one's
     viewLast = false;
     show("finish");
   }
@@ -1255,6 +1328,7 @@ dialog h2 { margin-bottom: .3rem; }
     const r = C.search(list.items, typed);
     const sure = r.starts.length + r.others.length;
     if (r.digits) note("That looks like a quantity. Choose the product first, then type how many.", true);
+    if (r.count) note("“" + r.count + "” was not used to find the product. Choose the product first, then type how many.", true);
     if (r.starts.length) rows(r.starts);
     if (r.others.length) { note(r.starts.length ? "Other products that match" : "No product begins with “" + said + "”. Products that match:"); rows(r.others); }
     if (!sure && r.fixes.length) {
@@ -1267,14 +1341,13 @@ dialog h2 { margin-bottom: .3rem; }
       }
       for (const f of r.fixes) { note("Products for “" + f.text + "”:"); rows(f.items); }
     } else if (!sure && r.closest.length) {
-      // Words the price list does not know (a brand, a flavour) are named, and the products for the rest are offered.
-      const drop = new Set(r.ignored);
-      const rest = said.split(" ").filter((w) => { const ws = C.words(w); return !ws.length || !ws.every((x) => drop.has(x)); }).join(" ");
-      note(r.ignored.length && rest ? "Not in the price list: " + quoted(r.ignored) + ". Products for “" + rest + "”:"
-        : "No product has all the words of “" + said + "”. Products for some of the words:", true);
+      // No product has everything that was typed (a brand, a flavour, a packing word): the products for the rest are
+      // offered, and the screen says for which words. It never says a word "is not in the price list": it may be, elsewhere.
+      note("No product has all the words of “" + said + "”. Products for " + (r.rest && r.rest !== said ? "“" + r.rest + "”:" : "some of the words:"), true);
       rows(r.closest);
     } else if (!sure && !r.digits) {
-      if (r.unlisted.length) note(quoted(r.unlisted) + (r.unlisted.length > 1 ? " are" : " is") + " not on the price list.", true);
+      if (r.allOther) note("“" + said + "” is not on the price list.", true);       // the entry as typed, never word by word ("cream", "cheese")
+      else if (r.unlisted.length) note(quoted(r.unlisted) + (r.unlisted.length > 1 ? " are" : " is") + " not on the price list.", true);
       else note("Nothing in the price list matches “" + said + "” so far. Keep typing, check the spelling, or type what the product is (“green beans”), not the brand.");
       note("If the product is not on the price list, ask an administrator what to do.");
     }
@@ -1313,7 +1386,8 @@ dialog h2 { margin-bottom: .3rem; }
     $("qty-error").textContent = "";
     $("qty").value = "";                 // empty, so a number typed is the whole quantity and not added to a "1" already there
     showHave();
-    $("qty").focus();
+    toTop();
+    $("qty").focus({ preventScroll: true });
   }
   function backToSearch(keepText) {
     picked = null;
@@ -1322,10 +1396,13 @@ dialog h2 { margin-bottom: .3rem; }
     if (!keepText) $("q").value = "";
     active = -1; noAuto = false;
     renderResults();
+    toTop();
     $("q").focus({ preventScroll: true });
     renderDonLast();
   }
   function focusBox() { (picked ? $("qty") : $("q")).focus({ preventScroll: true }); }
+  /** The left column takes the work (typing, choosing, adding): the page goes back to its top, so the box, its list and the message are in view. */
+  function toTop() { if (window.scrollY) window.scrollTo(0, 0); }
   function useFix(text) {
     $("q").value = text;
     active = -1;
@@ -1333,7 +1410,7 @@ dialog h2 { margin-bottom: .3rem; }
     renderResults();
     $("q").focus();
   }
-  $("q").addEventListener("input", () => { active = -1; noAuto = false; renderResults(); });
+  $("q").addEventListener("input", () => { active = -1; noAuto = false; toTop(); renderResults(); });
   $("q").addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") { e.preventDefault(); moveActive(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); moveActive(-1); }
@@ -1342,7 +1419,7 @@ dialog h2 { margin-bottom: .3rem; }
       if (e.repeat) return;
       if (active >= 0 && shown[active]) pick(shown[active]);
       else if (onlyFix) useFix(onlyFix);       // a correction is put in the box; it never chooses an item by itself
-      else if (shown.length) $("q-help").classList.add("nudge");   // several products: Enter does not choose for the volunteer
+      else if (shown.length) { $("q-help").classList.add("nudge"); fitResults(); }   // several products: Enter does not choose for the volunteer
     }
     else if (e.key === "Escape" && $("q").value) { e.preventDefault(); backToSearch(false); }
   });
@@ -1372,6 +1449,7 @@ dialog h2 { margin-bottom: .3rem; }
   $("pick-back").addEventListener("click", () => backToSearch(true));
   $("qty").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); backToSearch(true); } });
   $("qty").addEventListener("input", () => {
+    toTop();
     const v = $("qty").value, digits = v.replace(/\D/g, "");
     if (digits !== v) { $("qty").value = digits; $("qty-error").textContent = "Numbers only. Type how many, for example 3."; }
     else $("qty-error").textContent = "";
@@ -1386,7 +1464,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (!C.canAdd(don.lines, item, qty)) { retry("That would make more than 9,999 of this item on the donation. Type a smaller number."); return; }
     if (C.needsConfirm(qty)) {
       adding = true;
-      const ok = await ask({ title: "Is " + qty + " correct?", text: "You entered a quantity of " + qty + " for " + item.name + ".", yes: "Yes, add " + qty, no: "No, change it", keys: true });
+      const ok = await ask({ title: "Is " + qty + " correct?", text: "You entered a quantity of " + qty + " for " + item.name + ".", yes: "Yes, add " + qty, no: "No, change it" });
       adding = false;
       if (picked !== item || !don || current !== "donation") return;
       if (!ok) { retry(""); return; }
@@ -1394,6 +1472,8 @@ dialog h2 { margin-bottom: .3rem; }
     }
     const had = C.findLine(don.lines, item);
     const money = C.formatMoney(item.cents * qty);
+    if (!don.lines.length) don.listDate = list.changed;         // the first product: this is the list the donation is priced from
+    else if (don.listDate !== list.changed) don.listDate = "";  // priced from two states of the list: it is "the price list of" neither
     setLines(C.addLine(don.lines, item, qty), had
       ? "Added " + qty + " more × " + item.name + " (" + money + "): " + had.qty + " + " + qty + " = " + (had.qty + qty) + " on this donation."
       : "Added " + qty + " × " + item.name + " (" + money + ").");
@@ -1459,7 +1539,9 @@ dialog h2 { margin-bottom: .3rem; }
   /** An item was chosen but never added: leaving the step is asked about. True when it is fine to go on. */
   function pendingOk(verb) {
     if (!picked || current !== "donation") return Promise.resolve(true);
-    return ask({ title: verb + " without “" + picked.name + "”?", text: "It was chosen but not added: no quantity was entered for it.", yes: "Yes, " + verb.toLowerCase() + " without it", no: "No, go back to it" });
+    const typed = $("qty").value.trim();
+    return ask({ title: verb + " without “" + picked.name + "”?", text: "It was chosen but not added: " + (typed ? "“" + typed + "” was typed as the quantity, but Add was not pressed." : "no quantity was entered for it."),
+      yes: "Yes, " + verb.toLowerCase() + " without it", no: "No, go back to it" });
   }
   $("cancel-btn").addEventListener("click", async () => {
     if (!don) { show("home"); return; }
@@ -1496,6 +1578,7 @@ dialog h2 { margin-bottom: .3rem; }
     $("finish-title").textContent = viewLast ? "Last donation" : "Donation total";
     $("finish-total").textContent = C.formatMoney(C.donationTotal(d.lines));
     $("finish-count").textContent = items(C.donationCount(d.lines));
+    $("finish-record").textContent = viewLast ? "This donation was finished earlier. Record its total only if it is not in the donation log yet." : "Record this total in the donation log.";
     $("again-btn").hidden = viewLast;
     $("finish-back").textContent = viewLast ? "← Back to the donation in progress" : "← Go back to this donation";
     const body = $("finish-lines").tBodies[0];
@@ -1566,8 +1649,10 @@ dialog h2 { margin-bottom: .3rem; }
   function renderLogin() {
     const first = !load(KEY.auth);
     $("login-title").textContent = first ? "Choose the administrator password" : "Administrator";
-    $("login-lead").textContent = first ? "The price list can only be changed with this password. Choose one now and keep it somewhere safe." : "Enter the administrator password to change or print the price list.";
-    $("login-first").hidden = !first;
+    $("login-lead").textContent = !first ? "Enter the administrator password to change or print the price list."
+      : listStored ? "The administrator password was cleared. The price list on this computer is kept. Choose the new password now and keep it somewhere safe."
+      : "The price list can only be changed with this password. Choose one now and keep it somewhere safe.";
+    $("login-first").hidden = !first || listStored;              // "the saved list is missing" is said only when it is
     $("pw2-wrap").hidden = !first;
     $("login-submit").textContent = first ? "Save the password and open the price list" : "Open the price list";
     $("login-forgot").hidden = first;
@@ -1592,6 +1677,7 @@ dialog h2 { margin-bottom: .3rem; }
       save(KEY.list, list); listStored = true;                   // from now on the list and the password are kept together
     } else {
       if (!$("pw2-wrap").hidden) { renderLogin(); return; }      // a password was chosen in another window meanwhile
+      if (C.isResetText(pw)) { $("pw").value = ""; askReset(); return; }   // the forgotten-password words, typed where the password goes
       const wait = Math.ceil((lockedUntil - Date.now()) / 1000);
       if (wait > 0) { $("login-error").textContent = "Too many wrong tries. Wait " + wait + " seconds."; return; }
       if (!C.checkPassword(pw, auth)) {
@@ -1628,7 +1714,9 @@ dialog h2 { margin-bottom: .3rem; }
     $("admin-info").textContent = items(list.items.length) + " · last changed " + longDate(list.changed) + " · last backup copy: " + (list.backup ? when(list.backup) : "never")
       + " · password set " + (auth && auth.set ? longDate(auth.set) : "before this version");
     $("admin-backup").hidden = !list.dirty;
-    $("list-undo").hidden = !readBefore();
+    const was = readBefore(), kept = was ? load(KEY.before) || {} : {};
+    $("list-undo-row").hidden = !was;
+    $("list-undo-text").textContent = (kept.how === "load" ? "A backup copy was loaded" : kept.how === "reset" ? "The starting list was put back" : "The whole list was replaced") + (when(kept.at) ? " " + when(kept.at) : "") + ".";
     $("reset-date").textContent = longDate(original.listDate);
     const dl = $("stores");
     dl.textContent = "";
@@ -1656,12 +1744,20 @@ dialog h2 { margin-bottom: .3rem; }
     e.preventDefault();
     if (!unlocked || saving) return;
     reread();                                           // another window may have changed the list: the change is made to the list as it is now
+    if (!unlocked) return;
     const v = C.validateItem({ name: $("e-name").value, price: $("e-price").value, store: $("e-store").value, also: $("e-also").value }, list.items, editingId);
     $("e-name-error").textContent = (v.errors && v.errors.name) || "";
     $("e-price-error").textContent = (v.errors && v.errors.price) || "";
     if (v.errors) { $(v.errors.name ? "e-name" : "e-price").focus(); return; }
     if (editingId !== -1 && !list.items.some((it) => it.id === editingId)) { $("e-name-error").textContent = "This item is no longer in the list (it was deleted in another window). Press Cancel."; return; }
-    const price = C.formatMoney(v.item.cents);
+    const price = C.formatMoney(v.item.cents), old = list.items.find((it) => it.id === editingId);
+    if (old && old.name === v.item.name && old.cents === v.item.cents && (old.store || "") === v.item.store && (old.also || "") === v.item.also) {
+      $("edit").close();                                // nothing differs: the list keeps its date, its backup state and its Undo
+      said("Nothing was changed.");
+      return;
+    }
+    const names = v.item.also ? v.item.also.split(", ") : [];
+    const found = names.length ? " Also found by " + (names.length === 1 ? "1 name: " : names.length + " names: ") + names.join(" · ") + "." : "";
     if (C.priceNeedsConfirm(v.item.cents)) {
       saving = true;
       const ok = await ask({ title: "Is " + price + " each correct?", text: v.item.cents === 0 ? "At $0.00 the item adds nothing to a donation’s total." : "That is more than $25.00 for one “" + v.item.name + "”.", yes: "Yes, save it", no: "No, change it" });
@@ -1673,10 +1769,10 @@ dialog h2 { margin-bottom: .3rem; }
       const id = C.nextId(list.items, list.nextId);
       list.items.push(Object.assign({ id }, v.item));
       list.nextId = id + 1;
-      said("Added " + v.item.name + " at " + price + ".");
+      said("Added " + v.item.name + " at " + price + "." + found);
     } else {
       list.items = list.items.map((it) => (it.id === editingId ? Object.assign({ id: it.id }, v.item) : it));
-      said("Saved " + v.item.name + " at " + price + ".");
+      said("Saved " + v.item.name + " at " + price + "." + found);
     }
     saveList();
     $("edit").close();
@@ -1691,6 +1787,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (!(await ask({ title: "Delete this item?", text: it.name + " (" + C.formatMoney(it.cents) + ") is removed from the price list.", yes: "Yes, delete it", no: "No, keep it", danger: true }))) return;
     if (!unlocked) return;
     reread();
+    if (!unlocked) return;
     if (!list.items.some((x) => x.id === id)) { renderAdmin(); return; }
     list.items = list.items.filter((x) => x.id !== id);
     saveList();
@@ -1718,7 +1815,7 @@ dialog h2 { margin-bottom: .3rem; }
     download("SEFB-price-list-" + today() + ".csv", "﻿" + C.toCSV(list.items), "text/csv");
     said("Made an Excel copy in the Downloads folder. It is for reading only: it is not a backup and cannot be loaded back.");
   });
-  $("list-backup").addEventListener("click", () => { if (!unlocked) return; reread(); saveBackup(); renderAdmin(); said("Saved a backup copy in the Downloads folder. " + AWAY); });
+  $("list-backup").addEventListener("click", () => { if (!unlocked) return; reread(); if (!unlocked) return; saveBackup(); renderAdmin(); said("Saved a backup copy in the Downloads folder. " + AWAY); });
   $("list-restore").addEventListener("click", () => { if (unlocked) { $("restore-file").value = ""; $("restore-file").click(); } });
   $("restore-file").addEventListener("change", () => {
     const f = $("restore-file").files[0];
@@ -1729,6 +1826,11 @@ dialog h2 { margin-bottom: .3rem; }
       const r = C.parseBackup(String(reader.result));
       if (r.error) { said(r.error); return; }
       reread();
+      if (!unlocked) return;
+      if (r.noWords) {                                  // a copy made before "Also found by" existed: an item of the starting list keeps the starting words
+        const seed = new Map(original.items.map((it) => [it.id, it]));
+        for (const it of r.items) { const o = seed.get(it.id); if (o && C.norm(o.name) === C.norm(it.name)) it.also = o.also || ""; }
+      }
       // Both lists are described, so a copy picked by mistake (an older one among look-alike files) is seen before it replaces anything.
       const diff = C.listDiff(list.items, r.items), older = C.isOlder(r.listStamp, r.listDate, list.stamp, list.changed);
       const parts = [];
@@ -1745,7 +1847,8 @@ dialog h2 { margin-bottom: .3rem; }
       if (!(await ask({ title: older && parts.length ? "Load this OLDER backup copy?" : "Load this backup copy?", text, yes: "Yes, replace the list", no: "No, keep the list", danger: true }))) return;
       if (!unlocked) return;
       reread();
-      keepBefore();
+      if (!unlocked) return;
+      keepBefore("load");
       list.items = r.items;
       list.nextId = Math.max(list.nextId, r.nextId);          // an id is never given twice, whatever was loaded
       list.changed = r.listDate || today();                   // the backup's own date: the list is as old as the copy is
@@ -1754,7 +1857,7 @@ dialog h2 { margin-bottom: .3rem; }
       list.dirty = false;
       save(KEY.list, list); listStored = true;
       renderAdmin();
-      said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + ".");
+      said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + ". If it was the wrong copy, use “Undo: bring back the list as it was” below.");
     };
     reader.onerror = () => said("That file could not be read.");
     reader.readAsText(f);
@@ -1764,8 +1867,9 @@ dialog h2 { margin-bottom: .3rem; }
     if (!(await ask({ title: "Put back the starting list?", text: "The price list becomes the one of " + longDate(original.listDate) + " again: every change made since is replaced. A backup copy of the list as it is now is saved in the Downloads folder first.", yes: "Yes, put it back", no: "No, keep the list", danger: true }))) return;
     if (!unlocked) return;
     reread();
+    if (!unlocked) return;
     saveBackup();
-    keepBefore();
+    keepBefore("reset");
     const s = startingList();
     list.items = s.items;
     list.nextId = Math.max(list.nextId, s.nextId);
@@ -1776,9 +1880,29 @@ dialog h2 { margin-bottom: .3rem; }
     renderAdmin();
     said("The starting list is back. The list as it was is in the Downloads folder as a backup copy.");
   });
-  $("list-undo").addEventListener("click", () => {
+  /** "121 items, last changed today at 3:42 PM" (the time of day when the list has one, otherwise the day). */
+  const listFacts = (l) => items(l.items.length) + ", last changed " + (l.stamp ? when(l.stamp) : longDate(l.changed));
+  $("list-undo").addEventListener("click", async () => {
     if (!unlocked) return;
     reread();
+    if (!unlocked) return;
+    const was = readBefore(), kept = load(KEY.before) || {};
+    if (!was) { renderAdmin(); return; }
+    const diff = C.listDiff(list.items, was.items), parts = [];
+    if (diff.price) parts.push(items(diff.price) + " with a different price");
+    if (diff.onlyB) parts.push(items(diff.onlyB) + " only in the list as it was");
+    if (diff.onlyA) parts.push(items(diff.onlyA) + " only in the list now (" + (diff.onlyA === 1 ? "it" : "they") + " will be removed)");
+    if (diff.other) parts.push(items(diff.other) + " with a different store or other names");
+    const how = kept.how === "load" ? "a backup copy was loaded" : kept.how === "reset" ? "the starting list was put back" : "it was replaced";
+    const again = kept.how === "load" ? "load that backup copy again" : kept.how === "reset" ? "click “Put back the starting list”" : "load a backup copy";
+    const text = "The list now: " + listFacts(list) + ".\n"
+      + "The list as it was before " + how + (when(kept.at) ? " (" + when(kept.at) + ")" : "") + ": " + listFacts(was) + ".\n"
+      + (parts.length ? "The list as it was differs: " + parts.join("; ") + "." : "The two lists are the same: nothing changes.")
+      + "\nTo have the list of now again afterwards, " + again + ".";
+    if (!(await ask({ title: "Bring back the list as it was?", text, yes: "Yes, bring it back", no: "No, keep the list", danger: true }))) return;
+    if (!unlocked) return;
+    reread();
+    if (!unlocked) return;
     const b = readBefore();
     if (!b) { renderAdmin(); return; }
     b.nextId = Math.max(list.nextId, b.nextId);
@@ -1786,7 +1910,7 @@ dialog h2 { margin-bottom: .3rem; }
     save(KEY.list, list); listStored = true;
     drop(KEY.before);
     renderAdmin();
-    said("The price list is as it was before: " + items(list.items.length) + ", last changed " + longDate(list.changed) + ".");
+    said("The price list is as it was before: " + listFacts(list) + ". To have the other list again, " + again + ".");
   });
   async function leaveAdmin() {
     let note = "";
@@ -1841,7 +1965,7 @@ dialog h2 { margin-bottom: .3rem; }
     don = readDonNow();
     last = C.readDonation(load(KEY.last));
     seen = stored();
-    undo = null;
+    undo = null; say("");
     if (picked) {                                       // the chosen item, as the list has it now
       const fresh = list.items.find((it) => it.id === picked.id && it.name === picked.name);
       if (fresh && don && !don.finished) { picked = fresh; $("pick-price").textContent = C.formatMoney(fresh.cents) + " each"; }
@@ -1851,24 +1975,33 @@ dialog h2 { margin-bottom: .3rem; }
     else if (current === "donation") {
       if (!don) { show("home"); homeNote = "The donation was closed in another window."; renderHome(); }
       else if (don.finished) { viewLast = false; show("finish"); }
-      else { renderLines(); say(""); if (picked) showHave(); else backToSearch(true); }
+      else { renderLines(); if (picked) showHave(); else backToSearch(true); }
     } else if (current === "finish") {
       const d = viewLast ? last : don;
       if (d && (viewLast || d.finished)) renderFinish();
       else { viewLast = false; show(don && !don.finished ? "donation" : "home"); }
     } else if (current === "admin") renderAdmin();
     else if (current === "login") { if (!!load(KEY.auth) === !$("pw2-wrap").hidden) renderLogin(); }
+    if (unlocked && !load(KEY.auth)) {                  // the password is gone under an open price list: it does not stay open
+      closeDialogs();
+      show("home");
+      homeNote = "The price list was closed: the administrator password is no longer saved on this computer.";
+      renderHome();
+    }
   }
   window.addEventListener("storage", reread);
   window.addEventListener("focus", reread);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) reread(); });
 
   // ---- a forgotten password ----
-  // Opening the file with #reset-password at the end of its address clears the password and keeps the list
-  // (the steps are in the administrators' instructions).
-  async function resetAsked() {
+  // #reset-password typed in the password box, or at the end of the file's address, clears the password and keeps
+  // the list (the steps are in the administrators' instructions and in the README).
+  function resetAsked() {
     if (!C.isResetHash(location.hash)) return;
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }
+    askReset();
+  }
+  async function askReset() {
     closeDialogs();
     show("home");
     if (!load(KEY.auth)) { homeNote = "No administrator password is set, so there is nothing to clear."; renderHome(); return; }

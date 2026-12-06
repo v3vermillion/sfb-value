@@ -1,6 +1,7 @@
 // The lookup: the specification's "begins with" list, and under it the smart fill (word order, plurals, sizes,
 // other names and brands, misspellings). Measured on entries nobody tuned the code to one by one:
-//   tests/lookup-entries.json : 384 entries from the December 2026 audit (a first set and a second, held-out one)
+//   tests/lookup-entries.json : 459 entries: the December 2026 audit (a first set and a second, held-out one) and
+//                               the entries the review of the second build found wrong ("review")
 //   mechanical misspellings   : every leading word of every name, damaged once in each of four ways
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -76,7 +77,7 @@ test("a product that is not on the list is never shown as a match (at most as a 
 });
 
 test("a real word for another product is never 'corrected' into a product of the list", () => {
-  for (const q of ["flour", "beer", "sour cream", "spices", "sardines", "sweets", "pepper", "salt", "ham"]) {
+  for (const q of ["flour", "beer", "sour cream", "spices", "sardines", "sweets", "pepper", "salt", "ham", "cherries", "cherry", "coke", "custard", "marinade", "fries", "eggo", "cash"]) {
     const r = find(q);
     assert.deepEqual(offered(r), [], q);                // flour is not floor, beer is not beef
     assert.ok(r.unlisted.length > 0, q);
@@ -102,6 +103,96 @@ test("a brand that spans several kinds of product names no price: alone it finds
   }
   assert.deepEqual(names(find("whole milk").closest), ["Milk 1/2 gallon", "Milk Gallon"], "a size word in the name does not hide the rest of the family");
   assert.deepEqual(names(find("foaming hand soap").closest), ["Hand (Liquid) Soap"]);
+});
+
+test("a number typed first is how many, not a size: it is left out of the lookup and reported", () => {
+  const tuna = find("12 cans of tuna");
+  assert.equal(tuna.count, "12");
+  assert.deepEqual(sure(tuna), ["Tuna 5 oz can", "Tuna 12 oz can"], "both sizes, not only the one whose size is the count");
+  const tp = find("6 rolls of toilet paper");
+  assert.equal(tp.count, "6");
+  assert.deepEqual(sure(tp), ["Toilet Paper /Roll", "Toilet Paper 6 Pack"]);
+  assert.equal(sure(find("16 peanut butter")).length, 3);
+  assert.equal(sure(find("12 applesauce")).length, 5);
+  assert.deepEqual([find("18 eggs").count, sure(find("18 eggs")).length], ["18", 3], "a size without a unit is shown with the others; the volunteer chooses");
+  // a unit after the number, a fraction, or a number that is one of the item's other names: a size, as before
+  for (const [q, want] of [["12 oz tuna", ["Tuna 12 oz can"]], ["15oz corn", ["Corn - 15 oz can"]], ["15 ounce corn", ["Corn - 15 oz can"]], ["6 pack toilet paper", ["Toilet Paper 6 Pack"]],
+    ["12 squeeze applesauce", ["Applesauce 12-Squeeze Pouch"]], ["1/2 gallon milk", ["Milk 1/2 gallon"]], ["80/20 ground beef", ["Ground Beef - 80/20 1lb"]], ["409 cleaner", ["Kitchen & Bath Cleaner"]],
+    ["24 slices cheese", ["Cheese - American 24 slices"]], ["5 lb potatoes", ["Potatoes 5 lb bag"]], ["10 ct hot dogs", ["Hot Dogs (Beef) 10 ct", "Hot Dogs (Turkey & Pork) 10 ct."]]]) {
+    const r = find(q);
+    assert.equal(r.count, "", q);
+    assert.deepEqual(sure(r), want, q);
+  }
+  for (const q of ["12 o", "12 ou", "12 oun", "12 pac", "12 c", "12 ca", "12"]) assert.equal(find(q).count, "", q + ": a unit may still be coming");
+  assert.equal(find("corn 15").count, "", "a number after the product is a size");
+});
+
+test("what the item is decides what is offered for a partly known entry", () => {
+  const close = (q) => names(find(q).closest);
+  // a brand or a describing word in front of the product's own word
+  assert.deepEqual(close("dial soap"), ["Bar of Soap", "Dish Soap", "Hand (Liquid) Soap"]);
+  for (const q of ["frozen vegetables", "del monte vegetables"]) assert.deepEqual(close(q), ["Mixed Vegetables 15 oz can"], q + ": what “vegetables” alone finds");
+  assert.deepEqual(close("gain detergent"), ["Clothes Detergent", "Dishwasher Detergent"]);
+  assert.deepEqual(close("frozen chicken"), ["Chicken - can - 12.5 oz", "Chicken Nugget", "Chicken Thighs 6/1lb"]);
+  assert.deepEqual(find("del monte green beans").rest, "green beans");
+  assert.deepEqual(find("a jar of peanut butter").rest, "peanut butter");
+  assert.deepEqual(find("Kraft mac and cheese").rest, "mac and cheese");
+  // an item named by fewer of the words than another item's whole name is not close
+  for (const q of ["creamy peanut butter", "chunky peanut butter", "a jar of peanut butter"]) assert.ok(!close(q).includes("Butter - Case 4/1lb packs"), q);
+  assert.deepEqual(close("del monte green beans"), ["Green Beans - 15 oz can", "Green Beans 28 oz can"]);
+  // the last word says what the product is: its rows come first
+  assert.ok(close("chicken noodle soup").slice(0, 7).every((n) => /^Soup/.test(n)));
+  assert.deepEqual(close("chicken ramen")[0], "Ramen Noodles 3oz");
+  // ... and when that word is known as another product, nothing of the list is close
+  for (const [q, said] of [["chicken gravy", ["gravy"]], ["peanut butter crackers", ["crackers"]], ["cheese crackers", ["crackers"]], ["corn syrup", ["syrup"]], ["canned sweet potatoes", ["sweet potatoes"]], ["philadelphia cream cheese", ["cream cheese"]]]) {
+    const r = find(q);
+    assert.deepEqual(offered(r), [], q);
+    assert.deepEqual(r.unlisted, said, q);
+  }
+  assert.deepEqual([find("cream cheese").unlisted, find("cream cheese").allOther], [["cream cheese"], true], "a product of two words is named as one");
+  assert.equal(find("sugar cookies").allOther, true);
+  // but: "in" and "with" put the product first, "and" joins two, and "cups" is a packing word here
+  assert.deepEqual(close("tuna in water"), ["Tuna 5 oz can", "Tuna 12 oz can"]);
+  assert.deepEqual(find("tuna in water").rest, "tuna");
+  assert.equal(close("chips and salsa").length, 6);
+  assert.deepEqual(close("fruit cups"), ["Fruit 15 oz can", "Fruit 20 oz can"]);
+  assert.deepEqual(find("peanut brittle").unlisted, [], "'peanut' is a word of the list: not called unlisted");
+});
+
+test("what the review of the second build found", () => {
+  const first = (q) => sure(find(q));
+  for (const q of ["tomatoes", "tomatos", "canned tomatoes", "can of tomatoes", "cans of tomatoes"]) assert.deepEqual(offered(find(q)), [], q + ": not the tomato soup");
+  assert.equal(first("tomato").length, 2, "the soup's own word still finds it");
+  assert.deepEqual([first("puddings"), first("broths")], [["Bakery (Jell-O /Pudding Mix) 3 oz"], ["Soup - (Broth-based) 32 oz carton"]]);
+  assert.deepEqual(first("medium peanut butter"), ["Peanut Butter - med -28- 40 oz"], "'medium' is the sheet's 'med'");
+  assert.deepEqual(first("pasta sauce medium"), ["Pasta sauce - med - 24-29 oz"]);
+  assert.equal(first("medium").length, 6);
+  assert.deepEqual(first("med").includes("OTC Medicine"), true, "'med' may still become 'medicine'");
+  assert.deepEqual(first("medium").includes("OTC Medicine"), false);
+  assert.deepEqual(first("chili with beans"), [], "canned chili is not silently Beans - misc");
+  assert.deepEqual(names(find("chili with beans").closest), ["Beans - misc - 15 oz"]);
+  assert.deepEqual(first("puffs"), [], "a word of cheese puffs and cocoa puffs names no tissue");
+  assert.deepEqual(first("puffs tissues"), ["Kleenex"]);
+  assert.deepEqual(find("toth paste").fixes.map((f) => f.text), ["toothpaste"]);
+  assert.deepEqual(find("moth rinse").fixes.map((f) => f.text), ["mouth rinse"], "a misspelled word of a two-word name is corrected to that name");
+});
+
+test("an offered correction always finds products when it is accepted", () => {
+  // every test entry, and every other name and beginning of a name with a letter dropped or doubled
+  const typed = new Set(entries.map((e) => e.typed));
+  for (const it of items) for (const p of String(it.also || "").split(",").concat(C.loose(it.name).split(" ").slice(0, 2).join(" "))) {
+    const v = p.trim().toLowerCase();
+    for (let i = 1; i < v.length; i++) if (v[i] !== " ") typed.add(i % 2 ? v.slice(0, i) + v.slice(i + 1) : v.slice(0, i) + v[i] + v.slice(i));
+  }
+  const checked = new Set();
+  let n = 0;
+  for (const q of typed) for (const f of find(q).fixes) {
+    n++;
+    if (checked.has(f.text)) continue;
+    checked.add(f.text);
+    assert.ok(sure(find(f.text)).length > 0, q + " -> " + f.text);
+  }
+  assert.ok(n > 1500 && checked.size > 300, "corrections checked: " + n + " offers, " + checked.size + " different");
 });
 
 test("a misspelling is offered as a correction, never as a match", () => {

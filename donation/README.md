@@ -23,12 +23,19 @@ stay at the top. Finish shows the total to write in the donation log; Start Dona
 - The list shows the products that begin with what was typed (capitals do not matter). Under them, apart: products
   that have the words anywhere in the name or under another name ("jelly" finds Jam, "tp" finds Toilet Paper).
 - A misspelling is offered as a correction ("ceral": did you mean **cereal**), never taken for a product.
-- A word the list does not know is named and the rest is looked up ("del monte green beans": not in the price list:
-  "del", "monte"; products for "green beans").
+- When no product has every word that was typed (a brand, a flavour), the products for the rest are offered under a
+  label that says so ("del monte green beans": products for "green beans"; "dial soap": products for "soap").
+- A product the list does not have is said to be not on the price list ("flour", "cream cheese", "canned tomatoes"),
+  never led to a look-alike.
+- A number typed before the product is how many, not a size: "12 cans of tuna" lists both tunas and says the 12 was
+  not used ("12 oz tuna" is the 12 oz can).
 - Enter chooses a product by itself only when exactly one product begins with what was typed. Otherwise the
   volunteer clicks the product or uses the ↓ key: the app never picks between sizes.
 - A quantity over 25 is asked about. The last change can be taken back with Undo; a line can be changed with − and +
-  or removed. A donation survives closing the window; the last finished donation can be shown again.
+  or removed. A donation survives closing the window; the last finished donation can be shown again, and
+  **Print this donation** on the total screen prints its lines and total.
+- A second mouse click in the same place within a moment (a double-click, also a slow or unsteady one) is not acted
+  on, so it never presses what the first click put under the pointer. Only − and + can be clicked again and again.
 
 ## The price list (administrators, password)
 Add, change or delete items; give an item other names ("Also found by"); print the list (description and price);
@@ -41,12 +48,15 @@ The screen locks itself after 10 minutes without use.
   PC loses them. The app then shows the starting list of November 1, 2026 and says so on its first screen.
 - So: **save a backup copy after every change and take the file off the PC** (email or USB). The app asks for it when
   the price list is left with changes not backed up. Load a backup copy describes both lists before it replaces
-  anything and says when the copy is older; one Undo brings the replaced list back.
+  anything and says when the copy is older; one Undo (it asks first, and says how the two lists differ) brings the
+  replaced list back.
 - The password keeps volunteers out of the price list. It is a lock on a shared PC, not protection against someone
   technical.
-- **If the password is forgotten:** open the file, click at the very end of the address in the browser's address bar,
-  type `#reset-password` and press Enter. Confirm, then choose a new password. The list is kept. (The same steps are in
-  the printed instructions; the price list screen shows the day the password was set.)
+- **If the password is forgotten:** open the file, click **Price list (administrators)**, type `#reset-password` in the
+  Password box and press Enter. Answer **Yes, clear it**, then choose a new password. The list is kept. The same words
+  work in the browser's address bar: click in it (the whole address turns blue), press the End key or the right-arrow
+  key once, type `#reset-password`, press Enter; if a search page opens instead, click the browser's Back arrow and try
+  again. (The steps are in the printed instructions; the price list screen shows the day the password was set.)
 - A newer version: put the new file where the old one was. In Edge and Chrome the list stays; save a backup copy first.
 
 ## The starting list
@@ -60,8 +70,8 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
 - `core.js` rules (lookup, money, quantity, donation lines, list editing, backup, password) · `ui.js` screens ·
   `page.html`, `style.css` · `items.json` the starting list
 - `node donation/build.mjs` rebuilds the single file (`--check` verifies it is current; CI runs it)
-- `node --test donation/tests/*.test.mjs`: rules, and the lookup against `tests/lookup-entries.json` (384 typed entries:
-  beginnings, misspellings, plurals, word order, other names, brands, products not on the list)
+- `node --test donation/tests/*.test.mjs`: rules, and the lookup against `tests/lookup-entries.json` (459 typed entries:
+  beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand and every one-computer fault the audit reproduced
   (`BROWSER=firefox` for Firefox; needs Playwright, not run in CI)

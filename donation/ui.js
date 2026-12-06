@@ -50,6 +50,7 @@
     const text = JSON.stringify(value);
     try { localStorage.setItem(key, text); unsaved.delete(key); delete memory[key]; }
     catch (e) { memory[key] = text; unsaved.add(key); storageFailed(); }
+    if (key === KEY.list) unwarn("damaged");        // a list was written: the message about the unreadable one no longer holds
     remember();
   }
   function drop(key) {
@@ -135,7 +136,7 @@
   /** An edit of the list (add, change, delete). The one-step "Undo" of a replaced list ends here. */
   function saveList() { list.changed = today(); list.stamp = nowISO(); list.dirty = true; save(KEY.list, list); listStored = true; drop(KEY.before); }
   /** The whole list is about to be replaced (a backup copy loaded, the starting list put back): what it was is kept for one Undo. */
-  function keepBefore() { save(KEY.before, { items: list.items, changed: list.changed, stamp: list.stamp, nextId: list.nextId, backup: list.backup, dirty: list.dirty }); }
+  function keepBefore(how) { save(KEY.before, { items: list.items, changed: list.changed, stamp: list.stamp, nextId: list.nextId, backup: list.backup, dirty: list.dirty, how, at: nowISO() }); }
   const readBefore = () => C.readList(load(KEY.before), original.items);
 
   // ---- screens ----
@@ -157,8 +158,8 @@
   }
 
   // ---- questions ("No, ..." / "Yes, ...") ----
-  let askDone = null, askKeys = false, askAt = 0;
-  /** opts: { title, text, yes, no, danger, focus: "yes", keys: true (the Y and N keys answer) } -> Promise of true (yes) or false. */
+  let askDone = null;
+  /** opts: { title, text, yes, no, danger, focus: "yes" } -> Promise of true (yes) or false. Enter and Esc answer the button in focus: "No" unless focus says otherwise. */
   function ask(opts) {
     answer(false);
     $("ask-title").textContent = opts.title;
@@ -166,8 +167,6 @@
     $("ask-yes").textContent = opts.yes;
     $("ask-no").textContent = opts.no;
     $("ask-yes").className = (opts.danger ? "danger" : "primary") + " big";
-    askKeys = !!opts.keys;
-    askAt = Date.now();
     return new Promise((resolve) => {
       askDone = resolve;
       $("ask").showModal();
@@ -178,20 +177,25 @@
   $("ask-yes").addEventListener("click", () => answer(true));
   $("ask-no").addEventListener("click", () => answer(false));
   $("ask").addEventListener("close", () => { if (!$("ask").open) answer(false); });   // Esc; not the close of an earlier question that arrives late
-  $("ask").addEventListener("keydown", (e) => {
-    if (!askKeys || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-    const k = e.key.toLowerCase();
-    if (k === "n") { e.preventDefault(); answer(false); }
-    else if (k === "y" && Date.now() - askAt > 300) { e.preventDefault(); answer(true); }   // not a letter typed ahead of the question
-  });
   function closeDialogs() { answer(false); for (const d of document.querySelectorAll("dialog[open]")) d.close(); }
 
   // ---- slips of the hand ----
-  // The second click of a double-click lands on whatever the first one put under the pointer: it is never an order.
+  // A second mouse click in the same place lands on whatever the first one put under the pointer: it is never an order.
+  // "Second" is what the browser counts as a double-click, and also any click within 0.8 s and 15 px of the last click
+  // that was acted on (a double-click with an unsteady hand arrives as two single clicks). Only the same + or − may be
+  // pressed again and again. A button pressed with the keyboard is not a click here (its detail is 0).
+  let lastClick = null;
   document.addEventListener("click", (e) => {
-    if (e.detail < 2 || !e.target.closest) return;
-    if (e.target.closest("button") && !e.target.closest('[data-act="plus"],[data-act="minus"]')) { e.preventDefault(); e.stopPropagation(); }
-    if (current === "donation" && !document.querySelector("dialog[open]") && !e.target.closest("input,button")) focusBox();   // the extra click took the cursor out of the box
+    if (!e.target.closest) return;
+    if (e.detail > 0) {
+      const b = e.target.closest("button"), was = lastClick;
+      const step = b && b.matches('[data-act="plus"],[data-act="minus"]') ? b.getAttribute("data-act") + b.getAttribute("data-key") : "";
+      const near = was && e.timeStamp - was.t < 800 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15;
+      if (b && (e.detail >= 2 || near) && !(step && was && was.step === step)) { e.preventDefault(); e.stopPropagation(); }
+      else lastClick = { t: e.timeStamp, x: e.clientX, y: e.clientY, step };
+    }
+    // a click beside the controls takes the cursor out of the box: the keys the screen asks for would go nowhere
+    if (current === "donation" && !document.querySelector("dialog[open]") && !e.target.closest("input,button,label")) focusBox();
   }, true);
   // A key held down repeats; a repeated Enter is never an order either.
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.repeat) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -249,6 +253,7 @@
     if (inProgress()) { viewLast = true; show("finish"); return; }
     don = last; last = null;                                   // nothing is under way: the last one is the current one again
     drop(KEY.last); saveDon();
+    undo = null; say("");                                      // an Undo left from the donation that was on screen is not this one's
     viewLast = false;
     show("finish");
   }
@@ -295,6 +300,7 @@
     const r = C.search(list.items, typed);
     const sure = r.starts.length + r.others.length;
     if (r.digits) note("That looks like a quantity. Choose the product first, then type how many.", true);
+    if (r.count) note("“" + r.count + "” was not used to find the product. Choose the product first, then type how many.", true);
     if (r.starts.length) rows(r.starts);
     if (r.others.length) { note(r.starts.length ? "Other products that match" : "No product begins with “" + said + "”. Products that match:"); rows(r.others); }
     if (!sure && r.fixes.length) {
@@ -307,14 +313,13 @@
       }
       for (const f of r.fixes) { note("Products for “" + f.text + "”:"); rows(f.items); }
     } else if (!sure && r.closest.length) {
-      // Words the price list does not know (a brand, a flavour) are named, and the products for the rest are offered.
-      const drop = new Set(r.ignored);
-      const rest = said.split(" ").filter((w) => { const ws = C.words(w); return !ws.length || !ws.every((x) => drop.has(x)); }).join(" ");
-      note(r.ignored.length && rest ? "Not in the price list: " + quoted(r.ignored) + ". Products for “" + rest + "”:"
-        : "No product has all the words of “" + said + "”. Products for some of the words:", true);
+      // No product has everything that was typed (a brand, a flavour, a packing word): the products for the rest are
+      // offered, and the screen says for which words. It never says a word "is not in the price list": it may be, elsewhere.
+      note("No product has all the words of “" + said + "”. Products for " + (r.rest && r.rest !== said ? "“" + r.rest + "”:" : "some of the words:"), true);
       rows(r.closest);
     } else if (!sure && !r.digits) {
-      if (r.unlisted.length) note(quoted(r.unlisted) + (r.unlisted.length > 1 ? " are" : " is") + " not on the price list.", true);
+      if (r.allOther) note("“" + said + "” is not on the price list.", true);       // the entry as typed, never word by word ("cream", "cheese")
+      else if (r.unlisted.length) note(quoted(r.unlisted) + (r.unlisted.length > 1 ? " are" : " is") + " not on the price list.", true);
       else note("Nothing in the price list matches “" + said + "” so far. Keep typing, check the spelling, or type what the product is (“green beans”), not the brand.");
       note("If the product is not on the price list, ask an administrator what to do.");
     }
@@ -353,7 +358,8 @@
     $("qty-error").textContent = "";
     $("qty").value = "";                 // empty, so a number typed is the whole quantity and not added to a "1" already there
     showHave();
-    $("qty").focus();
+    toTop();
+    $("qty").focus({ preventScroll: true });
   }
   function backToSearch(keepText) {
     picked = null;
@@ -362,10 +368,13 @@
     if (!keepText) $("q").value = "";
     active = -1; noAuto = false;
     renderResults();
+    toTop();
     $("q").focus({ preventScroll: true });
     renderDonLast();
   }
   function focusBox() { (picked ? $("qty") : $("q")).focus({ preventScroll: true }); }
+  /** The left column takes the work (typing, choosing, adding): the page goes back to its top, so the box, its list and the message are in view. */
+  function toTop() { if (window.scrollY) window.scrollTo(0, 0); }
   function useFix(text) {
     $("q").value = text;
     active = -1;
@@ -373,7 +382,7 @@
     renderResults();
     $("q").focus();
   }
-  $("q").addEventListener("input", () => { active = -1; noAuto = false; renderResults(); });
+  $("q").addEventListener("input", () => { active = -1; noAuto = false; toTop(); renderResults(); });
   $("q").addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") { e.preventDefault(); moveActive(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); moveActive(-1); }
@@ -382,7 +391,7 @@
       if (e.repeat) return;
       if (active >= 0 && shown[active]) pick(shown[active]);
       else if (onlyFix) useFix(onlyFix);       // a correction is put in the box; it never chooses an item by itself
-      else if (shown.length) $("q-help").classList.add("nudge");   // several products: Enter does not choose for the volunteer
+      else if (shown.length) { $("q-help").classList.add("nudge"); fitResults(); }   // several products: Enter does not choose for the volunteer
     }
     else if (e.key === "Escape" && $("q").value) { e.preventDefault(); backToSearch(false); }
   });
@@ -412,6 +421,7 @@
   $("pick-back").addEventListener("click", () => backToSearch(true));
   $("qty").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); backToSearch(true); } });
   $("qty").addEventListener("input", () => {
+    toTop();
     const v = $("qty").value, digits = v.replace(/\D/g, "");
     if (digits !== v) { $("qty").value = digits; $("qty-error").textContent = "Numbers only. Type how many, for example 3."; }
     else $("qty-error").textContent = "";
@@ -426,7 +436,7 @@
     if (!C.canAdd(don.lines, item, qty)) { retry("That would make more than 9,999 of this item on the donation. Type a smaller number."); return; }
     if (C.needsConfirm(qty)) {
       adding = true;
-      const ok = await ask({ title: "Is " + qty + " correct?", text: "You entered a quantity of " + qty + " for " + item.name + ".", yes: "Yes, add " + qty, no: "No, change it", keys: true });
+      const ok = await ask({ title: "Is " + qty + " correct?", text: "You entered a quantity of " + qty + " for " + item.name + ".", yes: "Yes, add " + qty, no: "No, change it" });
       adding = false;
       if (picked !== item || !don || current !== "donation") return;
       if (!ok) { retry(""); return; }
@@ -434,6 +444,8 @@
     }
     const had = C.findLine(don.lines, item);
     const money = C.formatMoney(item.cents * qty);
+    if (!don.lines.length) don.listDate = list.changed;         // the first product: this is the list the donation is priced from
+    else if (don.listDate !== list.changed) don.listDate = "";  // priced from two states of the list: it is "the price list of" neither
     setLines(C.addLine(don.lines, item, qty), had
       ? "Added " + qty + " more × " + item.name + " (" + money + "): " + had.qty + " + " + qty + " = " + (had.qty + qty) + " on this donation."
       : "Added " + qty + " × " + item.name + " (" + money + ").");
@@ -499,7 +511,9 @@
   /** An item was chosen but never added: leaving the step is asked about. True when it is fine to go on. */
   function pendingOk(verb) {
     if (!picked || current !== "donation") return Promise.resolve(true);
-    return ask({ title: verb + " without “" + picked.name + "”?", text: "It was chosen but not added: no quantity was entered for it.", yes: "Yes, " + verb.toLowerCase() + " without it", no: "No, go back to it" });
+    const typed = $("qty").value.trim();
+    return ask({ title: verb + " without “" + picked.name + "”?", text: "It was chosen but not added: " + (typed ? "“" + typed + "” was typed as the quantity, but Add was not pressed." : "no quantity was entered for it."),
+      yes: "Yes, " + verb.toLowerCase() + " without it", no: "No, go back to it" });
   }
   $("cancel-btn").addEventListener("click", async () => {
     if (!don) { show("home"); return; }
@@ -536,6 +550,7 @@
     $("finish-title").textContent = viewLast ? "Last donation" : "Donation total";
     $("finish-total").textContent = C.formatMoney(C.donationTotal(d.lines));
     $("finish-count").textContent = items(C.donationCount(d.lines));
+    $("finish-record").textContent = viewLast ? "This donation was finished earlier. Record its total only if it is not in the donation log yet." : "Record this total in the donation log.";
     $("again-btn").hidden = viewLast;
     $("finish-back").textContent = viewLast ? "← Back to the donation in progress" : "← Go back to this donation";
     const body = $("finish-lines").tBodies[0];
@@ -606,8 +621,10 @@
   function renderLogin() {
     const first = !load(KEY.auth);
     $("login-title").textContent = first ? "Choose the administrator password" : "Administrator";
-    $("login-lead").textContent = first ? "The price list can only be changed with this password. Choose one now and keep it somewhere safe." : "Enter the administrator password to change or print the price list.";
-    $("login-first").hidden = !first;
+    $("login-lead").textContent = !first ? "Enter the administrator password to change or print the price list."
+      : listStored ? "The administrator password was cleared. The price list on this computer is kept. Choose the new password now and keep it somewhere safe."
+      : "The price list can only be changed with this password. Choose one now and keep it somewhere safe.";
+    $("login-first").hidden = !first || listStored;              // "the saved list is missing" is said only when it is
     $("pw2-wrap").hidden = !first;
     $("login-submit").textContent = first ? "Save the password and open the price list" : "Open the price list";
     $("login-forgot").hidden = first;
@@ -632,6 +649,7 @@
       save(KEY.list, list); listStored = true;                   // from now on the list and the password are kept together
     } else {
       if (!$("pw2-wrap").hidden) { renderLogin(); return; }      // a password was chosen in another window meanwhile
+      if (C.isResetText(pw)) { $("pw").value = ""; askReset(); return; }   // the forgotten-password words, typed where the password goes
       const wait = Math.ceil((lockedUntil - Date.now()) / 1000);
       if (wait > 0) { $("login-error").textContent = "Too many wrong tries. Wait " + wait + " seconds."; return; }
       if (!C.checkPassword(pw, auth)) {
@@ -668,7 +686,9 @@
     $("admin-info").textContent = items(list.items.length) + " · last changed " + longDate(list.changed) + " · last backup copy: " + (list.backup ? when(list.backup) : "never")
       + " · password set " + (auth && auth.set ? longDate(auth.set) : "before this version");
     $("admin-backup").hidden = !list.dirty;
-    $("list-undo").hidden = !readBefore();
+    const was = readBefore(), kept = was ? load(KEY.before) || {} : {};
+    $("list-undo-row").hidden = !was;
+    $("list-undo-text").textContent = (kept.how === "load" ? "A backup copy was loaded" : kept.how === "reset" ? "The starting list was put back" : "The whole list was replaced") + (when(kept.at) ? " " + when(kept.at) : "") + ".";
     $("reset-date").textContent = longDate(original.listDate);
     const dl = $("stores");
     dl.textContent = "";
@@ -696,12 +716,20 @@
     e.preventDefault();
     if (!unlocked || saving) return;
     reread();                                           // another window may have changed the list: the change is made to the list as it is now
+    if (!unlocked) return;
     const v = C.validateItem({ name: $("e-name").value, price: $("e-price").value, store: $("e-store").value, also: $("e-also").value }, list.items, editingId);
     $("e-name-error").textContent = (v.errors && v.errors.name) || "";
     $("e-price-error").textContent = (v.errors && v.errors.price) || "";
     if (v.errors) { $(v.errors.name ? "e-name" : "e-price").focus(); return; }
     if (editingId !== -1 && !list.items.some((it) => it.id === editingId)) { $("e-name-error").textContent = "This item is no longer in the list (it was deleted in another window). Press Cancel."; return; }
-    const price = C.formatMoney(v.item.cents);
+    const price = C.formatMoney(v.item.cents), old = list.items.find((it) => it.id === editingId);
+    if (old && old.name === v.item.name && old.cents === v.item.cents && (old.store || "") === v.item.store && (old.also || "") === v.item.also) {
+      $("edit").close();                                // nothing differs: the list keeps its date, its backup state and its Undo
+      said("Nothing was changed.");
+      return;
+    }
+    const names = v.item.also ? v.item.also.split(", ") : [];
+    const found = names.length ? " Also found by " + (names.length === 1 ? "1 name: " : names.length + " names: ") + names.join(" · ") + "." : "";
     if (C.priceNeedsConfirm(v.item.cents)) {
       saving = true;
       const ok = await ask({ title: "Is " + price + " each correct?", text: v.item.cents === 0 ? "At $0.00 the item adds nothing to a donation’s total." : "That is more than $25.00 for one “" + v.item.name + "”.", yes: "Yes, save it", no: "No, change it" });
@@ -713,10 +741,10 @@
       const id = C.nextId(list.items, list.nextId);
       list.items.push(Object.assign({ id }, v.item));
       list.nextId = id + 1;
-      said("Added " + v.item.name + " at " + price + ".");
+      said("Added " + v.item.name + " at " + price + "." + found);
     } else {
       list.items = list.items.map((it) => (it.id === editingId ? Object.assign({ id: it.id }, v.item) : it));
-      said("Saved " + v.item.name + " at " + price + ".");
+      said("Saved " + v.item.name + " at " + price + "." + found);
     }
     saveList();
     $("edit").close();
@@ -731,6 +759,7 @@
     if (!(await ask({ title: "Delete this item?", text: it.name + " (" + C.formatMoney(it.cents) + ") is removed from the price list.", yes: "Yes, delete it", no: "No, keep it", danger: true }))) return;
     if (!unlocked) return;
     reread();
+    if (!unlocked) return;
     if (!list.items.some((x) => x.id === id)) { renderAdmin(); return; }
     list.items = list.items.filter((x) => x.id !== id);
     saveList();
@@ -758,7 +787,7 @@
     download("SEFB-price-list-" + today() + ".csv", "﻿" + C.toCSV(list.items), "text/csv");
     said("Made an Excel copy in the Downloads folder. It is for reading only: it is not a backup and cannot be loaded back.");
   });
-  $("list-backup").addEventListener("click", () => { if (!unlocked) return; reread(); saveBackup(); renderAdmin(); said("Saved a backup copy in the Downloads folder. " + AWAY); });
+  $("list-backup").addEventListener("click", () => { if (!unlocked) return; reread(); if (!unlocked) return; saveBackup(); renderAdmin(); said("Saved a backup copy in the Downloads folder. " + AWAY); });
   $("list-restore").addEventListener("click", () => { if (unlocked) { $("restore-file").value = ""; $("restore-file").click(); } });
   $("restore-file").addEventListener("change", () => {
     const f = $("restore-file").files[0];
@@ -769,6 +798,11 @@
       const r = C.parseBackup(String(reader.result));
       if (r.error) { said(r.error); return; }
       reread();
+      if (!unlocked) return;
+      if (r.noWords) {                                  // a copy made before "Also found by" existed: an item of the starting list keeps the starting words
+        const seed = new Map(original.items.map((it) => [it.id, it]));
+        for (const it of r.items) { const o = seed.get(it.id); if (o && C.norm(o.name) === C.norm(it.name)) it.also = o.also || ""; }
+      }
       // Both lists are described, so a copy picked by mistake (an older one among look-alike files) is seen before it replaces anything.
       const diff = C.listDiff(list.items, r.items), older = C.isOlder(r.listStamp, r.listDate, list.stamp, list.changed);
       const parts = [];
@@ -785,7 +819,8 @@
       if (!(await ask({ title: older && parts.length ? "Load this OLDER backup copy?" : "Load this backup copy?", text, yes: "Yes, replace the list", no: "No, keep the list", danger: true }))) return;
       if (!unlocked) return;
       reread();
-      keepBefore();
+      if (!unlocked) return;
+      keepBefore("load");
       list.items = r.items;
       list.nextId = Math.max(list.nextId, r.nextId);          // an id is never given twice, whatever was loaded
       list.changed = r.listDate || today();                   // the backup's own date: the list is as old as the copy is
@@ -794,7 +829,7 @@
       list.dirty = false;
       save(KEY.list, list); listStored = true;
       renderAdmin();
-      said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + ".");
+      said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + ". If it was the wrong copy, use “Undo: bring back the list as it was” below.");
     };
     reader.onerror = () => said("That file could not be read.");
     reader.readAsText(f);
@@ -804,8 +839,9 @@
     if (!(await ask({ title: "Put back the starting list?", text: "The price list becomes the one of " + longDate(original.listDate) + " again: every change made since is replaced. A backup copy of the list as it is now is saved in the Downloads folder first.", yes: "Yes, put it back", no: "No, keep the list", danger: true }))) return;
     if (!unlocked) return;
     reread();
+    if (!unlocked) return;
     saveBackup();
-    keepBefore();
+    keepBefore("reset");
     const s = startingList();
     list.items = s.items;
     list.nextId = Math.max(list.nextId, s.nextId);
@@ -816,9 +852,29 @@
     renderAdmin();
     said("The starting list is back. The list as it was is in the Downloads folder as a backup copy.");
   });
-  $("list-undo").addEventListener("click", () => {
+  /** "121 items, last changed today at 3:42 PM" (the time of day when the list has one, otherwise the day). */
+  const listFacts = (l) => items(l.items.length) + ", last changed " + (l.stamp ? when(l.stamp) : longDate(l.changed));
+  $("list-undo").addEventListener("click", async () => {
     if (!unlocked) return;
     reread();
+    if (!unlocked) return;
+    const was = readBefore(), kept = load(KEY.before) || {};
+    if (!was) { renderAdmin(); return; }
+    const diff = C.listDiff(list.items, was.items), parts = [];
+    if (diff.price) parts.push(items(diff.price) + " with a different price");
+    if (diff.onlyB) parts.push(items(diff.onlyB) + " only in the list as it was");
+    if (diff.onlyA) parts.push(items(diff.onlyA) + " only in the list now (" + (diff.onlyA === 1 ? "it" : "they") + " will be removed)");
+    if (diff.other) parts.push(items(diff.other) + " with a different store or other names");
+    const how = kept.how === "load" ? "a backup copy was loaded" : kept.how === "reset" ? "the starting list was put back" : "it was replaced";
+    const again = kept.how === "load" ? "load that backup copy again" : kept.how === "reset" ? "click “Put back the starting list”" : "load a backup copy";
+    const text = "The list now: " + listFacts(list) + ".\n"
+      + "The list as it was before " + how + (when(kept.at) ? " (" + when(kept.at) + ")" : "") + ": " + listFacts(was) + ".\n"
+      + (parts.length ? "The list as it was differs: " + parts.join("; ") + "." : "The two lists are the same: nothing changes.")
+      + "\nTo have the list of now again afterwards, " + again + ".";
+    if (!(await ask({ title: "Bring back the list as it was?", text, yes: "Yes, bring it back", no: "No, keep the list", danger: true }))) return;
+    if (!unlocked) return;
+    reread();
+    if (!unlocked) return;
     const b = readBefore();
     if (!b) { renderAdmin(); return; }
     b.nextId = Math.max(list.nextId, b.nextId);
@@ -826,7 +882,7 @@
     save(KEY.list, list); listStored = true;
     drop(KEY.before);
     renderAdmin();
-    said("The price list is as it was before: " + items(list.items.length) + ", last changed " + longDate(list.changed) + ".");
+    said("The price list is as it was before: " + listFacts(list) + ". To have the other list again, " + again + ".");
   });
   async function leaveAdmin() {
     let note = "";
@@ -881,7 +937,7 @@
     don = readDonNow();
     last = C.readDonation(load(KEY.last));
     seen = stored();
-    undo = null;
+    undo = null; say("");
     if (picked) {                                       // the chosen item, as the list has it now
       const fresh = list.items.find((it) => it.id === picked.id && it.name === picked.name);
       if (fresh && don && !don.finished) { picked = fresh; $("pick-price").textContent = C.formatMoney(fresh.cents) + " each"; }
@@ -891,24 +947,33 @@
     else if (current === "donation") {
       if (!don) { show("home"); homeNote = "The donation was closed in another window."; renderHome(); }
       else if (don.finished) { viewLast = false; show("finish"); }
-      else { renderLines(); say(""); if (picked) showHave(); else backToSearch(true); }
+      else { renderLines(); if (picked) showHave(); else backToSearch(true); }
     } else if (current === "finish") {
       const d = viewLast ? last : don;
       if (d && (viewLast || d.finished)) renderFinish();
       else { viewLast = false; show(don && !don.finished ? "donation" : "home"); }
     } else if (current === "admin") renderAdmin();
     else if (current === "login") { if (!!load(KEY.auth) === !$("pw2-wrap").hidden) renderLogin(); }
+    if (unlocked && !load(KEY.auth)) {                  // the password is gone under an open price list: it does not stay open
+      closeDialogs();
+      show("home");
+      homeNote = "The price list was closed: the administrator password is no longer saved on this computer.";
+      renderHome();
+    }
   }
   window.addEventListener("storage", reread);
   window.addEventListener("focus", reread);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) reread(); });
 
   // ---- a forgotten password ----
-  // Opening the file with #reset-password at the end of its address clears the password and keeps the list
-  // (the steps are in the administrators' instructions).
-  async function resetAsked() {
+  // #reset-password typed in the password box, or at the end of the file's address, clears the password and keeps
+  // the list (the steps are in the administrators' instructions and in the README).
+  function resetAsked() {
     if (!C.isResetHash(location.hash)) return;
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }
+    askReset();
+  }
+  async function askReset() {
     closeDialogs();
     show("home");
     if (!load(KEY.auth)) { homeNote = "No administrator password is set, so there is nothing to clear."; renderHome(); return; }

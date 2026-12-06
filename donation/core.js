@@ -35,6 +35,7 @@
   //   fixes   : only when both are empty: the same after correcting a likely misspelling ("Did you mean").
   //   closest : only when all three are empty: items named by some of the words, the rest ignored
   //             ("kroger green beans": the brand is not in the list, the green beans are).
+  // A whole number typed first is how many, not a size ("12 cans of tuna"): it is left out and reported as `count`.
   // Nothing here chooses an item: the screen offers rows and the volunteer picks one.
 
   /** Words that say nothing about the product; ignored when anything else was typed. */
@@ -54,7 +55,11 @@
     "utensils, forks, spoons, straws, sponges, bleach, pads, tampons, sunscreen, chapstick, perfume, cologne, comb, brush, socks, gloves, blanket, " +
     "sour cream, cream cheese, cottage cheese, ice cream, whipped cream, baby food, pet food, dog food, cat food, cat litter, bird seed, tomato paste, " +
     "sweet potatoes, pork chops, pop tarts, rice cakes, taco shells, trash bags, garbage bags, sandwich bags, paper plates, plastic cups, light bulbs, " +
-    "cotton balls, hair spray, hair gel, nail polish, pull ups, corn starch, cornstarch, baking soda, baking powder, olive oil").split(", ");
+    "cotton balls, hair spray, hair gel, nail polish, pull ups, corn starch, cornstarch, baking soda, baking powder, olive oil, " +
+    "cherries, cherry, coke, custard, marinade, fries, glad, eggo, cash").split(", ");
+
+  /** What makes a number typed first a size and not a count ("12 oz tuna", "6 pack toilet paper"), also while it is still being typed. */
+  const UNITS = "oz ounce ounces lb lbs pound pounds ct count dz dozen pack packs pk gallon gallons slice slices squeeze".split(" ");
 
   /** Spellings brought to the list's own. */
   const SAME = { ounce: "oz", ounces: "oz", pound: "lb", pounds: "lb", lbs: "lb", canned: "can", cans: "can", dozen: "dz", count: "ct" };
@@ -128,18 +133,19 @@
 
   /**
    * A typed word against a word of the name, as the same word. A plural names the thing itself, so a typed plural
-   * fits a singular only when that word is what the item is ("soups" is Soup; "peanuts" is not Peanut Butter).
+   * fits a singular only when that word is what the item is ("soups" is Soup; "peanuts" is not Peanut Butter),
+   * and never when the plural is itself known as another product ("tomatoes" is not the soup "(Tomato-based)").
    */
   function sameIn(x, t, ix) {
     if (x === t) return true;
     if (stem(x) !== stem(t)) return false;
-    return t.length <= x.length || !ix.head.length || ix.lasts.has(x) || !ix.head.includes(x);
+    return t.length <= x.length || !ix.head.length || ix.lasts.has(x) || (!ix.head.includes(x) && !otherOne.has(stem(t)));
   }
 
   /** How a typed word fits the item's NAME: c 3 = one of its words (whole, or its beginning), 1 = a likely misspelling, 0 = no. */
   function fitName(t, ix, last, opt, pair) {
     const num = /^\d/.test(t);
-    const whole = ix.name.find((x) => sameIn(x, t, ix));
+    const whole = ix.name.find((x) => sameIn(x, t, ix) || (x === "med" && t === "medium"));   // the sheet writes "med" on two items
     if (whole) return { c: 3, w: whole, d: 0, whole: true };
     const w = ix.name.find((x) => (num ? last : t.length >= 2 || last) && x.startsWith(t)) || ix.joined.find((x) => same(x.w, t) || (t.length >= x.at + 2 && x.w.startsWith(t)));
     if (w) return { c: 3, w: w.w || w, d: 0 };
@@ -180,30 +186,56 @@
       const m = p.map((w) => toks.map((t, i) => Object.assign({ i }, fitAlso(t, w, keep[i] ? exact : opt))).sort((a, b) => b.c - a.c)[0]);
       if (!m.every((x) => x.c)) continue;
       if (m.every((x) => x.c === 2)) phrase = true;
-      for (const x of m) if (x.c > fits[x.i].c) fits[x.i] = x;
+      // a misspelled word of a name of several words is corrected to that name ("mout rinse" is "mouth rinse", not "mouthwash rinse")
+      const rest = p.length > 1 && m.some((x) => x.c === 2);
+      for (const x of m) if (x.c > fits[x.i].c || (rest && x.c === 1 && fits[x.i].c === 1)) fits[x.i] = x;
     }
     return { fits, phrase };
   }
 
-  const otherOne = new Set(), otherMany = [];
-  for (const p of OTHER) { const w = words(p).map(stem); if (w.length === 1) otherOne.add(w[0]); else otherMany.push(w); }
-  /** For each typed word: true when it is (part of) a product that is known not to be a misspelling. */
-  function known(toks) {
-    const st = toks.map(stem), keep = st.map((w) => otherOne.has(w));
-    for (const p of otherMany) for (let i = 0; i + p.length <= st.length; i++) if (p.every((w, j) => st[i + j] === w)) for (let j = 0; j < p.length; j++) keep[i + j] = true;
-    return keep;
+  const otherOne = new Set(), otherMany = [], otherSaid = new Set();
+  for (const p of OTHER) { const w = words(p); if (w.length === 1) { otherOne.add(stem(w[0])); otherSaid.add(w[0]); } else otherMany.push(w.map(stem)); }
+  /**
+   * The typed words that are (part of) a product known not to be a misspelling:
+   * { keep: one true/false per word (never corrected), named: the same, but only where the product itself was typed
+   *   ("peanuts", "sweet potatoes"; not "peanut" or "tomato", which are also words of names in the list `vocab`),
+   *   names: those products as typed, two-word ones as one ("cream cheese") }.
+   */
+  function known(toks, vocab) {
+    const st = toks.map(stem), keep = st.map(() => false), named = st.map(() => false), names = [];
+    for (let i = 0; i < st.length; i++) {
+      const many = otherMany.filter((p) => i + p.length <= st.length && p.every((w, j) => st[i + j] === w)).sort((x, y) => y.length - x.length)[0];
+      const n = many ? many.length : otherOne.has(st[i]) ? 1 : 0;
+      if (!n) continue;
+      const said = !!many || otherSaid.has(toks[i]) || !vocab.has(toks[i]);
+      for (let j = 0; j < n; j++) { keep[i + j] = true; named[i + j] = said; }
+      if (said) names.push(toks.slice(i, i + n).join(" "));
+      i += n - 1;
+    }
+    return { keep, named, names };
   }
+  const isSize = (w) => /^\d/.test(w) || SIZE.has(w) || UNITS.includes(w) || w === "cup" || w === "cups";   // "fruit cups" are fruit
+  const JOIN = new Set(["and", "or", "n"]), PREP = new Set(["in", "with", "for"]);
 
   /**
    * What to show for an entry:
-   *   { starts, others, fixes: [{ text, items }], closest, ignored, unlisted, digits }
-   * ignored: with `closest`, the typed words the list does not know; unlisted: typed words known to be other products.
+   *   { starts, others, fixes: [{ text, items }], closest, rest, ignored, unlisted, allOther, count, digits }
+   * With `closest`: rest is the part of the entry the rows were found for, ignored the typed words that were left out.
+   * unlisted: the typed products known to be other products (allOther: the whole entry is). count: a whole number
+   * typed first, left out of the lookup. digits: the entry is only a number.
    */
   function search(items, typed) {
     const sorted = sortItems(items), q = norm(typed), lq = loose(typed);
-    const out = { starts: [], others: [], fixes: [], closest: [], ignored: [], unlisted: [], digits: /^[\d\s./-]+$/.test(q) };
+    const out = { starts: [], others: [], fixes: [], closest: [], rest: "", ignored: [], unlisted: [], allOther: false, count: "", digits: /^[\d\s./-]+$/.test(q) };
     if (!q) { out.starts = sorted; return out; }
-    const all = words(typed), kept = all.filter((w) => !STOP.has(w)), toks = kept.length ? kept : all;   // "or" alone is still a word
+    // every typed word with the words it is read as ("15oz" -> 15, oz); `all` is every word read, each knowing the typed word it came from
+    const raws = String(typed).trim().split(/\s+/), all = [];
+    raws.forEach((raw, r) => { for (const w of words(raw)) all.push({ w, r }); });
+    // A count typed first ("12 cans of tuna", "6 rolls of toilet paper") is how many, not a size: it is left out, unless a
+    // unit follows it ("12 oz tuna", "6 pack toilet paper") or it is a word of an "also found by" name ("409 cleaner").
+    if (all.length > 1 && /^\d+$/.test(all[0].w) && /^[a-z]{3,}$/.test(all[1].w) && !UNITS.some((u) => u.startsWith(all[1].w)) &&
+        !items.some((it) => index(it).phrases.some((p) => p.includes(all[0].w)))) out.count = all.shift().w;
+    const kept = all.filter((t) => !STOP.has(t.w)), used = kept.length ? kept : all, toks = used.map((t) => t.w);   // "or" alone is still a word
     const rest = [];
     for (const it of sorted) {
       const n = norm(it.name), ln = loose(it.name);
@@ -211,41 +243,69 @@
       else rest.push(it);
     }
     if (lq.length < 2 || !toks.length) return out;
-    const byKey = (a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1];
+    const byKey = (a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2];
     // First the certain matches. Misspellings are looked for only when there are none (a guess never sits beside a match).
     const others = [];
     rest.forEach((it, i) => {
       const worst = Math.min.apply(null, fitItem(toks, index(it), { fuzzy: false }).fits.map((f) => f.c));
-      if (worst >= 2) others.push({ it, key: [3 - worst, i] });
+      if (worst >= 2) others.push({ it, key: [3 - worst, i, 0] });
     });
     out.others = others.sort(byKey).map((x) => x.it);
     if (out.starts.length || out.others.length) return out;
-    const keep = known(toks), fixes = new Map(), closest = [], found = toks.map(() => false);
-    out.unlisted = toks.filter((w, i) => keep[i]);
-    const elsewhere = keep.every(Boolean);
+    const vocab = new Set();
+    for (const it of items) for (const w of index(it).name) vocab.add(w);
+    const other = known(toks, vocab), keep = other.keep, named = other.named, fixes = new Map(), closest = [];
+    out.unlisted = other.names;
+    out.allOther = keep.every(Boolean);
+    // What a product IS comes last ("chicken gravy" is gravy, "peanut butter cookies" are cookies) or before "in" and
+    // "with" ("tuna in water" is tuna): when that word is known as another product, nothing of the list is "close".
+    // Two things joined by "and" are left alone ("chips and salsa").
+    let noun = -1;
+    if (!all.some((t) => JOIN.has(t.w))) {
+      const prep = all.findIndex((t, a) => a > 0 && PREP.has(t.w));
+      used.forEach((t, j) => { if ((prep < 0 || all.indexOf(t) < prep) && !isSize(t.w)) noun = j; });
+    }
+    const elsewhere = out.allOther || (noun >= 0 && named[noun]);
     rest.forEach((it, i) => {
       const ix = index(it), r = fitItem(toks, ix, { keep }), fits = r.fits;
       if (Math.min.apply(null, fits.map((f) => f.c)) === 1) {
         let k = 0;                                     // the entry as typed, with only the misspelled words replaced
-        const said = all.map((w) => (kept.length && STOP.has(w) ? w : fits[k].c === 1 ? fits[k++].w : toks[k++]));
+        const said = all.map((t) => (kept.length && STOP.has(t.w) ? t.w : fits[k].c === 1 ? fits[k++].w : toks[k++]));
         const text = said.filter((w, j) => w !== said[j - 1]).join(" "), d = fits.reduce((sum, f) => sum + (f.d || 0), 0);
         const brand = fits.some((f) => f.c === 1 && f.also) ? 1 : 0;      // a correction to a word of a name comes before one to a brand
         if (!fixes.has(text)) fixes.set(text, { text, d, brand, items: [] });
         const f = fixes.get(text);
         f.brand = Math.min(f.brand, brand);
         f.items.push(it);
-      } else {
-        const got = fits.filter((f) => f.whole).map((f) => f.w);
-        if (elsewhere) return;                         // the whole entry is another product ("rice cakes"): nothing of the list is "close"
-        if (r.phrase || ix.heads.some((h) => h.every((x) => got.some((w) => same(w, x))))) closest.push({ it, fits, key: [-fits.filter((f) => f.c >= 2).length, i] });
+      } else if (!elsewhere) {
+        // Offered when the entry says what the item IS: all the words of its name's head, or one of its other names.
+        // A word known as another product supports nothing ("canned sweet potatoes" is not Potatoes).
+        const whole = (j) => fits[j].whole && !named[j];
+        const head = ix.heads.find((h) => h.every((x) => fits.some((f, j) => whole(j) && same(f.w, x))));
+        if (!r.phrase && !head) return;
+        const hit = fits.map((f, j) => f.c >= 2 && !named[j]);
+        closest.push({ it, hit, n: hit.filter(Boolean).length, i, head: head ? fits.map((f, j) => whole(j) && head.some((x) => same(f.w, x))) : null });
       }
     });
     out.fixes = Array.from(fixes.values()).sort((a, b) => a.brand - b.brand || a.d - b.d || b.items.length - a.items.length || a.text.localeCompare(b.text)).slice(0, 3)
       .map((f) => ({ text: f.text, items: f.items }));
-    if (!out.fixes.length) {
-      out.closest = closest.sort(byKey).map((x) => x.it);
-      for (const c of closest) c.fits.forEach((f, i) => { if (f.c >= 2) found[i] = true; });
-      if (closest.length) out.ignored = toks.filter((w, i) => !found[i]);
+    if (!out.fixes.length && closest.length) {
+      // An item named by fewer of the words than another item's whole name is not close ("creamy peanut butter" is not Butter).
+      const live = closest.filter((x) => !closest.some((y) => y.head && y.head.filter(Boolean).length > x.n && x.hit.every((h, j) => !h || y.head[j])));
+      // The rows for the last word that found anything come first: that word is what the product is ("potato chips" are chips).
+      let last = toks.length - 1;
+      while (last >= 0 && (isSize(toks[last]) || !live.some((x) => x.hit[last]))) last--;
+      for (const x of live) x.key = [last >= 0 && x.hit[last] ? 0 : 1, -x.n, x.i];
+      out.closest = live.sort(byKey).map((x) => x.it);
+      const found = toks.map((w, j) => live.some((x) => x.hit[j]));
+      out.ignored = toks.filter((w, j) => !found[j]);
+      // the entry as typed, without the words left out (and without a filler word left at either end)
+      const on = raws.map(() => false), filler = raws.map(() => false);
+      used.forEach((t, j) => { if (found[j]) on[t.r] = true; });
+      if (kept.length) all.forEach((t) => { if (STOP.has(t.w)) filler[t.r] = true; });
+      raws.forEach((raw, r) => { if (!words(raw).length) filler[r] = true; });          // "&"
+      const first = on.indexOf(true), end = on.lastIndexOf(true);
+      out.rest = raws.filter((w, r) => on[r] || (filler[r] && r > first && r < end)).join(" ");
     }
     return out;
   }
@@ -414,7 +474,7 @@
       items: items.map((it) => ({ id: it.id, name: it.name, cents: it.cents, store: it.store || "", also: it.also || "" })) }, null, 1);
   }
 
-  /** Reads a backup file. Returns { items, listDate, listStamp, nextId } or { error }. Nothing in it is trusted. */
+  /** Reads a backup file. Returns { items, noWords, listDate, listStamp, nextId } or { error }. Nothing in it is trusted. */
   function parseBackup(text) {
     let data;
     try { data = JSON.parse(text); } catch (e) { return { error: "This is not a backup file from this app." }; }
@@ -422,8 +482,9 @@
     if (data.items.length > 5000) return { error: "This backup holds too many items." };
     const r = readItems(data.items, true);
     if (!r || !r.items) return { error: "The backup file is damaged" + (r && r.bad ? " (" + String(r.bad).slice(0, 40) + ")." : ".") };
+    const noWords = r.items.length > 0 && r.items.every((it) => it.also === undefined);   // made before "Also found by" existed
     for (const it of r.items) if (it.also === undefined) it.also = "";
-    return { items: r.items, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "", listStamp: isTime(data.listStamp) ? data.listStamp : "", nextId: nextId(r.items, data.nextId) };
+    return { items: r.items, noWords, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "", listStamp: isTime(data.listStamp) ? data.listStamp : "", nextId: nextId(r.items, data.nextId) };
   }
 
   /** How list b differs from list a, item by item (by name): how many prices differ, how many items only one of them has. */
@@ -524,6 +585,7 @@
 
   function passwordProblem(pw, again) {
     if (String(pw).length < PW_MIN) return "Use at least " + PW_MIN + " characters.";
+    if (isResetText(pw)) return "Those words clear a forgotten password, so they cannot be the password. Choose another.";
     if (pw !== again) return "The two passwords are not the same. Type both again.";
     return "";
   }
@@ -535,11 +597,14 @@
     return /^#\s*reset[\s_-]*password\s*$/i.test(h);
   }
 
+  /** The same words typed in the password box of the sign-in screen: with or without the #. */
+  function isResetText(text) { return /^\s*#?\s*reset[\s_-]*password\s*$/i.test(String(text == null ? "" : text)); }
+
   return {
     CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,
     parsePrice, priceNeedsConfirm, formatMoney, parseQty, needsConfirm,
     findLine, addLine, canAdd, setLineQty, removeLine, lineTotal, donationTotal, donationCount, readDonation,
     cleanAlso, validateItem, nextId, readList, toCSV, makeBackup, parseBackup, listDiff, isOlder,
-    sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash,
+    sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash, isResetText,
   };
 });

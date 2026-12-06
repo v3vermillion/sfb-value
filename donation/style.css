@@ -71,7 +71,7 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 .col { background: var(--card); border: 1px solid var(--line); border-radius: .8rem; padding: .8rem; min-width: 0; }
 @media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 
-#results { overflow-y: auto; border: 1px solid var(--line); border-radius: .5rem; }
+#results { overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: .5rem; }
 .result { display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; font-size: 1.15rem; padding: .5rem .8rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: #fff; color: var(--ink); }
 .result:last-child { border-bottom: 0; }
 /* The pointer resting on a row is not the row Enter chooses: the two never look alike. */

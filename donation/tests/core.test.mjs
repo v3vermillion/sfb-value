@@ -182,6 +182,8 @@ test("backup: what is saved loads back the same, ids and search words included; 
   assert.deepEqual(C.parseBackup(C.makeBackup(gap, listDate)).items.map((it) => it.id), gap.map((it) => it.id), "ids are kept, not renumbered");
   const v1 = JSON.stringify({ app: "sfb-donation-inventory", version: 1, listDate: "2026-12-05", items: [{ id: 1, name: "Rice", type: "Staple", group: "Side", cents: 350, store: "Walmart" }] });
   assert.deepEqual(C.parseBackup(v1).items, [{ id: 1, name: "Rice", cents: 350, store: "Walmart", also: "" }], "a backup of the first version loads");
+  assert.equal(C.parseBackup(v1).noWords, true, "and is marked as made before the other names existed (the screen then keeps the starting list's words)");
+  assert.equal(back.noWords, false);
   assert.ok(C.parseBackup("hello").error);
   assert.ok(C.parseBackup("{}").error);
   assert.ok(C.parseBackup("null").error);
@@ -207,9 +209,14 @@ test("password: SHA-256 is the standard one; only the right password opens", () 
   assert.ok(C.passwordProblem("abc", "abc"));
   assert.ok(C.passwordProblem("abcd", "abce"));
   assert.equal(C.passwordProblem("abcd", "abcd"), "");
+  assert.ok(C.passwordProblem("#reset-password", "#reset-password"), "the words that clear a forgotten password cannot be the password");
+  assert.ok(C.passwordProblem("Reset Password", "Reset Password"));
 });
 
 test("the forgotten-password address works however it is typed", () => {
   for (const h of ["#reset-password", "#Reset-Password", "#RESET-PASSWORD", "#reset-password ", "#reset password", "#resetpassword", "#reset_password", "#reset%20password", "# reset-password"]) assert.equal(C.isResetHash(h), true, h);
   for (const h of ["", "#", "#reset", "#password", "reset-password", "#reset-passwords", "#x-reset-password"]) assert.equal(C.isResetHash(h), false, h);
+  // the same words typed in the password box of the sign-in screen, with or without the #
+  for (const t of ["#reset-password", "reset-password", "Reset Password", " #RESET-PASSWORD ", "resetpassword", "# reset_password"]) assert.equal(C.isResetText(t), true, t);
+  for (const t of ["", "#", "reset", "password", "reset-passwords", "my reset-password", "pantry-2026", null, undefined]) assert.equal(C.isResetText(t), false, String(t));
 });
