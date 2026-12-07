@@ -79,7 +79,7 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
 - `core.js` rules (lookup, money, quantity, donation lines, list editing, backup, password) · `ui.js` screens ·
   `page.html`, `style.css` · `items.json` the starting list
 - `node donation/build.mjs` rebuilds the single file (`--check` verifies it is current; CI runs it)
-- `node --test donation/tests/*.test.mjs`: rules, and the lookup against `tests/lookup-entries.json` (475 typed entries:
+- `node --test donation/tests/*.test.mjs`: rules, and the lookup against `tests/lookup-entries.json` (478 typed entries:
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock

@@ -237,7 +237,17 @@
    * unlisted: the typed products known to be other products (allOther: the whole entry is). count: a whole number
    * typed first, left out of the lookup. digits: the entry is only a number.
    */
-  function search(items, typed) {
+  /**
+   * A soup typed by its kind alone, as the label prints it largest ("Chicken Noodle"): it is read with the word "soup",
+   * so the soups are offered. Without it the two words belong to other products (canned chicken, pasta).
+   */
+  function impliedSoup(typed) {
+    const l = loose(typed);
+    return /\bchicken (and |n )?noodles?\b/.test(l) && !/\b(soups?|ramen|cup|cups|bowl|bowls|instant)\b/.test(l) ? String(typed).trim() + " soup" : typed;
+  }
+
+  function search(items, entry) {
+    const typed = impliedSoup(entry);
     const sorted = sortItems(items), q = norm(typed), lq = loose(typed);
     const out = { starts: [], others: [], fixes: [], closest: [], rest: "", ignored: [], unlisted: [], allOther: false, count: "", digits: /^[\d\s./-]+$/.test(q) };
     if (!q) { out.starts = sorted; return out; }

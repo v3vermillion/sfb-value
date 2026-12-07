@@ -1,6 +1,6 @@
 // The lookup: the specification's "begins with" list, and under it the smart fill (word order, plurals, sizes,
 // other names and brands, misspellings). Measured on entries nobody tuned the code to one by one:
-//   tests/lookup-entries.json : 475 entries: the December 2026 audit (a first set and a second, held-out one), the
+//   tests/lookup-entries.json : 478 entries: the December 2026 audit (a first set and a second, held-out one), the
 //                               entries the review of the second build found wrong ("review") and those of the
 //                               mock shift of December 7 ("shift")
 //   mechanical misspellings   : every leading word of every name, damaged once in each of four ways
@@ -320,6 +320,16 @@ test("fast enough to run on every key", () => {
 
 test("what the mock shift found: which row comes first, brands of several words, products that are not on the list", () => {
   const first = (q) => offered(find(q))[0];
+  // a soup typed by its kind alone, as the label prints it, is read as that soup: the soups are offered, not pasta and canned chicken
+  for (const q of ["chicken noodle", "Chicken Noodle", "campbells chicken noodle", "chicken noodles", "chicken & noodle"]) {
+    const r = find(q);
+    assert.deepEqual([names(r.starts), names(r.others), r.fixes.length], [[], [], 0], q + ": no row is put forward as certain (which row a regular can is, is the food bank's to say)");
+    assert.deepEqual(names(r.closest).slice(0, 7).sort(), names(items).filter((n) => /^Soup/.test(n)).sort(), q);
+    assert.match(r.rest, /soup$/, q + ": the screen says how it was read");
+  }
+  assert.deepEqual(names(find("ramen chicken noodle").closest)[0], "Ramen Noodles 3oz", "but not when the entry says what else it is");
+  assert.deepEqual(names(find("chicken").starts), ["Chicken - can - 12.5 oz", "Chicken Nugget", "Chicken Thighs 6/1lb"]);
+  assert.deepEqual(names(find("noodles").others), ["Ramen Noodles 3oz", "Pasta 16 oz", "Pasta 32 oz"]);
   // of the rows an entry fits equally: the one named exactly by the words typed, then the rows without a size word that was not typed
   assert.equal(first("tomato soup"), "Soup - (Tomato-based) - 10.75 oz can");
   assert.equal(first("Campbell's tomato soup"), "Soup - (Tomato-based) - 10.75 oz can");
