@@ -3,22 +3,22 @@
 Built to the food bank's specification of 12/04/26 ("Donation Inventory APP") and its price sheet of 11/1/2026:
 look up the standard price of each donated product and keep a running total for the donation log.
 One file, `SEFB-Donation-Inventory.html`. It runs on the food bank's one PC by double-clicking it: no install, no internet.
-The first screen shows its version (for example `Version 2.9a6cf6`); two different files never show the same one.
+The Home screen shows its version (for example `Version 2.9a6cf6`); two different files never show the same one.
 
 ## Setting up the PC (once)
 1. Copy `SEFB-Donation-Inventory.html` to the PC (Desktop or Documents) and keep it in that one place.
 2. Double-click it. It opens in the PC's browser (Edge or Chrome; Firefox works too). Always use the same browser
    and the same Windows sign-in: the price list is kept by that browser.
-3. The first screen says "Set-up is not finished on this computer". Click **Price list (administrators)** and
-   choose the administrators' password. The notice is then gone for good; if it ever comes back, the saved list
+3. The Home screen says "Setup is not finished on this computer". Click **Price list (administrators)** and
+   choose the administrator password. The notice is then gone for good; if it ever comes back, the saved list
    is missing (see "What to know").
 4. In the price list click **Instructions** and print them for the office: backup, forgotten password, a new version.
-5. Check that the list survives: close the browser, restart the PC, open the file. The first screen must not show
-   the set-up notice. (A PC that wipes browser data at shutdown cannot keep the list.)
+5. Check that the list survives: close the browser, restart the PC, open the file. The Home screen must not show
+   the setup notice. (A PC that wipes browsing data at shutdown cannot keep the list.)
 
 ## Using it (volunteers, no password)
-Start Donation → type the product name → choose the product → type how many → Add. The running total and Finish
-stay at the top. Finish shows the total to write in the donation log; Start Donation begins the next one.
+Start Donation → type the product name → choose the product → type the quantity → Add. The running total and
+Finish stay at the top. Finish shows the total to write in the donation log; Start Donation begins the next one.
 
 - The list shows the products that begin with what was typed (capitals do not matter). Under them, apart: products
   that have the words anywhere in the name or under another name ("jelly" finds Jam, "tp" finds Toilet Paper).
@@ -27,42 +27,43 @@ stay at the top. Finish shows the total to write in the donation log; Start Dona
   label that says so ("del monte green beans": products for "green beans"; "dial soap": products for "soap").
 - A product the list does not have is said to be not on the price list ("flour", "cream cheese", "canned tomatoes"),
   never led to a look-alike.
-- A number typed before the product is how many, not a size: "12 cans of tuna" lists both tunas and says the 12 was
+- A number typed before the product is the quantity, not a size: "12 cans of tuna" lists both tunas and says the 12 was
   not used ("12 oz tuna" is the 12 oz can).
 - Enter chooses a product by itself only when exactly one product begins with what was typed. Otherwise the
   volunteer clicks the product or uses the ↓ key: the app never picks between sizes.
-- A quantity over 25 is asked about. The last change can be taken back with Undo; a line can be changed with − and +
+- A quantity over 25 must be confirmed. The last change can be undone with Undo; a line can be changed with − and +
   or removed. A donation survives closing the window; the last finished donation can be shown again, and
   **Print this donation** on the total screen prints its lines and total.
 - A second mouse click in the same place within a moment (a double-click, also a slow or unsteady one) is not acted
   on, so it never presses what the first click put under the pointer. Only − and + can be clicked again and again.
 
 ## The price list (administrators, password)
-Add, change or delete items; give an item other names ("Also found by"); print the list (description and price);
+Add, change or delete items; give an item other names ("Other names"); print the list (description and price);
 save a backup copy; load a backup copy; make an Excel copy (for reading); change the password.
 The screen locks itself after 10 minutes without use.
 
 ## What to know
 - The list and its changes are kept **on that PC, in that browser, under that Windows sign-in**, not in the file and
   not on the internet. Clearing the browser's history ("cookies and site data"), another browser or sign-in, or a broken
-  PC loses them. The app then shows the starting list of November 1, 2026 and says so on its first screen.
+  PC loses them. The app then shows the starting list dated November 1, 2026 and says so on the Home screen.
 - So: **save a backup copy after every change and take the file off the PC** (email or USB). The app asks for it when
   the price list is left with changes not backed up. Load a backup copy describes both lists before it replaces
-  anything and says when the copy is older; one Undo (it asks first, and says how the two lists differ) brings the
-  replaced list back.
+  anything and says when the copy is older; one Undo (it asks first, and says how the two lists differ) puts the
+  previous list back.
 - The password keeps volunteers out of the price list. It is a lock on a shared PC, not protection against someone
   technical.
 - **If the password is forgotten:** open the file, click **Price list (administrators)**, type `#reset-password` in the
-  Password box and press Enter. Answer **Yes, clear it**, then choose a new password. The list is kept. The same words
+  Password box and press Enter. Click **Yes, clear it**, then choose a new password. The list is kept. The same words
   work in the browser's address bar: click in it (the whole address turns blue), press the End key or the right-arrow
   key once, type `#reset-password`, press Enter; if a search page opens instead, click the browser's Back arrow and try
-  again. (The steps are in the printed instructions; the price list screen shows the day the password was set.)
-- A newer version: put the new file where the old one was. In Edge and Chrome the list stays; save a backup copy first.
+  again. (The steps are in the printed administrator instructions; the Price list screen shows the date the password
+  was set.)
+- A newer version: save a backup copy, then put the new file where the old one was. In Edge and Chrome the list is kept.
 
 ## The starting list
 `items.json`: the 120 priced rows of the sheet's "Product list" with its "Low price" column, rounded to the cent.
 Eleven names and four store names with certain spelling slips are corrected ("Talapia" → "Tilapia"); Type and Group
-are not carried. Not included: the 13 "PPP-" Power Pack rows (the food bank decides). "Also found by" holds other
+are not carried. Not included: the 13 "PPP-" Power Pack rows (the food bank decides). "Other names" holds other
 names for an item and brands that sell one kind of product; a brand that sells several kinds (Kraft, Crest) and a
 product the list has no item for (flour, crackers) are left out on purpose: those are the food bank's rulings.
 

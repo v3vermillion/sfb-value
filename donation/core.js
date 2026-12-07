@@ -409,11 +409,11 @@
   function validateItem(input, items, editingId) {
     const errors = {};
     const name = clean(input.name);
-    if (!name) errors.name = "Type the item's description.";
-    else if (name.length > 80) errors.name = "Keep the description under 80 characters.";
-    else if (items.some((it) => it.id !== editingId && norm(it.name) === norm(name))) errors.name = "This item is already in the list.";
+    if (!name) errors.name = "Type a description.";
+    else if (name.length > 80) errors.name = "The description is too long. Use 80 characters or fewer.";
+    else if (items.some((it) => it.id !== editingId && norm(it.name) === norm(name))) errors.name = "Another item already has this description.";
     const cents = parsePrice(input.price);
-    if (cents == null) errors.price = "Type the price as a number, for example 1.25";
+    if (cents == null) errors.price = "Type the price as a number, for example 1.25.";
     if (Object.keys(errors).length) return { errors };
     return { item: { name, cents, store: clean(input.store).slice(0, 60), also: cleanAlso(input.also) } };
   }
@@ -464,7 +464,7 @@
 
   /** The list as a spreadsheet file (opens in Excel). */
   function toCSV(items) {
-    const rows = [["Description", "Price", "Store", "Also found by"]];
+    const rows = [["Description", "Price", "Store", "Other names"]];
     for (const it of sortItems(items)) rows.push([it.name, (it.cents / 100).toFixed(2), it.store, it.also]);
     return rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
   }
@@ -477,12 +477,12 @@
   /** Reads a backup file. Returns { items, noWords, listDate, listStamp, nextId } or { error }. Nothing in it is trusted. */
   function parseBackup(text) {
     let data;
-    try { data = JSON.parse(text); } catch (e) { return { error: "This is not a backup file from this app." }; }
-    if (!data || data.app !== "sfb-donation-inventory" || !Array.isArray(data.items)) return { error: "This is not a backup file from this app." };
-    if (data.items.length > 5000) return { error: "This backup holds too many items." };
+    try { data = JSON.parse(text); } catch (e) { return { error: "That file is not a backup copy from this app. Choose another file." }; }
+    if (!data || data.app !== "sfb-donation-inventory" || !Array.isArray(data.items)) return { error: "That file is not a backup copy from this app. Choose another file." };
+    if (data.items.length > 5000) return { error: "That backup copy has too many items to load." };
     const r = readItems(data.items, true);
-    if (!r || !r.items) return { error: "The backup file is damaged" + (r && r.bad ? " (" + String(r.bad).slice(0, 40) + ")." : ".") };
-    const noWords = r.items.length > 0 && r.items.every((it) => it.also === undefined);   // made before "Also found by" existed
+    if (!r || !r.items) return { error: "That backup copy is damaged" + (r && r.bad ? " at “" + String(r.bad).slice(0, 40) + "”." : ".") + " Choose another backup copy." };
+    const noWords = r.items.length > 0 && r.items.every((it) => it.also === undefined);   // made before "Other names" existed
     for (const it of r.items) if (it.also === undefined) it.also = "";
     return { items: r.items, noWords, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "", listStamp: isTime(data.listStamp) ? data.listStamp : "", nextId: nextId(r.items, data.nextId) };
   }
@@ -585,8 +585,8 @@
 
   function passwordProblem(pw, again) {
     if (String(pw).length < PW_MIN) return "Use at least " + PW_MIN + " characters.";
-    if (isResetText(pw)) return "Those words clear a forgotten password, so they cannot be the password. Choose another.";
-    if (pw !== again) return "The two passwords are not the same. Type both again.";
+    if (isResetText(pw)) return "Those words are used to clear a forgotten password. Choose a different password.";
+    if (pw !== again) return "The passwords do not match. Type both again.";
     return "";
   }
 

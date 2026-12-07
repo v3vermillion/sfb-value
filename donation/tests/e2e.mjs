@@ -143,9 +143,9 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   await check("opens from a file: no error, no network, 120 items, a version, and the set-up notice", async () => {
     assert.equal(await page.locator("#no-start").count(), 0);
     assert.equal(await visible(page, "#warning"), false);
-    assert.match(await text(page, "#home-list-info"), /^120 items in the price list · last changed November 1, 2026$/);
+    assert.match(await text(page, "#home-list-info"), /^Price list: 120 items · last changed November 1, 2026$/);
     assert.match(await text(page, "#home-version"), /^Version 2\.[0-9a-f]{6}$/);
-    assert.match(await text(page, "#setup-notice"), /Set-up is not finished on this computer.*starting price list of November 1, 2026/);
+    assert.match(await text(page, "#setup-notice"), /Setup is not finished on this computer.*starting list dated November 1, 2026/);
     assert.equal(await focusId(page), "", "nothing has the focus: a stray Enter does nothing");
     await shot(page, "01-home");
   });
@@ -168,7 +168,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   });
   await check("spec: a wrong letter can be taken back", async () => {
     await page.fill("#q", "cx");
-    assert.match(await text(page, "#results"), /Nothing in the price list matches “cx” so far/);
+    assert.match(await text(page, "#results"), /No product matches “cx” yet/);
     await page.keyboard.press("Backspace");
     assert.equal((await rows(page)).length, 16);
     await page.keyboard.press("Escape");                       // and the whole entry
@@ -182,6 +182,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(await text(page, "#pick-name"), "Corn - 15 oz can");
     assert.equal(await text(page, "#pick-price"), money(cents("Corn - 15 oz can")) + " each");
     assert.equal(await page.inputValue("#qty"), "", "the quantity box starts empty");
+    assert.equal(await visible(page, "#cancel-btn"), false, "nothing added yet: no Erase all entries");
     await page.click("#pick-back");                            // the wrong one: back to the list, the entry kept
     assert.equal(await page.inputValue("#q"), "corn");
     await page.keyboard.press("ArrowDown");                    // the same by keyboard: down to the row, Enter
@@ -192,6 +193,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await page.keyboard.type("3");
     await page.click("#add-btn");
     assert.deepEqual(await lines(page), ["Corn - 29 oz can x3"]);
+    assert.equal(await visible(page, "#cancel-btn"), true, "something to erase: the button is there");
     assert.equal(await total(page), money(3 * cents("Corn - 29 oz can")));
     assert.equal(await text(page, "#added"), "Added 3 × Corn - 29 oz can (" + money(3 * cents("Corn - 29 oz can")) + ").");
     assert.equal(await focusId(page), "q", "ready for the next product");
@@ -232,7 +234,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(await text(page, "#finish-total"), money(sum));
     assert.equal(await text(page, "#finish-count"), "54 items");
     assert.equal(await text(page, "#finish-record"), "Record this total in the donation log.");
-    assert.match(await text(page, "#finish-list"), /^Finished today at .* · price list of November 1, 2026$/);
+    assert.match(await text(page, "#finish-list"), /^Finished today at .* · price list dated November 1, 2026$/);
     assert.equal(await inWindow(page, "#again-btn"), true, "Start Donation is in view without scrolling");
     await shot(page, "04-finish");
     await page.click("#again-btn");
@@ -355,17 +357,17 @@ const inWindow = (page, sel) => page.evaluate((s) => {
       await page.keyboard.press("Enter");
       assert.equal(await visible(page, "#pick"), false, typed + ": Enter, Enter chooses nothing (never the first and largest size)");
       assert.equal(await page.locator("#q-help.nudge").count(), 1, "and the line that says how to choose stands out");
-      assert.equal(await text(page, "#q-help"), "Click the product, or press ↓ to mark it, then Enter.");
+      assert.equal(await text(page, "#q-help"), "Click the product, or press ↓ to highlight it, then Enter.");
     }
     assert.deepEqual(await lines(page), []);
     assert.equal(await total(page), "$0.00");
   });
   await check("a brand or a describing word no product has: the products for the rest are offered, and the screen says for which words", async () => {
-    for (const [typed, note, first] of [["creamy peanut butter", "No product has all the words of “creamy peanut butter”. Products for “peanut butter”:", "Peanut Butter - large - 50-65 oz"],
-      ["del monte green beans", "No product has all the words of “del monte green beans”. Products for “green beans”:", "Green Beans - 15 oz can"],
-      ["chocolate milk", "No product has all the words of “chocolate milk”. Products for “milk”:", "Milk 1/2 gallon"],
-      ["dial soap", "No product has all the words of “dial soap”. Products for “soap”:", "Bar of Soap"],
-      ["gain detergent", "No product has all the words of “gain detergent”. Products for “detergent”:", "Clothes Detergent"]]) {
+    for (const [typed, note, first] of [["creamy peanut butter", "No product matches all the words in “creamy peanut butter”. Products for “peanut butter”:", "Peanut Butter - large - 50-65 oz"],
+      ["del monte green beans", "No product matches all the words in “del monte green beans”. Products for “green beans”:", "Green Beans - 15 oz can"],
+      ["chocolate milk", "No product matches all the words in “chocolate milk”. Products for “milk”:", "Milk 1/2 gallon"],
+      ["dial soap", "No product matches all the words in “dial soap”. Products for “soap”:", "Bar of Soap"],
+      ["gain detergent", "No product matches all the words in “gain detergent”. Products for “detergent”:", "Clothes Detergent"]]) {
       await page.fill("#q", typed);
       assert.equal(await text(page, "#results .results-note >> nth=0"), note);
       assert.equal((await rows(page))[0], first);
@@ -386,7 +388,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   await check("a product that is not on the list: says so, says what to do, and Enter chooses nothing", async () => {
     for (const typed of ["zzzz", "oil", "dog food", "flour", "beer", "kraft", "rice cakes"]) {
       await page.fill("#q", typed);
-      assert.match(await text(page, "#results"), /Nothing in the price list matches|(is|are) not on the price list\./, typed);
+      assert.match(await text(page, "#results"), /No product matches “[^”]+” yet\.|(is|are) not on the price list\./, typed);
       assert.match(await text(page, "#results"), /If the product is not on the price list, ask an administrator what to do\./, typed);
       assert.deepEqual(await rows(page), [], typed + ": no product is shown, so none can be taken by mistake");
       for (let i = 0; i < 3; i++) await page.keyboard.press("Enter");
@@ -405,13 +407,13 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   await check("a number typed in the product box is taken for a quantity: no row is chosen", async () => {
     for (const typed of ["12", "3"]) {
       await page.fill("#q", typed);
-      assert.match(await text(page, "#results .results-note >> nth=0"), /^That looks like a quantity\. Choose the product first, then type how many\.$/);
+      assert.match(await text(page, "#results .results-note >> nth=0"), /^That looks like a quantity\. Choose the product first, then type the quantity\.$/);
       assert.equal(await activeRow(page), null);
       await page.keyboard.press("Enter");
       assert.equal(await visible(page, "#pick"), false);
     }
     await page.fill("#q", "12 cans of tuna");                  // a number typed before the product is how many, not its size
-    assert.equal(await text(page, "#results .results-note >> nth=0"), "“12” was not used to find the product. Choose the product first, then type how many.");
+    assert.equal(await text(page, "#results .results-note >> nth=0"), "“12” was not used to find the product. Choose the product first, then type the quantity.");
     assert.deepEqual(await rows(page), ["Tuna 5 oz can", "Tuna 12 oz can"], "both sizes, not only the 12 oz can");
     await page.keyboard.press("Enter");
     assert.equal(await visible(page, "#pick"), false);
@@ -471,7 +473,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.match(await text(page, "#qty-error"), /^Numbers only/);
     await page.fill("#qty", "");
     await page.click("#add-btn");
-    assert.equal(await text(page, "#qty-error"), "Type how many, for example 3.");
+    assert.equal(await text(page, "#qty-error"), "Type the quantity, for example 3.");
     await page.fill("#qty", "0");
     await page.keyboard.press("Enter");
     assert.equal(await text(page, "#qty-error"), "Type a whole number from 1 to 9,999.");
@@ -585,10 +587,10 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   await check("the same product again is added to its line, and the screen says so before and after", async () => {
     await add(page, "cereal", 3);
     await choose(page, "cereal");
-    assert.equal(await text(page, "#pick-have"), "Already in this donation: 3. What you enter is added to it.");
+    assert.equal(await text(page, "#pick-have"), "Already in this donation: 3. The quantity you type will be added to it.");
     await page.keyboard.type("12");
     await page.keyboard.press("Enter");
-    assert.equal(await text(page, "#added"), "Added 12 more × Cereal - family -18-24oz (" + money(12 * cents("Cereal - family -18-24oz")) + "): 3 + 12 = 15 on this donation.");
+    assert.equal(await text(page, "#added"), "Added 12 × Cereal - family -18-24oz (" + money(12 * cents("Cereal - family -18-24oz")) + "). Now 15 in this donation.");
     assert.equal((await lines(page))[0], "Cereal - family -18-24oz x15");
   });
   await check("Undo takes the last change back, once", async () => {
@@ -607,11 +609,11 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   await check("a line cannot pass 9,999: the add is refused in words", async () => {
     await add(page, "pasta", 9999);
     await yes(page);
-    assert.match((await lines(page))[0], / x9999$/);
+    assert.match((await lines(page))[0], / x9,999$/);
     await choose(page, "pasta");
     await page.keyboard.type("1");
     await page.keyboard.press("Enter");
-    assert.match(await text(page, "#qty-error"), /^That would make more than 9,999 of this item/);
+    assert.match(await text(page, "#qty-error"), /^The limit is 9,999 of one product in a donation/);
     assert.equal(await page.locator("#lines li:first-child [data-act=plus]").isDisabled(), true);
     await page.click("#lines li:first-child [data-act=remove]");
     await page.click("#pick-back");
@@ -621,11 +623,11 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await page.keyboard.press("Enter");
     await page.click("#finish-btn");
     assert.equal(await text(page, "#ask-title"), "Finish without “Yogurt 32 oz”?");
-    assert.equal(await text(page, "#ask-text"), "It was chosen but not added: no quantity was entered for it.");
+    assert.equal(await text(page, "#ask-text"), "This product was chosen but not added to the donation. No quantity was typed.");
     await page.keyboard.press("Enter");
     await page.keyboard.type("3");                              // a quantity typed but Add not pressed: the question says that
     await page.click("#finish-btn");
-    assert.equal(await text(page, "#ask-text"), "It was chosen but not added: “3” was typed as the quantity, but Add was not pressed.");
+    assert.equal(await text(page, "#ask-text"), "This product was chosen but not added to the donation. The quantity “3” was typed, but “Add” was not clicked.");
     await page.keyboard.press("Enter");
     await page.fill("#qty", "");
     assert.equal(await visible(page, "#s-donation"), true);
@@ -659,18 +661,18 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   });
   await check("an empty donation: Finish asks, and erasing what was entered asks", async () => {
     await page.click("#finish-btn");
-    assert.equal(await text(page, "#ask-title"), "Nothing was added");
+    assert.equal(await text(page, "#ask-title"), "End this donation?");
     await no(page);
     await add(page, "jam", 2);
     await page.click("#cancel-btn");
-    assert.equal(await text(page, "#cancel-btn"), "Erase everything entered");
-    assert.equal(await text(page, "#ask-title"), "Erase everything entered for this donation?");
-    assert.match(await text(page, "#ask-text"), /^The 2 items \(\$\d+\.\d\d\) entered so far will be removed from the screen and not counted\.$/);
+    assert.equal(await text(page, "#cancel-btn"), "Erase all entries");
+    assert.equal(await text(page, "#ask-title"), "Erase all entries?");
+    assert.match(await text(page, "#ask-text"), /^This donation’s 2 items \(\$\d+\.\d\d\) will be erased\.\nThis cannot be undone\.$/);
     await page.keyboard.press("Enter");                         // No is the default
     assert.equal((await lines(page)).length, 1);
     await page.click("#cancel-btn");
     await yes(page);
-    assert.equal(await text(page, "#home-note"), "Everything entered for that donation was erased.");
+    assert.equal(await text(page, "#home-note"), "All entries for that donation were erased.");
     assert.equal(await visible(page, "#resume-btn"), false);
   });
   await check("the row under the pointer does not look like the row Enter chooses", async () => {
@@ -811,10 +813,10 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   await check("choosing the password: the first-time warning, the two entries must agree, then the list opens", async () => {
     await page.click("#admin-btn");
     assert.equal(await text(page, "#login-title"), "Choose the administrator password");
-    assert.match(await text(page, "#login-first"), /You should see this only when the app is first set up on this computer/);
+    assert.match(await text(page, "#login-first"), /^This is the first-time setup screen\. If the food bank already uses the app on this computer, the saved price list and password are missing\. Stop and tell an administrator\./);
     await page.fill("#pw", PASSWORD); await page.fill("#pw2", PASSWORD + "x");
     await page.click("#login-submit");
-    assert.equal(await text(page, "#login-error"), "The two passwords are not the same. Type both again.");
+    assert.equal(await text(page, "#login-error"), "The passwords do not match. Type both again.");
     await page.fill("#pw", "abc"); await page.fill("#pw2", "abc");
     await page.click("#login-submit");
     assert.equal(await text(page, "#login-error"), "Use at least 4 characters.");
@@ -827,7 +829,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal((await stored(page, "sfbdi.list.v1")).items.length, 120, "the list is kept with it from now on");
   });
   await check("the list: description, price, store, also found by; no Type or Group; the day the password was set", async () => {
-    assert.deepEqual(await page.locator("#admin-table thead th").allInnerTexts(), ["Description", "Price", "Store", "Also found by", "Actions"]);
+    assert.deepEqual(await page.locator("#admin-table thead th").allInnerTexts(), ["Description", "Price", "Store", "Other names", "Actions"]);
     assert.equal(await page.locator("#admin-table tbody tr").count(), 120);
     assert.match(await text(page, "#admin-info"), /^120 items · last changed November 1, 2026 · last backup copy: never · password set \w+ \d+, \d{4}$/);
     assert.equal(await visible(page, "#admin-backup"), false);
@@ -846,7 +848,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     for (const bad of ["", "1,25", "abc", "1 25", "-1"]) {
       await page.fill("#e-price", bad);
       await page.click("#edit button[type=submit]");
-      assert.equal(await text(page, "#e-price-error"), "Type the price as a number, for example 1.25", JSON.stringify(bad));
+      assert.equal(await text(page, "#e-price-error"), "Type the price as a number, for example 1.25.", JSON.stringify(bad));
     }
     await page.fill("#e-price", "31.50");
     await page.fill("#e-also", "little debbie, snack cakes; zebras");
@@ -857,14 +859,14 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await page.fill("#e-price", "$2.50");
     await page.click("#edit button[type=submit]");
     assert.equal(await visible(page, "#edit"), false);
-    assert.equal(await text(page, "#admin-status"), "Added Zebra Cakes box at $2.50. Also found by 3 names: little debbie · snack cakes · zebras.", "the names are shown as they were read");
+    assert.equal(await text(page, "#admin-status"), "Added “Zebra Cakes box” at $2.50. 3 other names: little debbie · snack cakes · zebras.", "the names are shown as they were read");
     const it = (await stored(page, "sfbdi.list.v1")).items.find((x) => x.name === "Zebra Cakes box");
     assert.deepEqual(it, { id: 121, name: "Zebra Cakes box", cents: 250, store: "", also: "little debbie, snack cakes, zebras" });
     assert.equal(await visible(page, "#admin-backup"), true, "changed since the last backup copy");
     await page.click("#item-add");                              // the same name twice is refused
     await page.fill("#e-name", "zebra cakes BOX"); await page.fill("#e-price", "1");
     await page.click("#edit button[type=submit]");
-    assert.equal(await text(page, "#e-name-error"), "This item is already in the list.");
+    assert.equal(await text(page, "#e-name-error"), "Another item already has this description.");
     await page.click("#edit-cancel");
   });
   await check("Change and Delete; a price of $0.00 is asked about; a deleted item's number is never given again", async () => {
@@ -877,7 +879,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await no(page);
     await page.fill("#e-price", "3");
     await page.click("#edit button[type=submit]");
-    assert.equal(await text(page, "#admin-status"), "Saved Zebra Cakes box at $3.00. Also found by 3 names: little debbie · snack cakes · zebras.");
+    assert.equal(await text(page, "#admin-status"), "Saved “Zebra Cakes box” at $3.00. 3 other names: little debbie · snack cakes · zebras.");
     const info = await text(page, "#admin-info"), kept = JSON.stringify(await stored(page, "sfbdi.list.v1"));
     await page.click("#admin-table [data-act=edit]");           // Save with nothing changed is not a change
     await page.click("#edit button[type=submit]");
@@ -888,14 +890,14 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await page.click("#admin-table [data-act=edit]");           // words without commas are one name, and the screen shows it
     await page.fill("#e-also", "little debbie snack cakes");
     await page.click("#edit button[type=submit]");
-    assert.equal(await text(page, "#admin-status"), "Saved Zebra Cakes box at $3.00. Also found by 1 name: little debbie snack cakes.");
+    assert.equal(await text(page, "#admin-status"), "Saved “Zebra Cakes box” at $3.00. 1 other name: little debbie snack cakes.");
     await page.click("#admin-table [data-act=delete]");
     assert.equal(await text(page, "#ask-title"), "Delete this item?");
     await page.keyboard.press("Enter");
     assert.equal(await page.locator("#admin-table tbody tr td:first-child").innerText(), "Zebra Cakes box", "No is the default");
     await page.click("#admin-table [data-act=delete]");
     await yes(page);
-    assert.equal(await text(page, "#admin-status"), "Deleted Zebra Cakes box.");
+    assert.equal(await text(page, "#admin-status"), "Deleted “Zebra Cakes box”.");
     await page.fill("#admin-q", "");
     await page.click("#item-add");
     await page.fill("#e-name", "Yak Milk 1 qt"); await page.fill("#e-price", "4"); await page.fill("#e-also", "yak");
@@ -915,7 +917,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(data.items.length, 121);
     assert.equal(data.nextId, 123);
     assert.deepEqual(Object.keys(data.items[0]), ["id", "name", "cents", "store", "also"]);
-    assert.match(await text(page, "#admin-status"), /^Saved a backup copy in the Downloads folder\. Now email that file to yourself or copy it to a USB stick/);
+    assert.match(await text(page, "#admin-status"), /^Saved a backup copy in the Downloads folder\. Now email the file to yourself or copy it to a USB drive/);
     assert.equal(await visible(page, "#admin-backup"), false);
     assert.match(await text(page, "#admin-info"), /last backup copy: today at /);
   });
@@ -925,9 +927,9 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     const bytes = readFileSync(csv.path);
     assert.deepEqual([bytes[0], bytes[1], bytes[2]], [0xef, 0xbb, 0xbf], "the mark Excel needs to read accents");
     const body = bytes.toString("utf8").slice(1).split("\r\n");
-    assert.equal(body[0], "Description,Price,Store,Also found by");
+    assert.equal(body[0], "Description,Price,Store,Other names");
     assert.equal(body.length, 123);
-    assert.match(await text(page, "#admin-status"), /it is not a backup/);
+    assert.match(await text(page, "#admin-status"), /cannot be loaded as a backup copy/);
   });
   await check("leaving with changes not backed up is asked about, and Yes (the default) saves the copy", async () => {
     await page.fill("#admin-q", "yak");
@@ -941,7 +943,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     const d = await download(page, () => page.keyboard.press("Enter"));
     assert.equal(JSON.parse(readFileSync(d.path, "utf8")).items.find((x) => x.name === "Yak Milk 1 qt").cents, 500);
     assert.equal(await visible(page, "#s-home"), true);
-    assert.match(await text(page, "#home-note"), /^A backup copy was saved in the Downloads folder\./);
+    assert.match(await text(page, "#home-note"), /^Saved a backup copy in the Downloads folder\./);
     assert.equal(await visible(page, "#setup-notice"), false, "set-up is finished");
   });
   await check("an item's own 'also found by' words work in the lookup; the price list is closed to volunteers", async () => {
@@ -960,11 +962,11 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     for (let i = 0; i < 5; i++) {
       await page.fill("#pw", "wrong" + i);
       await page.click("#login-submit");
-      assert.equal(await text(page, "#login-error"), "That password is not right.");
+      assert.equal(await text(page, "#login-error"), i < 4 ? "That password is incorrect. Try again." : "That password is incorrect. Try again in 30 seconds.", "the fifth one says that the wait began");
     }
     await page.fill("#pw", PASSWORD);
     await page.click("#login-submit");
-    assert.match(await text(page, "#login-error"), /^Too many wrong tries\. Wait \d+ seconds\.$/);
+    assert.match(await text(page, "#login-error"), /^Too many incorrect passwords\. Try again in \d+ seconds\.$/);
     assert.equal(await visible(page, "#s-admin"), false);
   });
   await check("a forgotten password: #reset-password typed in the password box asks, even during the wait; No keeps the password", async () => {
@@ -990,12 +992,12 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   await check("Load a backup copy: asked first, then the list is the backup's; a file that is not a backup is refused", async () => {
     await p2.setInputFiles("#restore-file", { name: "notes.json", mimeType: "application/json", buffer: Buffer.from("{\"hello\":1}") });
     await p2.waitForFunction(() => document.getElementById("admin-status").textContent !== "");
-    assert.equal(await text(p2, "#admin-status"), "This is not a backup file from this app.");
+    assert.equal(await text(p2, "#admin-status"), "That file is not a backup copy from this app. Choose another file.");
     await loadBackup(p2, backup);
     assert.equal(await text(p2, "#ask-title"), "Load this backup copy?");
-    assert.match(await text(p2, "#ask-text"), /^The backup copy: 121 items, last changed \w+ \d+, \d{4}\.\nOn this computer: 120 items, last changed November 1, 2026\.\nThe backup copy differs: 1 item only in the backup copy\.$/);
+    assert.match(await text(p2, "#ask-text"), /^Backup copy: 121 items, last changed \w+ \d+, \d{4}\.\nCurrent list: 120 items, last changed November 1, 2026\.\nDifferences: 1 item only in the backup copy\.$/);
     await yes(p2);
-    assert.match(await text(p2, "#admin-status"), /^Loaded the backup copy: 121 items, last changed \w+ \d+, \d{4}\. If it was the wrong copy, use “Undo: bring back the list as it was” below\.$/);
+    assert.match(await text(p2, "#admin-status"), /^Loaded the backup copy: 121 items, last changed \w+ \d+, \d{4}\. If this is the wrong copy, click “Undo” below\.$/);
     const l = await stored(p2, "sfbdi.list.v1");
     assert.equal(l.items.find((x) => x.name === "Yak Milk 1 qt").id, 122, "items keep their numbers");
     assert.equal(l.nextId, 123);
@@ -1004,7 +1006,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   });
   await check("Load a backup copy: an OLDER copy is called older and the differences are counted; the same list says so", async () => {
     await loadBackup(p2, backup);
-    assert.match(await text(p2, "#ask-text"), /The two lists are the same: loading changes nothing\.$/);
+    assert.match(await text(p2, "#ask-text"), /The two lists are the same\. Loading will change nothing\.$/);
     await no(p2);
     await p2.fill("#admin-q", "bread");
     await p2.click("#admin-table [data-act=edit] >> nth=0");
@@ -1016,9 +1018,9 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await p2.fill("#admin-q", "");
     assert.equal(await visible(p2, "#list-undo"), false, "the Undo of a replaced list ends at the next edit");
     await loadBackup(p2, backup);
-    assert.equal(await text(p2, "#ask-title"), "Load this OLDER backup copy?");
-    assert.match(await text(p2, "#ask-text"), /^The backup copy: 121 items, last changed today at \d+:\d\d [AP]M\.\nOn this computer: 120 items, last changed today at \d+:\d\d [AP]M\.\n/, "the time of day tells two copies of one day apart");
-    assert.match(await text(p2, "#ask-text"), /The backup copy differs: 1 item with a different price; 1 item only in the backup copy\.\nThis backup copy is OLDER than the list on this computer: loading it undoes the changes made since\.$/);
+    assert.equal(await text(p2, "#ask-title"), "Load this older backup copy?");
+    assert.match(await text(p2, "#ask-text"), /^This backup copy is older than the current list\. Loading it will undo the changes made since\.\nBackup copy: 121 items, last changed today at \d+:\d\d [AP]M\.\nCurrent list: 120 items, last changed today at \d+:\d\d [AP]M\.\n/, "the time of day tells two copies of one day apart");
+    assert.match(await text(p2, "#ask-text"), /\nCurrent list: 120 items, last changed today at \d+:\d\d [AP]M\.\nDifferences: 1 item with a different price; 1 item only in the backup copy\.$/);
     assert.equal(await focusId(p2), "ask-no");
     await shot(p2, "10-load-older-backup");
     await p2.keyboard.press("Enter");                          // No is the default
@@ -1028,13 +1030,14 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await loadBackup(p2, backup);
     await yes(p2);
     assert.equal((await stored(p2, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, cents("Bread"));
-    assert.equal(await text(p2, "#list-undo"), "Undo: bring back the list as it was");
+    assert.equal(await text(p2, "#list-undo"), "Undo");
+    assert.equal(await p2.getAttribute("#list-undo", "aria-label"), "Undo: put back the previous list");
     assert.match(await text(p2, "#list-undo-text"), /^A backup copy was loaded today at \d+:\d\d [AP]M\.$/, "on its own line, saying what it would undo");
     await p2.reload();                                          // it survives closing the window
     await signIn(p2);
     await p2.click("#list-undo");                               // it replaces every price, so it asks first and says how the lists differ
-    assert.equal(await text(p2, "#ask-title"), "Bring back the list as it was?");
-    assert.match(await text(p2, "#ask-text"), /^The list now: 121 items, last changed today at \d+:\d\d [AP]M\.\nThe list as it was before a backup copy was loaded \(today at \d+:\d\d [AP]M\): 120 items, last changed today at \d+:\d\d [AP]M\.\nThe list as it was differs: 1 item with a different price; 1 item only in the list now \(it will be removed\)\.\nTo have the list of now again afterwards, load that backup copy again\.$/);
+    assert.equal(await text(p2, "#ask-title"), "Put back the previous list?");
+    assert.match(await text(p2, "#ask-text"), /^A backup copy was loaded today at \d+:\d\d [AP]M\.\nCurrent list: 121 items, last changed today at \d+:\d\d [AP]M\.\nPrevious list: 120 items, last changed today at \d+:\d\d [AP]M\.\nDifferences: 1 item with a different price; 1 item only on the current list \(it will be removed\)\.\nTo get the current list back afterward, load that backup copy again\.$/);
     assert.equal(await focusId(p2), "ask-no");
     await p2.keyboard.press("Enter");                          // No is the default
     assert.equal((await stored(p2, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, cents("Bread"), "No changes nothing");
@@ -1045,15 +1048,15 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(l.items.find((x) => x.name === "Bread").cents, 199);
     assert.equal(l.items.length, 120);
     assert.equal(l.dirty, true, "and it still says a backup copy is due");
-    assert.match(await text(p2, "#admin-status"), /^The price list is as it was before: 120 items, last changed today at \d+:\d\d [AP]M\. To have the other list again, load that backup copy again\.$/);
+    assert.match(await text(p2, "#admin-status"), /^The previous list is back: 120 items, last changed today at \d+:\d\d [AP]M\. To get the other list back, load that backup copy again\.$/);
     assert.equal(await visible(p2, "#list-undo"), false);
     await download(p2, async () => { await p2.click("#list-reset"); await yes(p2); });
     assert.equal((await stored(p2, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, cents("Bread"));
     assert.match(await text(p2, "#list-undo-text"), /^The starting list was put back today at /);
     await p2.click("#list-undo");
-    assert.match(await text(p2, "#ask-text"), /The list as it was before the starting list was put back /);
+    assert.match(await text(p2, "#ask-text"), /^The starting list was put back today at \d+:\d\d [AP]M\.\nCurrent list: /);
     await yes(p2);
-    assert.match(await text(p2, "#admin-status"), /To have the other list again, click “Put back the starting list”\.$/);
+    assert.match(await text(p2, "#admin-status"), /To get the other list back, click “Put back the starting list”\.$/);
     l = await stored(p2, "sfbdi.list.v1");
     assert.equal(l.items.find((x) => x.name === "Bread").cents, 199);
     await loadBackup(p2, backup);   // back to the backup's list for what follows
@@ -1068,11 +1071,13 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(l.changed, "2026-11-01");
     assert.equal(l.nextId, 123, "numbers already used stay used");
     assert.match(await text(p2, "#admin-status"), /^The starting list is back\./);
+    assert.equal(await p2.evaluate(() => window.scrollY), 0, "the link is under the last row: the screen goes back to the top, where the line and the Undo are");
+    assert.equal(await p2.evaluate(() => { const r = document.getElementById("list-undo").getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }), true, "the Undo is in view");
   });
   await check("a backup copy made by the first version (no other names in it) keeps the starting list's names for the same items", async () => {
     const v1 = { app: "sfb-donation-inventory", version: 1, listDate: "2026-11-01", items: LIST.map((it) => ({ id: it.id, name: it.name, type: "", group: "", cents: it.cents, store: it.store || "" })) };
     await loadBackup(p2, { name: "old.json", buffer: Buffer.from(JSON.stringify(v1)) });
-    assert.match(await text(p2, "#ask-text"), /The two lists are the same: loading changes nothing\.$/, "no “different other names”: the words were not dropped");
+    assert.match(await text(p2, "#ask-text"), /The two lists are the same\. Loading will change nothing\.$/, "no “different other names”: the words were not dropped");
     await yes(p2);
     assert.equal((await stored(p2, "sfbdi.list.v1")).items.find((x) => x.name === "Jam -small - 18 oz").also, LIST.find((x) => x.name === "Jam -small - 18 oz").also);
   });
@@ -1080,7 +1085,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await p2.click("#pw-change");
     await p2.fill("#p-old", "nope"); await p2.fill("#p-new", "second-2026"); await p2.fill("#p-new2", "second-2026");
     await p2.click("#pwd button[type=submit]");
-    assert.equal(await text(p2, "#pwd-error"), "The current password is not right.");
+    assert.equal(await text(p2, "#pwd-error"), "The current password is incorrect.");
     await p2.fill("#p-old", PASSWORD);
     await p2.click("#pwd button[type=submit]");
     assert.equal(await text(p2, "#admin-status"), "The password was changed.");
@@ -1088,7 +1093,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     if (await visible(p2, "#ask")) await no(p2);
     await p2.click("#admin-btn");
     await p2.fill("#pw", PASSWORD); await p2.click("#login-submit");
-    assert.equal(await text(p2, "#login-error"), "That password is not right.");
+    assert.equal(await text(p2, "#login-error"), "That password is incorrect. Try again.");
     await p2.fill("#pw", "second-2026"); await p2.click("#login-submit");
     assert.equal(await visible(p2, "#s-admin"), true);
   });
@@ -1096,7 +1101,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await p2.click("#guide-btn");
     assert.match(await text(p2, "#guide-text"), /If the password is forgotten[\s\S]*#reset-password/);
     const f = await text(p2, "#guide-computer");
-    assert.match(f, /Saving on this computer: works\./);
+    assert.match(f, /Saving on this computer: working\./);
     assert.match(f, /Price list: 120 items, last changed November 1, 2026\./);
     assert.match(f, /Administrator password: set \w+ \d+, \d{4}\./);
     assert.match(f, /Opened from: a file on this computer\. Version 2\.[0-9a-f]{6}\./);
@@ -1109,7 +1114,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     const [cls, n, h1, sub] = await p2.evaluate(() => window.printed);
     assert.equal(cls, "print-job");
     assert.equal(n, 120);
-    assert.equal(h1, "Strongsville Emergency Food Bank: donation price list");
+    assert.equal(h1, "Strongsville Emergency Food Bank: Donation price list");
     assert.match(sub, /^120 items · last changed November 1, 2026 · printed \w+ \d+, \d{4}$/);
     assert.equal(await p2.locator("#print-area *").count(), 0, "nothing is left behind");
     await p2.evaluate(() => window.dispatchEvent(new Event("beforeprint")));           // Ctrl+P on this screen prints the same
@@ -1143,8 +1148,8 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await p2.evaluate(() => { window.print = () => { window.printed = document.getElementById("print-area").innerText; window.dispatchEvent(new Event("afterprint")); }; });
     await p2.click("#finish-print");
     const out = await p2.evaluate(() => window.printed);
-    assert.match(out, /Strongsville Emergency Food Bank: donation/);
-    assert.match(out, /Finished .* · price list of November 1, 2026/);
+    assert.match(out, /Strongsville Emergency Food Bank: Donation/);
+    assert.match(out, /Finished .* · price list dated November 1, 2026/);
     assert.match(out, /Donation total\s*3\s*\$3\.81$/);
     assert.equal(await p2.locator("#print-area *").count(), 0);
   });
@@ -1164,10 +1169,10 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await p2.click("#admin-btn");
     assert.equal(await text(p2, "#login-title"), "Choose the administrator password");
     assert.equal(await visible(p2, "#login-first"), false, "not the notice that the saved list is missing: it is not");
-    assert.equal(await text(p2, "#login-lead"), "The administrator password was cleared. The price list on this computer is kept. Choose the new password now and keep it somewhere safe.");
+    assert.equal(await text(p2, "#login-lead"), "The administrator password was cleared. The price list was kept. Choose a new password and keep it somewhere safe.");
     await p2.fill("#pw", "reset-password"); await p2.fill("#pw2", "reset-password");
     await p2.click("#login-submit");
-    assert.equal(await text(p2, "#login-error"), "Those words clear a forgotten password, so they cannot be the password. Choose another.");
+    assert.equal(await text(p2, "#login-error"), "Those words are used to clear a forgotten password. Choose a different password.");
   });
   await check("the password gone under an open price list (the browser's data cleared): the list closes and says why", async () => {
     await p2.fill("#pw", "third-2026"); await p2.fill("#pw2", "third-2026");
@@ -1177,8 +1182,8 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await p2.evaluate(() => { localStorage.clear(); window.dispatchEvent(new Event("focus")); });
     assert.equal(await visible(p2, "#s-home"), true);
     assert.equal(await visible(p2, "#edit"), false);
-    assert.equal(await text(p2, "#home-note"), "The price list was closed: the administrator password is no longer saved on this computer.");
-    assert.match(await text(p2, "#setup-notice"), /^Set-up is not finished on this computer/);
+    assert.equal(await text(p2, "#home-note"), "The price list was closed. The administrator password is no longer saved on this computer.");
+    assert.match(await text(p2, "#setup-notice"), /^Setup is not finished on this computer/);
     assert.equal(await stored(p2, "sfbdi.list.v1"), null, "nothing was written over the emptied storage");
   });
   await ctx2.close();
@@ -1252,10 +1257,10 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(await visible(a, "#setup-notice"), false);
     await a.evaluate(() => localStorage.clear());
     await a.reload();
-    assert.match(await text(a, "#setup-notice"), /^Set-up is not finished on this computer.*If the food bank already uses this app on this computer, tell an administrator before going on\.$/);
-    assert.match(await text(a, "#home-list-info"), /^120 items/);
+    assert.match(await text(a, "#setup-notice"), /^Setup is not finished on this computer.*If the food bank already uses this app on this computer, tell an administrator before continuing\.$/);
+    assert.match(await text(a, "#home-list-info"), /^Price list: 120 items/);
     await a.click("#admin-btn");
-    assert.match(await text(a, "#login-first"), /stop and tell an administrator: the saved price list and password are missing\. An administrator then chooses a password here and clicks Load a backup copy on the next screen\.$/);
+    assert.match(await text(a, "#login-first"), /the saved price list and password are missing\. Stop and tell an administrator\. To get the price list back, an administrator chooses a password here, then clicks “Load a backup copy” on the Price list screen\.$/);
     await a.click("#home-btn");
   });
   await check("a saved list that cannot be read is kept aside and said, not silently replaced; the message goes once a list is loaded", async () => {
@@ -1263,7 +1268,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await a.click("#admin-lock");
     await a.evaluate(() => localStorage.setItem("sfbdi.list.v1", "{\"items\":[{\"id\":1,\"name\":\"Broken\"}]}"));
     await a.reload();
-    assert.match(await text(a, "#warning"), /^The price list saved on this computer could not be read, so the starting list of November 1, 2026 is shown\./);
+    assert.match(await text(a, "#warning"), /^The price list saved on this computer could not be read\. The starting list dated November 1, 2026, is shown instead\./);
     assert.equal(await a.evaluate(() => localStorage.getItem("sfbdi.list.damaged")), "{\"items\":[{\"id\":1,\"name\":\"Broken\"}]}");
     assert.equal(await a.evaluate(() => localStorage.getItem("sfbdi.list.v1")), "{\"items\":[{\"id\":1,\"name\":\"Broken\"}]}", "left where it was");
     await signIn(a);
@@ -1283,7 +1288,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     }, LIST);
     await a.reload();
     assert.equal(await visible(a, "#warning"), false);
-    assert.match(await text(a, "#home-list-info"), /^120 items in the price list · last changed December 1, 2026$/);
+    assert.match(await text(a, "#home-list-info"), /^Price list: 120 items · last changed December 1, 2026$/);
     assert.match(await text(a, "#resume-info"), /^2 items, \$19\.98/);
     await a.click("#resume-btn");
     await a.fill("#q", "jif");
@@ -1294,7 +1299,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   await check("Help: the steps, and whether this computer is keeping what is saved", async () => {
     await a.click("#help-btn");
     assert.match(await text(a, "#s-help"), /Click Start Donation\./);
-    assert.match(await text(a, "#help-computer"), /Saving on this computer: works\./);
+    assert.match(await text(a, "#help-computer"), /Saving on this computer: working\./);
     assert.match(await text(a, "#help-computer"), /Last backup copy: never\./);
     assert.doesNotMatch(await text(a, "#s-help"), /reset-password/i, "how to clear the password is not told to everyone");
     await a.click("#help-back");
@@ -1339,7 +1344,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await page.click("#finish-btn");
     assert.equal(await text(page, "#finish-total"), money(5 * cents("Corn - 15 oz can")));
     await page.click("#home-btn"); await page.click("#help-btn");
-    assert.match(await text(page, "#help-computer"), /Saving on this computer: DOES NOT WORK/);
+    assert.match(await text(page, "#help-computer"), /Saving on this computer: not working\./);
   });
   await ctx.close();
 }

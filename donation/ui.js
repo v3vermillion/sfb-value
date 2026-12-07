@@ -35,7 +35,7 @@
   let seen = null;             // what storage held when this window last read or wrote it (see reread)
   function storageFailed() {
     storageOk = false;
-    warn("storage", "This browser is not saving anything: the donation and any change to the price list are lost when this window is closed. Tell an administrator.");
+    warn("storage", "This browser is not saving anything. The donation and any changes to the price list will be lost when this window is closed. Tell an administrator.");
   }
   function rawGet(key) {
     if (!unsaved.has(key)) { try { return localStorage.getItem(key); } catch (e) { storageFailed(); } }
@@ -83,7 +83,8 @@
     if (days === 1) return "yesterday at " + t;
     return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) + " at " + t;
   }
-  const items = (n) => n.toLocaleString("en-US") + (n === 1 ? " item" : " items");
+  const num = (n) => n.toLocaleString("en-US");                 // 1,200: a quantity or a count, as it is shown
+  const items = (n) => num(n) + (n === 1 ? " item" : " items");
 
   // ---- state ----
   const original = JSON.parse($("default-list").textContent);
@@ -97,7 +98,7 @@
     if (!l) {
       listStored = false;
       if (rawGet(KEY.damaged) == null) { try { localStorage.setItem(KEY.damaged, text); } catch (e) { /* kept where it is */ } }
-      warn("damaged", "The price list saved on this computer could not be read, so the starting list of " + longDate(original.listDate) + " is shown. Tell an administrator: the unreadable copy was kept, and a backup copy can be loaded.");
+      warn("damaged", "The price list saved on this computer could not be read. The starting list dated " + longDate(original.listDate) + ", is shown instead. Tell an administrator. A backup copy can be loaded. The unreadable list was kept.");
       return startingList();
     }
     listStored = true;
@@ -213,8 +214,8 @@
     note.hidden = !!auth;
     if (!auth) {
       note.textContent = listStored
-        ? "No administrator password is set on this computer. An administrator should open the price list and choose one."
-        : "Set-up is not finished on this computer: no administrator password has been chosen, and this is the starting price list of " + longDate(original.listDate) + ", without any later price changes. If the food bank already uses this app on this computer, tell an administrator before going on.";
+        ? "No administrator password is set on this computer. An administrator needs to open the price list and choose one."
+        : "Setup is not finished on this computer. No administrator password is set. The price list is the starting list dated " + longDate(original.listDate) + ", with no later changes. If the food bank already uses this app on this computer, tell an administrator before continuing.";
     }
     $("home-note").hidden = !homeNote;
     $("home-note").textContent = homeNote;
@@ -225,7 +226,7 @@
     const d = lastDone();
     $("home-last").hidden = !(d && d.lines.length);
     if (d && d.lines.length) $("home-last-text").textContent = "Last donation: " + C.formatMoney(C.donationTotal(d.lines)) + (d.finished ? ", finished " + when(d.finished) : "") + ".";
-    $("home-list-info").textContent = items(list.items.length) + " in the price list · last changed " + longDate(list.changed);
+    $("home-list-info").textContent = "Price list: " + items(list.items.length) + " · last changed " + longDate(list.changed);
     $("home-version").textContent = VERSION ? "Version " + VERSION : "";
   }
   function startFresh() {
@@ -241,8 +242,8 @@
     reread();
     if (inProgress() && !(await ask({
       title: "Start a new donation?",
-      text: "A donation of " + C.formatMoney(C.donationTotal(don.lines)) + " (" + items(C.donationCount(don.lines)) + ") was not finished. Starting a new one erases what was entered for it.",
-      yes: "Yes, start new", no: "No, keep it", danger: true }))) return;
+      text: "The donation in progress (" + items(C.donationCount(don.lines)) + ", " + C.formatMoney(C.donationTotal(don.lines)) + ") will be erased.",
+      yes: "Yes, start a new one", no: "No, keep it", danger: true }))) return;
     startFresh();
   });
   $("resume-btn").addEventListener("click", () => { reread(); if (inProgress()) show("donation"); else renderHome(); });
@@ -299,28 +300,28 @@
     if (!list.items.length) { note("The price list is empty. An administrator can add items."); active = -1; markActive(); return; }
     const r = C.search(list.items, typed);
     const sure = r.starts.length + r.others.length;
-    if (r.digits) note("That looks like a quantity. Choose the product first, then type how many.", true);
-    if (r.count) note("“" + r.count + "” was not used to find the product. Choose the product first, then type how many.", true);
+    if (r.digits) note("That looks like a quantity. Choose the product first, then type the quantity.", true);
+    if (r.count) note("“" + r.count + "” was not used to find the product. Choose the product first, then type the quantity.", true);
     if (r.starts.length) rows(r.starts);
-    if (r.others.length) { note(r.starts.length ? "Other products that match" : "No product begins with “" + said + "”. Products that match:"); rows(r.others); }
+    if (r.others.length) { note(r.starts.length ? "Other matching products:" : "No product begins with “" + said + "”. Matching products:"); rows(r.others); }
     if (!sure && r.fixes.length) {
       // Corrections are offered, never assumed: all of them stay in view at the top, and none is a chosen product.
       note("No product matches “" + said + "”. Did you mean:", true);
       if (r.fixes.length === 1) onlyFix = r.fixes[0].text;
       const bar = box.appendChild(el("div", { class: "fixes" }));
       for (const f of r.fixes) {
-        bar.appendChild(el("button", { type: "button", class: "fix", tabindex: "-1", "data-fix": f.text }, [el("span", { class: "fix-text", text: f.text }), el("span", { class: "fix-hint", text: onlyFix ? "press Enter or click" : "click to use it" })]));
+        bar.appendChild(el("button", { type: "button", class: "fix", tabindex: "-1", "data-fix": f.text }, [el("span", { class: "fix-text", text: f.text }), el("span", { class: "fix-hint", text: onlyFix ? "Press Enter or click" : "Click to use it" })]));
       }
       for (const f of r.fixes) { note("Products for “" + f.text + "”:"); rows(f.items); }
     } else if (!sure && r.closest.length) {
       // No product has everything that was typed (a brand, a flavour, a packing word): the products for the rest are
       // offered, and the screen says for which words. It never says a word "is not in the price list": it may be, elsewhere.
-      note("No product has all the words of “" + said + "”. Products for " + (r.rest && r.rest !== said ? "“" + r.rest + "”:" : "some of the words:"), true);
+      note("No product matches all the words in “" + said + "”. Products for " + (r.rest && r.rest !== said ? "“" + r.rest + "”:" : "some of the words:"), true);
       rows(r.closest);
     } else if (!sure && !r.digits) {
       if (r.allOther) note("“" + said + "” is not on the price list.", true);       // the entry as typed, never word by word ("cream", "cheese")
       else if (r.unlisted.length) note(quoted(r.unlisted) + (r.unlisted.length > 1 ? " are" : " is") + " not on the price list.", true);
-      else note("Nothing in the price list matches “" + said + "” so far. Keep typing, check the spelling, or type what the product is (“green beans”), not the brand.");
+      else note("No product matches “" + said + "” yet. Keep typing, check the spelling, or type what the product is (“green beans”), not its brand.");
       note("If the product is not on the price list, ask an administrator what to do.");
     }
     // Enter alone chooses a product only when there is no choice to make: exactly one product begins with what was
@@ -329,9 +330,9 @@
     const single = Boolean(said) && !r.digits && !noAuto && r.starts.length === 1 && shown.length === 1;
     if (active >= shown.length) active = -1;
     if (active < 0 && single) active = 0;
-    $("q-help").textContent = !shown.length ? "Type the name of the product."
+    $("q-help").textContent = !shown.length ? "Type the product name."
       : active === 0 && single ? "Press Enter or click to choose this product."
-      : "Click the product, or press ↓ to mark it, then Enter.";
+      : "Click the product, or press ↓ to highlight it, then Enter.";
     $("q-help").classList.remove("nudge");
     markActive();
     fitResults();
@@ -346,7 +347,7 @@
   function showHave() {
     const have = picked && don ? C.findLine(don.lines, picked) : null;
     $("pick-have").hidden = !have;
-    if (have) $("pick-have").textContent = "Already in this donation: " + have.qty + ". What you enter is added to it.";
+    if (have) $("pick-have").textContent = "Already in this donation: " + num(have.qty) + ". The quantity you type will be added to it.";
   }
   function pick(it) {
     if (!it || !don) return;
@@ -423,7 +424,7 @@
   $("qty").addEventListener("input", () => {
     toTop();
     const v = $("qty").value, digits = v.replace(/\D/g, "");
-    if (digits !== v) { $("qty").value = digits; $("qty-error").textContent = "Numbers only. Type how many, for example 3."; }
+    if (digits !== v) { $("qty").value = digits; $("qty-error").textContent = "Numbers only. Type the quantity, for example 3."; }
     else $("qty-error").textContent = "";
   });
   let adding = false;
@@ -432,23 +433,23 @@
     if (!picked || !don || adding) return;
     const item = picked, text = $("qty").value.trim(), qty = C.parseQty(text);
     const retry = (message) => { $("qty-error").textContent = message; $("qty").focus(); $("qty").select(); };
-    if (qty == null) { retry(text ? "Type a whole number from 1 to 9,999." : "Type how many, for example 3."); return; }
-    if (!C.canAdd(don.lines, item, qty)) { retry("That would make more than 9,999 of this item on the donation. Type a smaller number."); return; }
+    if (qty == null) { retry(text ? "Type a whole number from 1 to 9,999." : "Type the quantity, for example 3."); return; }
+    if (!C.canAdd(don.lines, item, qty)) { retry("The limit is 9,999 of one product in a donation. Type a smaller quantity."); return; }
     if (C.needsConfirm(qty)) {
       adding = true;
-      const ok = await ask({ title: "Is " + qty + " correct?", text: "You entered a quantity of " + qty + " for " + item.name + ".", yes: "Yes, add " + qty, no: "No, change it" });
+      const ok = await ask({ title: "Is " + num(qty) + " correct?", text: "You typed a quantity of " + num(qty) + " for “" + item.name + "”.", yes: "Yes, add " + num(qty), no: "No, change it" });
       adding = false;
       if (picked !== item || !don || current !== "donation") return;
       if (!ok) { retry(""); return; }
-      if (!C.canAdd(don.lines, item, qty)) { retry("That would make more than 9,999 of this item on the donation. Type a smaller number."); return; }
+      if (!C.canAdd(don.lines, item, qty)) { retry("The limit is 9,999 of one product in a donation. Type a smaller quantity."); return; }
     }
     const had = C.findLine(don.lines, item);
     const money = C.formatMoney(item.cents * qty);
     if (!don.lines.length) don.listDate = list.changed;         // the first product: this is the list the donation is priced from
     else if (don.listDate !== list.changed) don.listDate = "";  // priced from two states of the list: it is "the price list of" neither
     setLines(C.addLine(don.lines, item, qty), had
-      ? "Added " + qty + " more × " + item.name + " (" + money + "): " + had.qty + " + " + qty + " = " + (had.qty + qty) + " on this donation."
-      : "Added " + qty + " × " + item.name + " (" + money + ").");
+      ? "Added " + num(qty) + " × " + item.name + " (" + money + "). Now " + num(had.qty + qty) + " in this donation."
+      : "Added " + num(qty) + " × " + item.name + " (" + money + ").");
     backToSearch(false);
   });
   $("undo-btn").addEventListener("click", () => {
@@ -459,7 +460,7 @@
     don.changed = nowISO();
     saveDon();
     renderLines();
-    say("Taken back: the donation is as it was before.");
+    say("Last change undone.");
     showHave();
     focusBox();
   });
@@ -476,13 +477,14 @@
       box.appendChild(el("li", null, [
         el("div", { class: "line-name", text: l.name }),
         el("div", { class: "line-row" }, [
-          el("span", { class: "qty-ctl" }, [minus, el("span", { class: "line-qty", text: String(l.qty) }), plus]),
+          el("span", { class: "qty-ctl" }, [minus, el("span", { class: "line-qty", text: num(l.qty) }), plus]),
           el("span", { class: "line-math" }, ["× " + C.formatMoney(l.cents) + " = ", el("b", { text: C.formatMoney(C.lineTotal(l)) })]),
           el("button", { type: "button", class: "secondary", "data-act": "remove", "data-key": String(l.key), "aria-label": "Remove " + l.name, text: "Remove" }),
         ]),
       ]));
     }
     $("lines-empty").hidden = !!lines.length;
+    $("cancel-btn").hidden = !lines.length;                    // nothing to erase yet: Home leaves an empty donation
     $("running-total").textContent = C.formatMoney(C.donationTotal(lines));
     const n = C.donationCount(lines);
     $("running-count").textContent = n ? items(n) : "";
@@ -497,9 +499,9 @@
     if (!b || !don) return;
     const key = Number(b.getAttribute("data-key")), l = don.lines.find((x) => x.key === key), act = b.getAttribute("data-act");
     if (!l) return;
-    if (act === "remove") setLines(C.removeLine(don.lines, key), "Removed " + l.qty + " × " + l.name + ".");
-    else if (act === "plus" && l.qty < C.MAX_QTY) setLines(C.setLineQty(don.lines, key, l.qty + 1), l.name + ": now " + (l.qty + 1) + ".");
-    else if (act === "minus" && l.qty > 1) setLines(C.setLineQty(don.lines, key, l.qty - 1), l.name + ": now " + (l.qty - 1) + ".");
+    if (act === "remove") setLines(C.removeLine(don.lines, key), "Removed " + num(l.qty) + " × " + l.name + ".");
+    else if (act === "plus" && l.qty < C.MAX_QTY) setLines(C.setLineQty(don.lines, key, l.qty + 1), l.name + ": now " + num(l.qty + 1) + ".");
+    else if (act === "minus" && l.qty > 1) setLines(C.setLineQty(don.lines, key, l.qty - 1), l.name + ": now " + num(l.qty - 1) + ".");
     else return;
     showHave();
     if (e.detail === 0) {              // pressed with the keyboard: stay on the same button
@@ -512,27 +514,27 @@
   function pendingOk(verb) {
     if (!picked || current !== "donation") return Promise.resolve(true);
     const typed = $("qty").value.trim();
-    return ask({ title: verb + " without “" + picked.name + "”?", text: "It was chosen but not added: " + (typed ? "“" + typed + "” was typed as the quantity, but Add was not pressed." : "no quantity was entered for it."),
+    return ask({ title: verb + " without “" + picked.name + "”?", text: "This product was chosen but not added to the donation. " + (typed ? "The quantity “" + typed + "” was typed, but “Add” was not clicked." : "No quantity was typed."),
       yes: "Yes, " + verb.toLowerCase() + " without it", no: "No, go back to it" });
   }
   $("cancel-btn").addEventListener("click", async () => {
     if (!don) { show("home"); return; }
     if (don.lines.length && !(await ask({
-      title: "Erase everything entered for this donation?",
-      text: "The " + items(C.donationCount(don.lines)) + " (" + C.formatMoney(C.donationTotal(don.lines)) + ") entered so far will be removed from the screen and not counted.",
-      yes: "Yes, erase it", no: "No, keep it", danger: true }))) { focusBox(); return; }
+      title: "Erase all entries?",
+      text: "This donation’s " + items(C.donationCount(don.lines)) + " (" + C.formatMoney(C.donationTotal(don.lines)) + ") will be erased.\nThis cannot be undone.",
+      yes: "Yes, erase them", no: "No, keep them", danger: true }))) { focusBox(); return; }
     const had = don.lines.length;
     don = null; saveDon();
     undo = null; say("");
     show("home");
-    if (had) { homeNote = "Everything entered for that donation was erased."; renderHome(); }
+    if (had) { homeNote = "All entries for that donation were erased."; renderHome(); }
   });
   $("finish-btn").addEventListener("click", async () => {
     if (!don) { show("home"); return; }
     if (!(await pendingOk("Finish"))) { $("qty").focus(); return; }
     if (!don || current !== "donation") return;
     if (!don.lines.length) {
-      if (await ask({ title: "Nothing was added", text: "End this donation with no items?", yes: "Yes, end it", no: "No, keep going" })) { don = null; saveDon(); show("home"); }
+      if (await ask({ title: "End this donation?", text: "Nothing was added to it.", yes: "Yes, end it", no: "No, keep going" })) { don = null; saveDon(); show("home"); }
       else focusBox();
       return;
     }
@@ -552,11 +554,11 @@
     $("finish-count").textContent = items(C.donationCount(d.lines));
     $("finish-record").textContent = viewLast ? "This donation was finished earlier. Record its total only if it is not in the donation log yet." : "Record this total in the donation log.";
     $("again-btn").hidden = viewLast;
-    $("finish-back").textContent = viewLast ? "← Back to the donation in progress" : "← Go back to this donation";
+    $("finish-back").textContent = viewLast ? "← Back to the donation in progress" : "← Back to this donation";
     const body = $("finish-lines").tBodies[0];
     body.textContent = "";
-    for (const l of d.lines) body.appendChild(el("tr", null, [el("td", { text: l.name }), el("td", { class: "num", text: String(l.qty) }), el("td", { class: "num", text: C.formatMoney(l.cents) }), el("td", { class: "num", text: C.formatMoney(C.lineTotal(l)) })]));
-    $("finish-list").textContent = [d.finished ? "Finished " + when(d.finished) : "", d.listDate ? "price list of " + longDate(d.listDate) : ""].filter(Boolean).join(" · ");
+    for (const l of d.lines) body.appendChild(el("tr", null, [el("td", { text: l.name }), el("td", { class: "num", text: num(l.qty) }), el("td", { class: "num", text: C.formatMoney(l.cents) }), el("td", { class: "num", text: C.formatMoney(C.lineTotal(l)) })]));
+    $("finish-list").textContent = [d.finished ? "Finished " + when(d.finished) : "", d.listDate ? "price list dated " + longDate(d.listDate) : ""].filter(Boolean).join(" · ");
   }
   $("finish-back").addEventListener("click", () => {
     if (viewLast) { viewLast = false; show(inProgress() ? "donation" : "home"); return; }
@@ -577,7 +579,7 @@
     const job = printJob || { admin: "list", guide: "guide", finish: "donation", donation: "donation" }[current] || "";
     const head = (title, sub) => { area.appendChild(el("h1", { text: "Strongsville Emergency Food Bank: " + title })); area.appendChild(el("p", { text: sub })); };
     if (job === "list" && unlocked) {
-      head("donation price list", items(list.items.length) + " · last changed " + longDate(list.changed) + " · printed " + longDate(today()));
+      head("Donation price list", items(list.items.length) + " · last changed " + longDate(list.changed) + " · printed " + longDate(today()));
       area.appendChild(el("div", { class: "plist" }, C.sortItems(list.items).map((it) => el("div", { class: "prow" }, [el("span", { text: it.name }), el("span", { class: "num", text: C.formatMoney(it.cents) })]))));
     } else if (job === "guide" && unlocked) {
       area.appendChild($("guide-text").cloneNode(true));
@@ -585,12 +587,12 @@
     } else if (job === "donation") {
       const d = current === "finish" && viewLast ? last : don;
       if (d && d.lines.length) {
-        head(d.finished ? "donation" : "donation in progress", [d.finished ? "Finished " + new Date(d.finished).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) : "Not finished · printed " + new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }), d.listDate ? "price list of " + longDate(d.listDate) : ""].filter(Boolean).join(" · "));
+        head(d.finished ? "Donation" : "Donation in progress", [d.finished ? "Finished " + new Date(d.finished).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) : "Not finished · printed " + new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }), d.listDate ? "price list dated " + longDate(d.listDate) : ""].filter(Boolean).join(" · "));
         const cell = (tag, text, num) => el(tag, num ? { class: "num", text } : { text });
         area.appendChild(el("table", null, [
-          el("thead", null, [el("tr", null, [cell("th", "Item"), cell("th", "Qty", 1), cell("th", "Each", 1), cell("th", "Total", 1)])]),
-          el("tbody", null, d.lines.map((l) => el("tr", null, [cell("td", l.name), cell("td", String(l.qty), 1), cell("td", C.formatMoney(l.cents), 1), cell("td", C.formatMoney(C.lineTotal(l)), 1)]))),
-          el("tfoot", null, [el("tr", null, [cell("td", "Donation total"), cell("td", String(C.donationCount(d.lines)), 1), cell("td", ""), cell("td", C.formatMoney(C.donationTotal(d.lines)), 1)])]),
+          el("thead", null, [el("tr", null, [cell("th", "Product"), cell("th", "Quantity", 1), cell("th", "Each", 1), cell("th", "Total", 1)])]),
+          el("tbody", null, d.lines.map((l) => el("tr", null, [cell("td", l.name), cell("td", num(l.qty), 1), cell("td", C.formatMoney(l.cents), 1), cell("td", C.formatMoney(C.lineTotal(l)), 1)]))),
+          el("tfoot", null, [el("tr", null, [cell("td", "Donation total"), cell("td", num(C.donationCount(d.lines)), 1), cell("td", ""), cell("td", C.formatMoney(C.donationTotal(d.lines)), 1)])]),
         ]));
       }
     }
@@ -600,15 +602,15 @@
   window.addEventListener("afterprint", () => { printJob = ""; $("print-area").textContent = ""; document.body.classList.remove("print-job"); });
   function printNow(job) { printJob = job; fillPrint(); window.print(); }
 
-  // ---- this computer (Help, and the administrators' instructions) ----
+  // ---- this computer (Help, and the administrator instructions) ----
   function facts(box) {
     const ua = navigator.userAgent, auth = load(KEY.auth);
     const browser = /Edg\//.test(ua) ? "Microsoft Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Google Chrome" : /Safari\//.test(ua) ? "Safari" : "another browser";
     const lines = [
       "Browser: " + browser + ".",
-      "Saving on this computer: " + (storageOk ? "works." : "DOES NOT WORK. Nothing is kept when this window is closed."),
-      "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the starting list; nothing is saved on this computer yet."),
-      "Last backup copy: " + (list.backup ? when(list.backup) + (list.dirty ? ", and the list was changed since." : ".") : "never."),
+      "Saving on this computer: " + (storageOk ? "working." : "not working. Nothing is kept when this window is closed."),
+      "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the starting list. Nothing is saved on this computer yet."),
+      "Last backup copy: " + (list.backup ? new Date(list.backup).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) + (list.dirty ? ". The list has changed since then." : ".") : "never."),
       "Administrator password: " + (auth ? (auth.set ? "set " + longDate(auth.set) + "." : "set.") : "not set."),
       "Opened from: " + (location.protocol === "file:" ? "a file on this computer." : "a web address.") + (VERSION ? " Version " + VERSION + "." : ""),
     ];
@@ -621,12 +623,12 @@
   function renderLogin() {
     const first = !load(KEY.auth);
     $("login-title").textContent = first ? "Choose the administrator password" : "Administrator";
-    $("login-lead").textContent = !first ? "Enter the administrator password to change or print the price list."
-      : listStored ? "The administrator password was cleared. The price list on this computer is kept. Choose the new password now and keep it somewhere safe."
+    $("login-lead").textContent = !first ? "Type the administrator password to change or print the price list."
+      : listStored ? "The administrator password was cleared. The price list was kept. Choose a new password and keep it somewhere safe."
       : "The price list can only be changed with this password. Choose one now and keep it somewhere safe.";
     $("login-first").hidden = !first || listStored;              // "the saved list is missing" is said only when it is
     $("pw2-wrap").hidden = !first;
-    $("login-submit").textContent = first ? "Save the password and open the price list" : "Open the price list";
+    $("login-submit").textContent = first ? "Save password" : "Open the price list";
     $("login-forgot").hidden = first;
     $("pw").value = ""; $("pw2").value = ""; $("login-error").textContent = "";
     $("pw").focus();
@@ -651,11 +653,12 @@
       if (!$("pw2-wrap").hidden) { renderLogin(); return; }      // a password was chosen in another window meanwhile
       if (C.isResetText(pw)) { $("pw").value = ""; askReset(); return; }   // the forgotten-password words, typed where the password goes
       const wait = Math.ceil((lockedUntil - Date.now()) / 1000);
-      if (wait > 0) { $("login-error").textContent = "Too many wrong tries. Wait " + wait + " seconds."; return; }
+      if (wait > 0) { $("login-error").textContent = "Too many incorrect passwords. Try again in " + wait + (wait === 1 ? " second." : " seconds."); return; }
       if (!C.checkPassword(pw, auth)) {
         wrong++;
-        if (wrong >= 5) { lockedUntil = Date.now() + 30000; wrong = 0; }
-        $("login-error").textContent = "That password is not right.";
+        const locked = wrong >= 5;                              // the fifth in a row starts the wait, and the message says so
+        if (locked) { lockedUntil = Date.now() + 30000; wrong = 0; }
+        $("login-error").textContent = locked ? "That password is incorrect. Try again in 30 seconds." : "That password is incorrect. Try again.";
         $("pw").value = ""; $("pw").focus();
         return;
       }
@@ -684,7 +687,7 @@
     }
     if (!found.length) body.appendChild(el("tr", null, [el("td", { colspan: "5", text: list.items.length ? "No item matches." : "The price list is empty." })]));
     $("admin-info").textContent = items(list.items.length) + " · last changed " + longDate(list.changed) + " · last backup copy: " + (list.backup ? when(list.backup) : "never")
-      + " · password set " + (auth && auth.set ? longDate(auth.set) : "before this version");
+      + " · password set " + (auth && auth.set ? longDate(auth.set) : "(date not recorded)");
     $("admin-backup").hidden = !list.dirty;
     const was = readBefore(), kept = was ? load(KEY.before) || {} : {};
     $("list-undo-row").hidden = !was;
@@ -721,7 +724,7 @@
     $("e-name-error").textContent = (v.errors && v.errors.name) || "";
     $("e-price-error").textContent = (v.errors && v.errors.price) || "";
     if (v.errors) { $(v.errors.name ? "e-name" : "e-price").focus(); return; }
-    if (editingId !== -1 && !list.items.some((it) => it.id === editingId)) { $("e-name-error").textContent = "This item is no longer in the list (it was deleted in another window). Press Cancel."; return; }
+    if (editingId !== -1 && !list.items.some((it) => it.id === editingId)) { $("e-name-error").textContent = "This item was deleted in another window. Click “Cancel”."; return; }
     const price = C.formatMoney(v.item.cents), old = list.items.find((it) => it.id === editingId);
     if (old && old.name === v.item.name && old.cents === v.item.cents && (old.store || "") === v.item.store && (old.also || "") === v.item.also) {
       $("edit").close();                                // nothing differs: the list keeps its date, its backup state and its Undo
@@ -729,7 +732,7 @@
       return;
     }
     const names = v.item.also ? v.item.also.split(", ") : [];
-    const found = names.length ? " Also found by " + (names.length === 1 ? "1 name: " : names.length + " names: ") + names.join(" · ") + "." : "";
+    const found = names.length ? " " + (names.length === 1 ? "1 other name: " : names.length + " other names: ") + names.join(" · ") + "." : "";
     if (C.priceNeedsConfirm(v.item.cents)) {
       saving = true;
       const ok = await ask({ title: "Is " + price + " each correct?", text: v.item.cents === 0 ? "At $0.00 the item adds nothing to a donation’s total." : "That is more than $25.00 for one “" + v.item.name + "”.", yes: "Yes, save it", no: "No, change it" });
@@ -741,10 +744,10 @@
       const id = C.nextId(list.items, list.nextId);
       list.items.push(Object.assign({ id }, v.item));
       list.nextId = id + 1;
-      said("Added " + v.item.name + " at " + price + "." + found);
+      said("Added “" + v.item.name + "” at " + price + "." + found);
     } else {
       list.items = list.items.map((it) => (it.id === editingId ? Object.assign({ id: it.id }, v.item) : it));
-      said("Saved " + v.item.name + " at " + price + "." + found);
+      said("Saved “" + v.item.name + "” at " + price + "." + found);
     }
     saveList();
     $("edit").close();
@@ -756,7 +759,7 @@
     const id = Number(b.getAttribute("data-id")), it = list.items.find((x) => x.id === id);
     if (!it) return;
     if (b.getAttribute("data-act") === "edit") { openEdit(it); return; }
-    if (!(await ask({ title: "Delete this item?", text: it.name + " (" + C.formatMoney(it.cents) + ") is removed from the price list.", yes: "Yes, delete it", no: "No, keep it", danger: true }))) return;
+    if (!(await ask({ title: "Delete this item?", text: "“" + it.name + "” (" + C.formatMoney(it.cents) + ") will be deleted from the price list.", yes: "Yes, delete it", no: "No, keep it", danger: true }))) return;
     if (!unlocked) return;
     reread();
     if (!unlocked) return;
@@ -764,7 +767,7 @@
     list.items = list.items.filter((x) => x.id !== id);
     saveList();
     renderAdmin();
-    said("Deleted " + it.name + ".");
+    said("Deleted “" + it.name + "”.");
   });
 
   function download(name, text, type) {
@@ -773,7 +776,7 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
-  const AWAY = "Now email that file to yourself or copy it to a USB stick: a copy that stays on this computer does not help if the computer breaks.";
+  const AWAY = "Now email the file to yourself or copy it to a USB drive. A copy kept only on this computer is lost if the computer breaks.";
   function saveBackup() {
     const d = new Date();                // the time is in the name, so two copies of one day can be told apart
     download("SEFB-price-list-backup-" + today() + "-" + p2(d.getHours()) + p2(d.getMinutes()) + ".json", C.makeBackup(list.items, list.changed, list.nextId, list.stamp), "application/json");
@@ -785,7 +788,7 @@
   $("list-csv").addEventListener("click", () => {
     if (!unlocked) return;
     download("SEFB-price-list-" + today() + ".csv", "﻿" + C.toCSV(list.items), "text/csv");
-    said("Made an Excel copy in the Downloads folder. It is for reading only: it is not a backup and cannot be loaded back.");
+    said("Made an Excel copy in the Downloads folder. It is for reading only and cannot be loaded as a backup copy.");
   });
   $("list-backup").addEventListener("click", () => { if (!unlocked) return; reread(); if (!unlocked) return; saveBackup(); renderAdmin(); said("Saved a backup copy in the Downloads folder. " + AWAY); });
   $("list-restore").addEventListener("click", () => { if (unlocked) { $("restore-file").value = ""; $("restore-file").click(); } });
@@ -799,7 +802,7 @@
       if (r.error) { said(r.error); return; }
       reread();
       if (!unlocked) return;
-      if (r.noWords) {                                  // a copy made before "Also found by" existed: an item of the starting list keeps the starting words
+      if (r.noWords) {                                  // a copy made before "Other names" existed: an item of the starting list keeps the starting words
         const seed = new Map(original.items.map((it) => [it.id, it]));
         for (const it of r.items) { const o = seed.get(it.id); if (o && C.norm(o.name) === C.norm(it.name)) it.also = o.also || ""; }
       }
@@ -808,15 +811,15 @@
       const parts = [];
       if (diff.price) parts.push(items(diff.price) + " with a different price");
       if (diff.onlyB) parts.push(items(diff.onlyB) + " only in the backup copy");
-      if (diff.onlyA) parts.push(items(diff.onlyA) + " only on this computer (" + (diff.onlyA === 1 ? "it" : "they") + " will be removed)");
+      if (diff.onlyA) parts.push(items(diff.onlyA) + " only on the current list (" + (diff.onlyA === 1 ? "it" : "they") + " will be removed)");
       if (diff.other) parts.push(items(diff.other) + " with a different store or other names");
       // the time of day is given when both are known: two copies of one day are otherwise told apart by nothing
       const both = r.listStamp && list.stamp, changed = (stamp, date) => (both ? when(stamp) : longDate(date));
-      const text = "The backup copy: " + items(r.items.length) + (r.listDate ? ", last changed " + changed(r.listStamp, r.listDate) : "") + ".\n"
-        + "On this computer: " + items(list.items.length) + ", last changed " + changed(list.stamp, list.changed) + ".\n"
-        + (parts.length ? "The backup copy differs: " + parts.join("; ") + "." : "The two lists are the same: loading changes nothing.")
-        + (older && parts.length ? "\nThis backup copy is OLDER than the list on this computer: loading it undoes the changes made since." : "");
-      if (!(await ask({ title: older && parts.length ? "Load this OLDER backup copy?" : "Load this backup copy?", text, yes: "Yes, replace the list", no: "No, keep the list", danger: true }))) return;
+      const text = (older && parts.length ? "This backup copy is older than the current list. Loading it will undo the changes made since.\n" : "")
+        + "Backup copy: " + items(r.items.length) + (r.listDate ? ", last changed " + changed(r.listStamp, r.listDate) : "") + ".\n"
+        + "Current list: " + items(list.items.length) + ", last changed " + changed(list.stamp, list.changed) + ".\n"
+        + (parts.length ? "Differences: " + parts.join("; ") + "." : "The two lists are the same. Loading will change nothing.");
+      if (!(await ask({ title: older && parts.length ? "Load this older backup copy?" : "Load this backup copy?", text, yes: "Yes, replace the list", no: "No, keep the list", danger: true }))) return;
       if (!unlocked) return;
       reread();
       if (!unlocked) return;
@@ -829,14 +832,14 @@
       list.dirty = false;
       save(KEY.list, list); listStored = true;
       renderAdmin();
-      said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + ". If it was the wrong copy, use “Undo: bring back the list as it was” below.");
+      said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + ". If this is the wrong copy, click “Undo” below.");
     };
     reader.onerror = () => said("That file could not be read.");
     reader.readAsText(f);
   });
   $("list-reset").addEventListener("click", async () => {
     if (!unlocked) return;
-    if (!(await ask({ title: "Put back the starting list?", text: "The price list becomes the one of " + longDate(original.listDate) + " again: every change made since is replaced. A backup copy of the list as it is now is saved in the Downloads folder first.", yes: "Yes, put it back", no: "No, keep the list", danger: true }))) return;
+    if (!(await ask({ title: "Put back the starting list?", text: "The starting list dated " + longDate(original.listDate) + ", will replace the current list. Every change made since then will be removed.\nA backup copy of the current list will be saved in the Downloads folder first.", yes: "Yes, put it back", no: "No, keep the list", danger: true }))) return;
     if (!unlocked) return;
     reread();
     if (!unlocked) return;
@@ -850,7 +853,8 @@
     list.dirty = false;
     save(KEY.list, list); listStored = true;
     renderAdmin();
-    said("The starting list is back. The list as it was is in the Downloads folder as a backup copy.");
+    said("The starting list is back. A backup copy of the previous list is in the Downloads folder.");
+    window.scrollTo(0, 0);                                     // the link is under the last row: show the line above and the Undo beside it
   });
   /** "121 items, last changed today at 3:42 PM" (the time of day when the list has one, otherwise the day). */
   const listFacts = (l) => items(l.items.length) + ", last changed " + (l.stamp ? when(l.stamp) : longDate(l.changed));
@@ -862,16 +866,17 @@
     if (!was) { renderAdmin(); return; }
     const diff = C.listDiff(list.items, was.items), parts = [];
     if (diff.price) parts.push(items(diff.price) + " with a different price");
-    if (diff.onlyB) parts.push(items(diff.onlyB) + " only in the list as it was");
-    if (diff.onlyA) parts.push(items(diff.onlyA) + " only in the list now (" + (diff.onlyA === 1 ? "it" : "they") + " will be removed)");
+    if (diff.onlyB) parts.push(items(diff.onlyB) + " only on the previous list");
+    if (diff.onlyA) parts.push(items(diff.onlyA) + " only on the current list (" + (diff.onlyA === 1 ? "it" : "they") + " will be removed)");
     if (diff.other) parts.push(items(diff.other) + " with a different store or other names");
-    const how = kept.how === "load" ? "a backup copy was loaded" : kept.how === "reset" ? "the starting list was put back" : "it was replaced";
+    const how = kept.how === "load" ? "A backup copy was loaded" : kept.how === "reset" ? "The starting list was put back" : "The whole list was replaced";
     const again = kept.how === "load" ? "load that backup copy again" : kept.how === "reset" ? "click “Put back the starting list”" : "load a backup copy";
-    const text = "The list now: " + listFacts(list) + ".\n"
-      + "The list as it was before " + how + (when(kept.at) ? " (" + when(kept.at) + ")" : "") + ": " + listFacts(was) + ".\n"
-      + (parts.length ? "The list as it was differs: " + parts.join("; ") + "." : "The two lists are the same: nothing changes.")
-      + "\nTo have the list of now again afterwards, " + again + ".";
-    if (!(await ask({ title: "Bring back the list as it was?", text, yes: "Yes, bring it back", no: "No, keep the list", danger: true }))) return;
+    const text = how + (when(kept.at) ? " " + when(kept.at) : "") + ".\n"
+      + "Current list: " + listFacts(list) + ".\n"
+      + "Previous list: " + listFacts(was) + ".\n"
+      + (parts.length ? "Differences: " + parts.join("; ") + "." : "The two lists are the same. Nothing will change.")
+      + "\nTo get the current list back afterward, " + again + ".";
+    if (!(await ask({ title: "Put back the previous list?", text, yes: "Yes, put it back", no: "No, keep the current list", danger: true }))) return;
     if (!unlocked) return;
     reread();
     if (!unlocked) return;
@@ -882,15 +887,15 @@
     save(KEY.list, list); listStored = true;
     drop(KEY.before);
     renderAdmin();
-    said("The price list is as it was before: " + listFacts(list) + ". To have the other list again, " + again + ".");
+    said("The previous list is back: " + listFacts(list) + ". To get the other list back, " + again + ".");
   });
   async function leaveAdmin() {
     let note = "";
     if (unlocked && list.dirty && await ask({
       title: "Save a backup copy first?",
-      text: "The price list was changed since the last backup copy. Without one, the changes are lost if this computer breaks or its browser data is cleared.",
-      yes: "Yes, save a backup copy", no: "No, leave without one", focus: "yes" })) {
-      if (unlocked) { saveBackup(); note = "A backup copy was saved in the Downloads folder. " + AWAY; }
+      text: "The price list has changes that are not in a backup copy. Without one, they will be lost if this computer breaks or its browsing data is cleared.",
+      yes: "Yes, save one", no: "No, leave without one", focus: "yes" })) {
+      if (unlocked) { saveBackup(); note = "Saved a backup copy in the Downloads folder. " + AWAY; }
     }
     show("home");
     if (note) { homeNote = note; renderHome(); }
@@ -909,7 +914,7 @@
   $("pwd-form").addEventListener("submit", (e) => {
     e.preventDefault();
     if (!unlocked) return;
-    if (!C.checkPassword($("p-old").value, load(KEY.auth))) { $("pwd-error").textContent = "The current password is not right."; $("p-old").focus(); return; }
+    if (!C.checkPassword($("p-old").value, load(KEY.auth))) { $("pwd-error").textContent = "The current password is incorrect."; $("p-old").focus(); return; }
     const problem = C.passwordProblem($("p-new").value, $("p-new2").value);
     if (problem) { $("pwd-error").textContent = problem; $("p-new").focus(); return; }
     save(KEY.auth, C.makeAuth($("p-new").value, newSalt(), today()));
@@ -957,7 +962,7 @@
     if (unlocked && !load(KEY.auth)) {                  // the password is gone under an open price list: it does not stay open
       closeDialogs();
       show("home");
-      homeNote = "The price list was closed: the administrator password is no longer saved on this computer.";
+      homeNote = "The price list was closed. The administrator password is no longer saved on this computer.";
       renderHome();
     }
   }
@@ -967,7 +972,7 @@
 
   // ---- a forgotten password ----
   // #reset-password typed in the password box, or at the end of the file's address, clears the password and keeps
-  // the list (the steps are in the administrators' instructions and in the README).
+  // the list (the steps are in the administrator instructions and in the README).
   function resetAsked() {
     if (!C.isResetHash(location.hash)) return;
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }
@@ -976,10 +981,10 @@
   async function askReset() {
     closeDialogs();
     show("home");
-    if (!load(KEY.auth)) { homeNote = "No administrator password is set, so there is nothing to clear."; renderHome(); return; }
-    if (await ask({ title: "Clear the administrator password?", text: "The price list is kept. The next person to open the price list chooses a new password.", yes: "Yes, clear it", no: "No, keep it", danger: true })) {
+    if (!load(KEY.auth)) { homeNote = "There is no password to clear."; renderHome(); return; }
+    if (await ask({ title: "Clear the administrator password?", text: "The price list will be kept. The next person to open the price list will choose a new password.", yes: "Yes, clear it", no: "No, keep it", danger: true })) {
       drop(KEY.auth);
-      homeNote = "The administrator password was cleared. An administrator should open the price list now and choose a new one.";
+      homeNote = "The administrator password was cleared. The price list was kept.";
       renderHome();
     }
   }

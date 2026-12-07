@@ -170,7 +170,7 @@ test("a stored list is checked; one saved by the first version keeps working and
 
 test("spreadsheet export quotes what needs quoting and never writes a formula", () => {
   const csv = C.toCSV([{ name: 'Soup, "big"', cents: 172, store: "Walmart", also: "campbells, canned soup" }, { name: "-Dash first", cents: 100, store: "=1+1", also: "" }]);
-  assert.equal(csv, 'Description,Price,Store,Also found by\r\n\'-Dash first,1.00,\'=1+1,\r\n"Soup, ""big""",1.72,Walmart,"campbells, canned soup"\r\n');
+  assert.equal(csv, 'Description,Price,Store,Other names\r\n\'-Dash first,1.00,\'=1+1,\r\n"Soup, ""big""",1.72,Walmart,"campbells, canned soup"\r\n');
 });
 
 test("backup: what is saved loads back the same, ids and search words included; anything else is refused", () => {
