@@ -31,9 +31,12 @@ Finish stay at the top. Finish shows the total to write in the donation log; Sta
   not used ("12 oz tuna" is the 12 oz can).
 - Enter chooses a product by itself only when exactly one product begins with what was typed. Otherwise the
   volunteer clicks the product or uses the ↓ key: the app never picks between sizes.
-- A quantity over 25 must be confirmed. The last change can be undone with Undo; a line can be changed with − and +
-  or removed. A donation survives closing the window; the last finished donation can be shown again, and
-  **Print this donation** on the total screen prints its lines and total.
+- The quantity is a whole number from 1 to 9,999. What is typed stays in the box as typed: "2.5" or "-3" is refused in
+  words, never turned into 25 or 3. A quantity over 25 must be confirmed. The last change can be undone with Undo; a
+  line can be changed with − and + or removed.
+- A donation survives closing the window. The last finished donation can be shown again: while a new donation is open
+  it is only shown; from the Home screen it can be opened again and corrected, and the total screen then says which
+  total the new one replaces. **Print this donation** on the total screen prints its lines and total.
 - A second mouse click in the same place within a moment (a double-click, also a slow or unsteady one) is not acted
   on, so it never presses what the first click put under the pointer. Only − and + can be clicked again and again.
 
@@ -48,17 +51,22 @@ The screen locks itself after 10 minutes without use.
   PC loses them. The app then shows the starting list dated November 1, 2026 and says so on the Home screen.
 - So: **save a backup copy after every change and take the file off the PC** (email or USB). The app asks for it when
   the price list is left with changes not backed up. Load a backup copy describes both lists before it replaces
-  anything and says when the copy is older; one Undo (it asks first, and says how the two lists differ) puts the
-  previous list back.
+  anything and says when the copy is older; when the current list has changes that are in no backup copy, it saves one
+  first; one Undo (it asks first, and says how the two lists differ) puts the previous list back.
+- A power cut or a browser closed by force loses nothing that was on the screen: every change is written twice, and the
+  second copy is on the disk at once (a browser writes its ordinary storage up to a minute late). When the app is
+  opened again it brings back what the first copy lost. Both copies are in the same browser: clearing its data, or a
+  broken PC, still loses them.
 - The password keeps volunteers out of the price list. It is a lock on a shared PC, not protection against someone
   technical.
 - **If the password is forgotten:** open the file, click **Price list (administrators)**, type `#reset-password` in the
   Password box and press Enter. Click **Yes, clear it**, then choose a new password. The list is kept. The same words
   work in the browser's address bar: click in it (the whole address turns blue), press the End key or the right-arrow
   key once, type `#reset-password`, press Enter; if a search page opens instead, click the browser's Back arrow and try
-  again. (The steps are in the printed administrator instructions; the Price list screen shows the date the password
-  was set.)
-- A newer version: save a backup copy, then put the new file where the old one was. In Edge and Chrome the list is kept.
+  again. (The steps are in the printed administrator instructions; the Price list screen shows when the password was
+  set.)
+- A newer version: save a backup copy, then put the new file where the old one was. In Edge and Chrome the list is
+  kept; in another browser, load the backup copy.
 
 ## The starting list
 `items.json`: the 120 priced rows of the sheet's "Product list" with its "Low price" column, rounded to the cent.
@@ -71,8 +79,10 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
 - `core.js` rules (lookup, money, quantity, donation lines, list editing, backup, password) · `ui.js` screens ·
   `page.html`, `style.css` · `items.json` the starting list
 - `node donation/build.mjs` rebuilds the single file (`--check` verifies it is current; CI runs it)
-- `node --test donation/tests/*.test.mjs`: rules, and the lookup against `tests/lookup-entries.json` (459 typed entries:
+- `node --test donation/tests/*.test.mjs`: rules, and the lookup against `tests/lookup-entries.json` (475 typed entries:
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
-  the specification, every slip of the hand and every one-computer fault the audit reproduced
-  (`BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
+  the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
+  shift found (`BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
+- `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
+  the product must be there (`BROWSER=firefox` for Firefox; not run in CI)

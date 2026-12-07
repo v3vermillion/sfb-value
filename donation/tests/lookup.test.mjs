@@ -1,7 +1,8 @@
 // The lookup: the specification's "begins with" list, and under it the smart fill (word order, plurals, sizes,
 // other names and brands, misspellings). Measured on entries nobody tuned the code to one by one:
-//   tests/lookup-entries.json : 459 entries: the December 2026 audit (a first set and a second, held-out one) and
-//                               the entries the review of the second build found wrong ("review")
+//   tests/lookup-entries.json : 475 entries: the December 2026 audit (a first set and a second, held-out one), the
+//                               entries the review of the second build found wrong ("review") and those of the
+//                               mock shift of December 7 ("shift")
 //   mechanical misspellings   : every leading word of every name, damaged once in each of four ways
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -93,7 +94,7 @@ test("a real word for another product is never 'corrected' into a product of the
 test("a brand that spans several kinds of product names no price: alone it finds nothing; with the product it finds the product", () => {
   for (const e of entries.filter((x) => x.kind === "brand-alone")) assert.deepEqual(sure(find(e.typed)), [], e.typed);
   for (const [q, want, ignored] of [["kraft mac and cheese", "Macaroni and Cheese 7.25 oz box", ["kraft"]], ["del monte green beans", "Green Beans - 15 oz can", ["del", "monte"]],
-    ["kroger green beans", "Green Beans - 15 oz can", ["kroger"]], ["aldi peanut butter", "Peanut Butter - large - 50-65 oz", ["aldi"]], ["campbells tomato soup", "Soup - (Chicken/-or-Tomato) Large", ["campbells"]],
+    ["kroger green beans", "Green Beans - 15 oz can", ["kroger"]], ["aldi peanut butter", "Peanut Butter - large - 50-65 oz", ["aldi"]], ["campbells tomato soup", "Soup - (Tomato-based) - 10.75 oz can", ["campbells"]],
     ["creamy peanut butter", "Peanut Butter - large - 50-65 oz", ["creamy"]], ["white bread", "Bread", ["white"]], ["chunk light tuna", "Tuna 5 oz can", ["chunk", "light"]]]) {
     const r = find(q);
     assert.deepEqual(sure(r), [], q + ": not a match");
@@ -231,7 +232,7 @@ test("other names and brands lead to the standard item; a word of the list outra
 
 test("word order, plurals, joined words and sizes", () => {
   const first = (q) => sure(find(q));
-  assert.deepEqual(first("tomato soup"), ["Soup - (Chicken/-or-Tomato) Large", "Soup - (Tomato-based) - 10.75 oz can"]);
+  assert.deepEqual(first("tomato soup"), ["Soup - (Tomato-based) - 10.75 oz can", "Soup - (Chicken/-or-Tomato) Large"]);
   assert.deepEqual(first("soap"), ["Bar of Soap", "Dish Soap", "Hand (Liquid) Soap"]);
   assert.deepEqual(first("paper towels"), ["Paper Towel"]);
   assert.deepEqual(first("peanutbutter").length, 3);
@@ -315,4 +316,44 @@ test("fast enough to run on every key", () => {
   const t0 = Date.now();
   for (const e of entries) find(e.typed);
   assert.ok((Date.now() - t0) / entries.length < 30, "ms per entry");
+});
+
+test("what the mock shift found: which row comes first, brands of several words, products that are not on the list", () => {
+  const first = (q) => offered(find(q))[0];
+  // of the rows an entry fits equally: the one named exactly by the words typed, then the rows without a size word that was not typed
+  assert.equal(first("tomato soup"), "Soup - (Tomato-based) - 10.75 oz can");
+  assert.equal(first("Campbell's tomato soup"), "Soup - (Tomato-based) - 10.75 oz can");
+  assert.equal(first("gallon of milk"), "Milk Gallon");
+  assert.equal(first("half gallon of milk"), "Milk 1/2 gallon");
+  assert.equal(first("potatos"), "Potatoes 5 lb bag");
+  assert.equal(first("large soup"), "Soup - (Chicken/-or-Tomato) Large", "a size that was typed is the row asked for");
+  // ... and nothing else moves: a family keeps the list's own order
+  assert.deepEqual(sure(find("apple sauce")), sure(find("applesauce")));
+  assert.deepEqual(sure(find("stew")), ["Beef Stew (Dinty Moore) 15 oz", "Beef Stew (Dinty Moore) 20 oz", "Beef Stew (Generic) 15 oz"]);
+  assert.deepEqual(sure(find("chips")), ["Large Snack", "Snacks Individual", "Snacks Large", "Snacks Medium", "Snacks Small", "Snacks Xlarge"]);
+  assert.deepEqual(names(find("whole milk").closest), ["Milk 1/2 gallon", "Milk Gallon"]);
+  // the first word of a brand finds its products ...
+  const cans = ["Beef-a-Roni 15oz can", "Ravioli 15oz can", "Spaghetti & Meatballs 15oz"], pouches = ["Applesauce 1-Squeeze Pouch", "Applesauce 12-Squeeze Pouch"];
+  for (const q of ["chef", "boyardee", "chef boyardee", "Chef Boyardee"]) assert.deepEqual(sure(find(q)), cans, q);
+  for (const q of ["gogo", "gogo squeeze", "gogo squeez"]) assert.deepEqual(sure(find(q)), pouches, q);
+  // ... and where the list has only the whole brand, its first word is never "corrected" into another product (chef is not chex, a cereal)
+  const plain = items.map((it) => (/boyardee/.test(it.also || "") ? Object.assign({}, it, { also: "chef boyardee" }) : it));
+  assert.deepEqual(offered(C.search(plain, "chef")), []);
+  assert.deepEqual(sure(C.search(plain, "chef boyardee")), cans);
+  assert.deepEqual(find("shave").fixes.map((f) => f.text), ["shaving"], "a correction to the item the word belongs to is still offered");
+  // a can of beans is also the row that does not say "can"; canned chicken is still only the can
+  assert.ok(sure(find("canned beans")).includes("Beans - misc - 15 oz"));
+  assert.ok(sure(find("can of beans")).includes("Beans - misc - 15 oz"));
+  assert.deepEqual(sure(find("canned chicken")), ["Chicken - can - 12.5 oz"]);
+  // other kinds of milk are other products: the milk rows are not offered for them
+  for (const q of ["evaporated milk", "condensed milk", "powdered milk", "dry milk", "gatorade", "cranberry sauce", "protein bars", "pizza", "hand sanitizer"]) {
+    const r = find(q);
+    assert.deepEqual(offered(r), [], q);
+    assert.ok(r.allOther, q);
+  }
+  assert.deepEqual(names(find("milk").starts), ["Milk 1/2 gallon", "Milk Gallon"]);
+  // the words the screen quotes back are words that were typed
+  assert.equal(find("medium bag of chips").rest, "medium chips");
+  assert.equal(find("small bag of chips").rest, "small chips");
+  assert.equal(find("Kraft mac and cheese").rest, "mac and cheese");
 });

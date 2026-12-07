@@ -41,7 +41,8 @@ h1:focus { outline: none; }
 .secondary { background: var(--card); color: var(--ink); border-color: var(--line); }
 .secondary:hover:not(:disabled) { border-color: var(--quiet); }
 .danger { background: var(--card); color: var(--red); border-color: var(--red); }
-.link { background: none; border: 0; padding: .2rem .3rem; color: var(--green-dark); text-decoration: underline; }
+.link { background: none; border: 0; padding: .2rem .3rem; color: var(--green-dark); text-decoration: underline; position: relative; }
+.link::after { content: ""; position: absolute; inset: -5px -4px; }   /* easier to hit; nothing on the page moves */
 .big { font-size: 1.2rem; padding: .6rem 1.5rem; }
 .huge { font-size: 1.8rem; padding: .9rem 2.4rem; }
 #s-home button.huge, #s-home button.big, #s-finish button.huge { display: block; margin: .9rem auto; }
@@ -70,6 +71,8 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .col { background: var(--card); border: 1px solid var(--line); border-radius: .8rem; padding: .8rem; min-width: 0; }
 @media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+/* A window this short (a page zoomed to 300%) would be more than half total bar: there the bar scrolls with the page. */
+@media (max-height: 240px) { .bar { position: static; } }
 
 #results { overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: .5rem; }
 .result { display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; font-size: 1.15rem; padding: .5rem .8rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: #fff; color: var(--ink); }
@@ -78,6 +81,10 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 .result:hover { background: var(--hover); }
 .result.active, .result.active:hover { background: var(--green-soft); box-shadow: inset 10px 0 0 var(--green); font-weight: 700; padding-left: 1.2rem; }
 .result .price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Windows high-contrast themes drop backgrounds and shadows: the row Enter chooses keeps a mark. */
+@media (forced-colors: active) {
+  .result.active, .result.active:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; outline: 2px solid CanvasText; outline-offset: -2px; }
+}
 .results-note { margin: 0; padding: .4rem .8rem; background: var(--bg); color: var(--quiet); border-bottom: 1px solid var(--line); }
 .results-note.amber { background: var(--amber); color: var(--ink); font-weight: 600; }
 .fixes { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); background: #fff8dc; }

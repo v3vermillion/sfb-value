@@ -56,7 +56,8 @@
     "sour cream, cream cheese, cottage cheese, ice cream, whipped cream, baby food, pet food, dog food, cat food, cat litter, bird seed, tomato paste, " +
     "sweet potatoes, pork chops, pop tarts, rice cakes, taco shells, trash bags, garbage bags, sandwich bags, paper plates, plastic cups, light bulbs, " +
     "cotton balls, hair spray, hair gel, nail polish, pull ups, corn starch, cornstarch, baking soda, baking powder, olive oil, " +
-    "cherries, cherry, coke, custard, marinade, fries, glad, eggo, cash").split(", ");
+    "cherries, cherry, coke, custard, marinade, fries, glad, eggo, cash, evaporated milk, condensed milk, powdered milk, dry milk, " +
+    "gatorade, hand sanitizer, cranberry sauce, protein bars, pizza").split(", ");
 
   /** What makes a number typed first a size and not a count ("12 oz tuna", "6 pack toilet paper"), also while it is still being typed. */
   const UNITS = "oz ounce ounces lb lbs pound pounds ct count dz dozen pack packs pk gallon gallons slice slices squeeze".split(" ");
@@ -174,8 +175,8 @@
 
   /** Every typed word against one item. An "also" phrase counts only when ALL of its words were typed ("soda" alone is not "soda crackers"). */
   function fitItem(toks, ix, opt) {
-    const exact = { fuzzy: false }, keep = opt.keep || [];             // keep[i]: word i is never corrected
-    const end = toks.length - 1, fits = toks.map((t, i) => fitName(t, ix, i === end, keep[i] ? exact : opt));
+    const exact = { fuzzy: false }, keep = opt.keep || [], solid = opt.solid || [];   // keep[i]: word i is never corrected; solid[i]: not by itself, for this item
+    const end = toks.length - 1, fits = toks.map((t, i) => fitName(t, ix, i === end, keep[i] || solid[i] ? exact : opt));
     for (let i = 0; i < end; i++) {                                    // "tooth brush" -> Toothbrush, "apple sauce" -> Applesauce
       if (!/^[a-z]+$/.test(toks[i] + toks[i + 1])) continue;
       const j = fitName(toks[i] + toks[i + 1], ix, i + 1 === end, keep[i] || keep[i + 1] ? exact : opt, true);
@@ -183,7 +184,7 @@
     }
     let phrase = false;
     for (const p of ix.phrases) {
-      const m = p.map((w) => toks.map((t, i) => Object.assign({ i }, fitAlso(t, w, keep[i] ? exact : opt))).sort((a, b) => b.c - a.c)[0]);
+      const m = p.map((w) => toks.map((t, i) => Object.assign({ i }, fitAlso(t, w, keep[i] || solid[i] ? exact : opt))).sort((a, b) => b.c - a.c)[0]);
       if (!m.every((x) => x.c)) continue;
       if (m.every((x) => x.c === 2)) phrase = true;
       // a misspelled word of a name of several words is corrected to that name ("mout rinse" is "mouth rinse", not "mouthwash rinse")
@@ -216,6 +217,18 @@
   }
   const isSize = (w) => /^\d/.test(w) || SIZE.has(w) || UNITS.includes(w) || w === "cup" || w === "cups";   // "fruit cups" are fruit
   const JOIN = new Set(["and", "or", "n"]), PREP = new Set(["in", "with", "for"]);
+  /** Words that single out one size or kind of a family. */
+  const VARIANT = new Set("large xlarge medium med small family case individual regular".split(" "));
+  /**
+   * Of the items an entry fits equally, which comes first. 0: the name is exactly the words typed ("gallon of milk" is
+   * Milk Gallon, not Milk 1/2 gallon). Otherwise 1 + the size words of the name that were not typed: a row for one
+   * size comes after the rows without one ("tomato soup": the 10.75 oz can before "... Large"; "potatoes": the bag
+   * before "Large Potato/Rice"). Rows that tie stay in the list's own order.
+   */
+  function apart(it, toks) {
+    const ix = index(it), left = ix.name.filter((x) => !STOP.has(x) && !toks.some((t) => sameIn(x, t, ix) || (x === "med" && t === "medium")));
+    return left.length ? 1 + left.filter((x) => VARIANT.has(x)).length : 0;
+  }
 
   /**
    * What to show for an entry:
@@ -248,7 +261,7 @@
     const others = [];
     rest.forEach((it, i) => {
       const worst = Math.min.apply(null, fitItem(toks, index(it), { fuzzy: false }).fits.map((f) => f.c));
-      if (worst >= 2) others.push({ it, key: [3 - worst, i, 0] });
+      if (worst >= 2) others.push({ it, key: [3 - worst, apart(it, toks), i] });
     });
     out.others = others.sort(byKey).map((x) => x.it);
     if (out.starts.length || out.others.length) return out;
@@ -257,6 +270,9 @@
     const other = known(toks, vocab), keep = other.keep, named = other.named, fixes = new Map(), closest = [];
     out.unlisted = other.names;
     out.allOther = keep.every(Boolean);
+    // A word of an item's other name of several words is correctly spelled: "chef" (of "chef boyardee") is never corrected
+    // into a word of ANOTHER item ("chex", a cereal). Alone it finds nothing, and the screen says to keep typing.
+    const owners = toks.map((t) => items.filter((it) => index(it).phrases.some((p) => p.length > 1 && p.includes(t))));
     // What a product IS comes last ("chicken gravy" is gravy, "peanut butter cookies" are cookies) or before "in" and
     // "with" ("tuna in water" is tuna): when that word is known as another product, nothing of the list is "close".
     // Two things joined by "and" are left alone ("chips and salsa").
@@ -267,7 +283,7 @@
     }
     const elsewhere = out.allOther || (noun >= 0 && named[noun]);
     rest.forEach((it, i) => {
-      const ix = index(it), r = fitItem(toks, ix, { keep }), fits = r.fits;
+      const ix = index(it), r = fitItem(toks, ix, { keep, solid: owners.map((o) => o.length > 0 && !o.includes(it)) }), fits = r.fits;
       if (Math.min.apply(null, fits.map((f) => f.c)) === 1) {
         let k = 0;                                     // the entry as typed, with only the misspelled words replaced
         const said = all.map((t) => (kept.length && STOP.has(t.w) ? t.w : fits[k].c === 1 ? fits[k++].w : toks[k++]));
@@ -295,17 +311,18 @@
       // The rows for the last word that found anything come first: that word is what the product is ("potato chips" are chips).
       let last = toks.length - 1;
       while (last >= 0 && (isSize(toks[last]) || !live.some((x) => x.hit[last]))) last--;
-      for (const x of live) x.key = [last >= 0 && x.hit[last] ? 0 : 1, -x.n, x.i];
+      for (const x of live) x.key = [last >= 0 && x.hit[last] ? 0 : 1, -x.n * 100 + apart(x.it, toks), x.i];
       out.closest = live.sort(byKey).map((x) => x.it);
       const found = toks.map((w, j) => live.some((x) => x.hit[j]));
       out.ignored = toks.filter((w, j) => !found[j]);
-      // the entry as typed, without the words left out (and without a filler word left at either end)
+      // the entry as typed, without the words left out
       const on = raws.map(() => false), filler = raws.map(() => false);
       used.forEach((t, j) => { if (found[j]) on[t.r] = true; });
       if (kept.length) all.forEach((t) => { if (STOP.has(t.w)) filler[t.r] = true; });
       raws.forEach((raw, r) => { if (!words(raw).length) filler[r] = true; });          // "&"
       const first = on.indexOf(true), end = on.lastIndexOf(true);
-      out.rest = raws.filter((w, r) => on[r] || (filler[r] && r > first && r < end)).join(" ");
+      // a filler word stays only between two words that were used ("mac and cheese"; not the "of" of "medium bag of chips")
+      out.rest = raws.filter((w, r) => on[r] || (filler[r] && r > first && r < end && on[r - 1] && on[r + 1])).join(" ");
     }
     return out;
   }
@@ -372,7 +389,7 @@
 
   const isTime = (v) => typeof v === "string" && v.length <= 40;
   /**
-   * A stored donation, checked: { lines, started, changed, finished, listDate } or null.
+   * A stored donation, checked: { lines, started, changed, finished, listDate, was? } or null.
    * Also reads the first version's shape (a bare list of lines without keys).
    */
   function readDonation(v) {
@@ -386,8 +403,12 @@
       keys.add(key);
       lines.push({ key, id: Number.isInteger(l.id) ? l.id : 0, name: l.name.slice(0, 80), cents: l.cents, qty: l.qty });
     }
-    return { lines, started: isTime(raw.started) ? raw.started : "", changed: isTime(raw.changed) ? raw.changed : "",
+    const d = { lines, started: isTime(raw.started) ? raw.started : "", changed: isTime(raw.changed) ? raw.changed : "",
       finished: isTime(raw.finished) && raw.finished ? raw.finished : null, listDate: isTime(raw.listDate) ? raw.listDate : "" };
+    // was: the total and time this donation was finished with before it was opened again (it may be in the paper log)
+    const w = raw.was;
+    if (w && typeof w === "object" && Number.isInteger(w.cents) && w.cents >= 0 && isTime(w.finished) && !isNaN(Date.parse(w.finished))) d.was = { cents: w.cents, finished: w.finished };
+    return d;
   }
 
   // ---- the price list ---------------------------------------------------------------------------------------------
@@ -470,21 +491,26 @@
   }
 
   function makeBackup(items, listDate, counter, stamp) {
-    return JSON.stringify({ app: "sfb-donation-inventory", version: 2, listDate: listDate || "", listStamp: stamp || "", nextId: nextId(items, counter),
+    return JSON.stringify({ app: "sfb-donation-inventory", version: 2, savedAt: new Date().toISOString(), listDate: listDate || "", listStamp: stamp || "", nextId: nextId(items, counter),
       items: items.map((it) => ({ id: it.id, name: it.name, cents: it.cents, store: it.store || "", also: it.also || "" })) }, null, 1);
   }
 
-  /** Reads a backup file. Returns { items, noWords, listDate, listStamp, nextId } or { error }. Nothing in it is trusted. */
+  /** Reads a backup file. Returns { items, noWords, listDate, listStamp, savedAt, nextId } or { error }. Nothing in it is trusted. */
   function parseBackup(text) {
     let data;
-    try { data = JSON.parse(text); } catch (e) { return { error: "That file is not a backup copy from this app. Choose another file." }; }
+    try { data = JSON.parse(text); } catch (e) {
+      // a backup copy that was opened and changed by hand, or cut short: it is one of ours, and it cannot be read
+      if (String(text).indexOf("sfb-donation-inventory") >= 0) return { error: "That backup copy is damaged and cannot be read. Choose another backup copy." };
+      return { error: "That file is not a backup copy from this app. Choose another file." };
+    }
     if (!data || data.app !== "sfb-donation-inventory" || !Array.isArray(data.items)) return { error: "That file is not a backup copy from this app. Choose another file." };
     if (data.items.length > 5000) return { error: "That backup copy has too many items to load." };
     const r = readItems(data.items, true);
     if (!r || !r.items) return { error: "That backup copy is damaged" + (r && r.bad ? " at “" + String(r.bad).slice(0, 40) + "”." : ".") + " Choose another backup copy." };
     const noWords = r.items.length > 0 && r.items.every((it) => it.also === undefined);   // made before "Other names" existed
     for (const it of r.items) if (it.also === undefined) it.also = "";
-    return { items: r.items, noWords, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "", listStamp: isTime(data.listStamp) ? data.listStamp : "", nextId: nextId(r.items, data.nextId) };
+    return { items: r.items, noWords, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "", listStamp: isTime(data.listStamp) ? data.listStamp : "",
+      savedAt: isTime(data.savedAt) && !isNaN(Date.parse(data.savedAt)) ? data.savedAt : "", nextId: nextId(r.items, data.nextId) };
   }
 
   /** How list b differs from list a, item by item (by name): how many prices differ, how many items only one of them has. */
@@ -572,7 +598,7 @@
     return hex(d);
   }
 
-  /** What is kept of the password: never the password itself. `set` is the day it was chosen, shown to the administrators. */
+  /** What is kept of the password: never the password itself. `set` is when it was chosen (a time; a day in records of earlier versions), shown to the administrators. */
   function makeAuth(password, salt, set) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(password, salt, PW_ROUNDS), set: set || "" }; }
 
   function checkPassword(password, auth) {

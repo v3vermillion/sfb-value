@@ -133,6 +133,12 @@ test("a stored donation is checked; the first version's shape is still read", ()
   assert.deepEqual(C.readDonation({ lines: [] }).lines, []);
   for (const bad of [null, "x", 5, {}, { lines: "x" }, [{ name: "x", cents: 1.5, qty: 1 }], [{ name: "x", cents: 5, qty: 0 }], [{ name: "", cents: 5, qty: 1 }], [{ name: "x", cents: -5, qty: 1 }], [null]]) assert.equal(C.readDonation(bad), null, JSON.stringify(bad));
   assert.deepEqual(C.readDonation([{ key: 1, name: "a", cents: 1, qty: 1 }, { key: 1, name: "b", cents: 1, qty: 1 }]).lines.map((l) => l.key), [1, 2], "keys are never shared");
+  // a donation opened again after it was finished keeps the total and the time it was finished with (it may be in the paper log)
+  const again = { lines: [{ key: 1, id: 9, name: "Bread", cents: 148, qty: 2 }], started: "2026-12-07T10:00:00.000Z", changed: "2026-12-07T10:05:00.000Z", finished: null, listDate: "2026-11-01" };
+  assert.deepEqual(C.readDonation(Object.assign({ was: { cents: 296, finished: "2026-12-07T10:03:00.000Z" } }, again)).was, { cents: 296, finished: "2026-12-07T10:03:00.000Z" });
+  assert.equal("was" in C.readDonation(again), false);
+  for (const bad of [{ cents: 2.5, finished: "2026-12-07T10:03:00.000Z" }, { cents: -1, finished: "2026-12-07T10:03:00.000Z" }, { cents: 296 }, { cents: 296, finished: "soon" }, "x", 5])
+    assert.equal("was" in C.readDonation(Object.assign({ was: bad }, again)), false, JSON.stringify(bad));
 });
 
 test("list editing: add, modify, duplicates and bad prices are refused; other names are tidied", () => {
@@ -184,6 +190,12 @@ test("backup: what is saved loads back the same, ids and search words included; 
   assert.deepEqual(C.parseBackup(v1).items, [{ id: 1, name: "Rice", cents: 350, store: "Walmart", also: "" }], "a backup of the first version loads");
   assert.equal(C.parseBackup(v1).noWords, true, "and is marked as made before the other names existed (the screen then keeps the starting list's words)");
   assert.equal(back.noWords, false);
+  assert.ok(!isNaN(Date.parse(back.savedAt)) && Math.abs(Date.now() - Date.parse(back.savedAt)) < 60000, "a copy carries the time it was saved");
+  assert.equal(C.parseBackup(v1).savedAt, "", "an earlier copy has none");
+  assert.equal(C.parseBackup(C.makeBackup(items, listDate, 125).replace(/"savedAt":\s*"[^"]*"/, '"savedAt":"not a time"')).savedAt, "");
+  assert.equal(C.parseBackup("hello").error, "That file is not a backup copy from this app. Choose another file.");
+  // a copy cut short (a failed download, a full USB drive) is called damaged: it is a backup copy, and it cannot be used
+  assert.equal(C.parseBackup(C.makeBackup(items, listDate, 125).slice(0, 700)).error, "That backup copy is damaged and cannot be read. Choose another backup copy.");
   assert.ok(C.parseBackup("hello").error);
   assert.ok(C.parseBackup("{}").error);
   assert.ok(C.parseBackup("null").error);

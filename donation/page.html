@@ -57,9 +57,9 @@
           <p id="pick-name" class="pick-name"></p>
           <p id="pick-price" class="pick-price"></p>
           <p id="pick-have" class="notice" hidden></p>
-          <label for="qty">Quantity</label>
+          <label for="qty" id="qty-label">Quantity</label>
           <div class="row">
-            <input id="qty" type="text" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="qty-error">
+            <input id="qty" type="text" inputmode="numeric" autocomplete="off" maxlength="6" aria-describedby="qty-error">
             <button type="submit" id="add-btn" class="primary big">Add</button>
           </div>
           <p id="qty-error" class="error" role="alert"></p>
@@ -103,7 +103,8 @@
     <p id="login-first" class="notice" hidden>This is the first-time setup screen. If the food bank already uses the app on this computer, the saved price list and password are missing. Stop and tell an administrator. To get the price list back, an administrator chooses a password here, then clicks “Load a backup copy” on the Price list screen.</p>
     <form id="login-form" class="stack" novalidate>
       <label for="pw">Password</label>
-      <input id="pw" type="password" autocomplete="off" maxlength="100">
+      <input id="pw" type="password" autocomplete="off" maxlength="100" aria-describedby="pw-hint">
+      <p id="pw-hint" class="quiet" hidden>Use at least 4 characters.</p>
       <div id="pw2-wrap" hidden>
         <label for="pw2">Type the password again</label>
         <input id="pw2" type="password" autocomplete="off" maxlength="100">
@@ -189,14 +190,16 @@
         <li>Type <b>#reset-password</b> and press Enter.</li>
       </ol>
       <p>If a search page or an error page opens instead, click the browser’s Back arrow and try again.</p>
-      <p>The Price list screen shows the date the password was set, so you can tell if someone else has changed it.</p>
+      <p>The Price list screen shows when the password was set, so you can tell if someone else has changed it.</p>
       <h2>A newer version of the app</h2>
       <ol>
         <li>Save a backup copy.</li>
         <li>Put the new file where the old one was and delete the old one.</li>
         <li>Open the new file and check the version shown on the Home screen.</li>
       </ol>
-      <p>In Microsoft Edge and Google Chrome, the price list is kept.</p>
+      <p>In Microsoft Edge and Google Chrome, the price list is kept. In another browser, load the backup copy.</p>
+      <h2>If the app says “This browser is not saving anything”</h2>
+      <p>Save a backup copy and write down the total of the donation in progress. Then check that the browser window is not a private (InPrivate or Incognito) window, and ask the person who looks after the computer to free up disk space.</p>
       <h2>This computer</h2>
       <p id="guide-computer"></p>
     </div>
@@ -221,11 +224,12 @@
       <h2>This computer</h2>
       <p id="help-computer"></p>
     </div>
+    <div class="row"><button type="button" id="help-back2" class="secondary">← Back</button></div>
   </section>
 </main>
 
 <!-- Yes / No question -->
-<dialog id="ask" class="no-print">
+<dialog id="ask" class="no-print" aria-labelledby="ask-title" aria-describedby="ask-text">
   <h2 id="ask-title"></h2>
   <p id="ask-text"></p>
   <div class="row end wrap foot">
@@ -239,7 +243,7 @@
   <form id="edit-form" class="stack" novalidate>
     <h2 id="edit-title"></h2>
     <label for="e-name">Description</label>
-    <input id="e-name" type="text" autocomplete="off" maxlength="80">
+    <input id="e-name" type="text" autocomplete="off" maxlength="120">
     <p id="e-name-error" class="error" role="alert"></p>
     <div class="pair">
       <div>
@@ -270,7 +274,8 @@
     <label for="p-old">Current password</label>
     <input id="p-old" type="password" autocomplete="off" maxlength="100">
     <label for="p-new">New password</label>
-    <input id="p-new" type="password" autocomplete="off" maxlength="100">
+    <input id="p-new" type="password" autocomplete="off" maxlength="100" aria-describedby="p-hint">
+    <p id="p-hint" class="quiet">Use at least 4 characters.</p>
     <label for="p-new2">Type the new password again</label>
     <input id="p-new2" type="password" autocomplete="off" maxlength="100">
     <p id="pwd-error" class="error" role="alert"></p>

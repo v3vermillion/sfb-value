@@ -457,5 +457,21 @@
  {"set": "review", "kind": "not-in-list", "typed": "corn syrup", "expected": []},
  {"set": "review", "kind": "not-in-list", "typed": "philadelphia cream cheese", "expected": []},
  {"set": "review", "kind": "not-in-list", "typed": "cocoa", "expected": []},
- {"set": "review", "kind": "brand-alone", "typed": "puffs", "expected": []}
+ {"set": "review", "kind": "brand-alone", "typed": "puffs", "expected": []},
+ {"set": "shift", "kind": "brand", "typed": "chef", "expected": ["Ravioli 15oz can", "Beef-a-Roni 15oz can", "Spaghetti & Meatballs 15oz"]},
+ {"set": "shift", "kind": "brand", "typed": "boyardee", "expected": ["Ravioli 15oz can", "Beef-a-Roni 15oz can", "Spaghetti & Meatballs 15oz"]},
+ {"set": "shift", "kind": "brand", "typed": "gogo", "expected": ["Applesauce 12-Squeeze Pouch", "Applesauce 1-Squeeze Pouch"]},
+ {"set": "shift", "kind": "synonym", "typed": "canned beans", "expected": ["Beans - misc - 15 oz", "Green Beans - 15 oz can", "Green Beans 28 oz can", "Pork and Beans 15 oz can", "Pork and Beans 28 oz can"]},
+ {"set": "shift", "kind": "synonym", "typed": "can of beans", "expected": ["Beans - misc - 15 oz", "Green Beans - 15 oz can", "Green Beans 28 oz can", "Pork and Beans 15 oz can", "Pork and Beans 28 oz can"]},
+ {"set": "shift", "kind": "word-order", "typed": "large soup", "expected": ["Soup - (Chicken/-or-Tomato) Large"]},
+ {"set": "shift", "kind": "dictation", "typed": "medium bag of chips", "expected": ["Snacks Medium"]},
+ {"set": "shift", "kind": "not-in-list", "typed": "evaporated milk", "expected": []},
+ {"set": "shift", "kind": "not-in-list", "typed": "condensed milk", "expected": []},
+ {"set": "shift", "kind": "not-in-list", "typed": "powdered milk", "expected": []},
+ {"set": "shift", "kind": "not-in-list", "typed": "dry milk", "expected": []},
+ {"set": "shift", "kind": "not-in-list", "typed": "gatorade", "expected": []},
+ {"set": "shift", "kind": "not-in-list", "typed": "cranberry sauce", "expected": []},
+ {"set": "shift", "kind": "not-in-list", "typed": "protein bars", "expected": []},
+ {"set": "shift", "kind": "not-in-list", "typed": "pizza", "expected": []},
+ {"set": "shift", "kind": "not-in-list", "typed": "frozen pizza", "expected": []}
 ]
