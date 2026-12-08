@@ -252,14 +252,15 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(await text(page, "#added"), "");
     assert.match(await text(page, "#don-last-text"), new RegExp("^Last donation: \\" + money(sum) + ", finished today at"));
   });
-  await check("the finished donation can be shown again: only shown while a new one is open, even an empty one; continued from Home", async () => {
-    await page.click("#don-last-show");                        // a new, empty donation is open: the last one is shown, not opened again
+  await check("the finished donation can be shown again: it can be changed until the next donation has a product, and is only shown after that", async () => {
+    await page.click("#don-last-show");                        // a new donation with nothing in it is closed: the last one can still be changed
     assert.equal(await text(page, "#finish-title"), "Last donation");
     assert.equal(await text(page, "#finish-total"), money(sum));
-    assert.equal(await visible(page, "#again-btn"), false);
-    assert.equal(await text(page, "#finish-back"), "← Back to the new donation");
-    await page.click("#finish-back");
-    assert.deepEqual(await lines(page), [], "the new donation, still empty");
+    assert.equal(await text(page, "#finish-back"), "← Change this donation");
+    assert.equal(await visible(page, "#again-btn"), true);
+    assert.equal((await stored(page, "sfbdi.donation.v2")).lines.length, 3, "it is the current donation again");
+    await page.click("#again-btn");
+    assert.deepEqual(await lines(page), [], "the next donation, empty");
     await add(page, "wipes", 1);
     assert.deepEqual(await lines(page), ["Wipes x1"], "what is added now is in the new donation, never in the one whose total was recorded");
     assert.equal(await total(page), money(cents("Wipes")));
@@ -282,8 +283,9 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await add(page, "bread", 1);
     await page.click("#don-last-show");                        // now one is under way: the last one is shown, not changed
     assert.equal(await text(page, "#finish-title"), "Last donation");
-    assert.equal(await text(page, "#finish-record"), "This donation was finished earlier. Record its total only if it is not in the donation log yet. To change it, finish the donation in progress first.");
+    assert.equal(await text(page, "#finish-record"), "This donation was finished earlier. Record its total only if it is not in the donation log yet. It can no longer be changed here, because a newer donation is in progress. If its total is incorrect, correct it in the donation log.");
     assert.equal(await visible(page, "#again-btn"), false);
+    assert.equal(await text(page, "#finish-back"), "← Back to the donation in progress");
     await page.click("#finish-back");
     assert.deepEqual(await lines(page), ["Bread x1"]);
   });
@@ -1858,7 +1860,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     assert.equal(await text(page, "#warning"), "This browser could not save the donation. It will be lost when this window is closed. Write down its total, then tell an administrator.");
     assert.equal((await lines(page)).length, 3, "the donation goes on in this window");
     await page.click("#home-btn"); await page.click("#help-btn");       // Help says the same, not "Nothing is kept"
-    assert.match(await text(page, "#help-computer"), /Saving on this computer: not working for the donation\. It will be lost when this window is closed\. Changes to the price list are saved\./);
+    assert.match(await text(page, "#help-computer"), /Saving on this computer: not working for the donation\. It will be lost when this window is closed\. Saving the price list is working\./);
     await page.click("#help-back"); await page.click("#resume-btn");
     await page.evaluate(() => window.putBack());
     await add(page, "milk", 1);
@@ -1874,7 +1876,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.click("#edit button[type=submit]");
     assert.equal(await text(page, "#warning"), "This browser could not save the last change to the price list or its password. It will be lost when this window is closed. Save a backup copy, then tell an administrator.");
     await page.click("#guide-btn");
-    assert.match(await text(page, "#guide-computer"), /Saving on this computer: not working for the last change to the price list or its password\. It will be lost when this window is closed\. Donations are saved\./);
+    assert.match(await text(page, "#guide-computer"), /Saving on this computer: not working for the last change to the price list or its password\. It will be lost when this window is closed\. Saving donations is working\./);
     await page.click("#guide-back");
     await page.evaluate(() => window.putBack());
     await page.click("#admin-table tbody tr:first-child [data-act=edit]");
@@ -1924,7 +1926,8 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.click("#home-btn");
     await page.click("#help-btn");
     const help = await text(page, "#s-help");
-    assert.match(help, /To correct a finished donation, click ← Change this donation on its total screen\. From the Home screen, click Show it again first\. If another donation is in progress, finish it first\. Make the correction, click Finish, and correct the total in the donation log\./);
+    assert.match(help, /To correct a finished donation, click ← Change this donation on its total screen\. From the Home screen, click Show it again first\. Make the correction, click Finish, and correct the total in the donation log\. After a product is added to the next donation, the earlier donation can be corrected only in the donation log\./);
+    assert.ok(!/finish it first/.test(help), "Help does not promise what the app cannot do");
     assert.match(help, /Closing the window does not lose a donation\. Open the app again and click Continue the donation in progress\./);
     await page.click("#help-back2");
   });
@@ -2105,7 +2108,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await add(page, "milk", 1);
     await page.click("#don-last-show");
     assert.equal(await text(page, "#finish-title"), "Last donation");
-    assert.equal(await text(page, "#finish-record"), EARLIER + " It replaces " + money(first) + ", the total when this donation was finished today at " + at + ". To change it, finish the donation in progress first.", "and why there is no “Change this donation” now");
+    assert.equal(await text(page, "#finish-record"), EARLIER + " It replaces " + money(first) + ", the total when this donation was finished today at " + at + ". It can no longer be changed here, because a newer donation is in progress. If its total is incorrect, correct it in the donation log.", "and why there is no “Change this donation” now");
     assert.equal(await text(page, "#finish-back"), "← Back to the donation in progress");
     await page.click("#finish-back");
     await page.click("#finish-btn");
@@ -2121,10 +2124,12 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     assert.equal(await visible(page, "#again-btn"), true);
     assert.ok((await stored(page, KEYD)).finished, "the empty donation is gone; the last one is the donation again");
     await page.click("#again-btn");
-    // on the donation screen an empty new donation still only shows the last one: nothing typed next goes into it
+    // on the donation screen too: a new donation with nothing in it is closed, and the last one can be changed
     await page.click("#don-last-show");
-    assert.equal(await text(page, "#finish-back"), "← Back to the new donation");
-    await page.click("#finish-back");
+    assert.equal(await text(page, "#finish-total"), lastTotal);
+    assert.equal(await text(page, "#finish-back"), "← Change this donation");
+    assert.ok((await stored(page, KEYD)).finished);
+    await page.click("#again-btn");
   });
   await check("typed and nothing to choose: the line under the box does not say “Type the product name.”", async () => {
     await page.fill("#q", "diapers");
@@ -2144,7 +2149,8 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     assert.deepEqual(await lines(page), ["Tuna 5 oz can x1"]);
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute("data-act")), "minus", "the keyboard stays on −");
     assert.equal(await page.getAttribute("#lines li:first-child [data-act=minus]", "aria-disabled"), "true");
-    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#lines [data-act=minus]")).opacity), "0.45", "dimmed like a button that cannot be pressed");
+    // dimmed like a button that cannot be pressed, but it holds the keyboard: its focus ring is not dimmed with it
+    assert.deepEqual(await page.evaluate(() => { const s = getComputedStyle(document.querySelector("#lines [data-act=minus]")); return [s.opacity, s.color, s.outlineStyle !== "none"]; }), ["1", "rgb(141, 150, 143)", true]);
     await page.locator("#lines li:first-child [data-act=minus]").click({ force: true });   // and by mouse it does nothing either
     assert.deepEqual(await lines(page), ["Tuna 5 oz can x1"]);
     await add(page, "corn", 3); await add(page, "milk", 1);
@@ -2224,7 +2230,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     assert.equal(await visible(a, "#s-finish"), true, "still the total, for whoever is copying it into the log");
     assert.equal(await text(a, "#finish-total"), sum);
     assert.equal(await text(a, "#finish-title"), "Donation total");
-    assert.equal(await text(a, "#finish-record"), "Record this total in the donation log. To change it, finish the donation in progress first.");
+    assert.equal(await text(a, "#finish-record"), "Record this total in the donation log. It can no longer be changed here, because a newer donation is in progress. If its total is incorrect, correct it in the donation log.");
     assert.equal(await text(a, "#finish-note"), "A new donation was started in another window.");
     assert.equal(await visible(a, "#again-btn"), false);
     assert.equal(await text(a, "#finish-back"), "← Back to the donation in progress");
@@ -2347,6 +2353,326 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await seen("Continue the donation in progress");
     await page.setViewportSize(SIZE);
     await page.click("#finish-btn");
+  });
+  await check("a zoomed page (200%): what is said about the quantity is in the window as soon as it is said (Enter on an empty box, one wrong key)", async () => {
+    await page.click("#again-btn");
+    await page.setViewportSize({ width: 683, height: 315 });
+    await choose(page, "soup - (chicken");
+    assert.equal(await text(page, "#pick-name"), "Soup - (Chicken/-or-Tomato) Large");
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#qty-error"), "Type the quantity, for example 3.");
+    for (const sel of ["#qty-error", "#qty", "#add-btn"]) assert.equal(await inWindow(page, sel), true, sel + " after Enter on an empty box");
+    await page.keyboard.type("x");
+    assert.equal(await text(page, "#qty-error"), "Type a whole number from 1 to 9,999.");
+    for (const sel of ["#qty-error", "#qty", "#add-btn"]) assert.equal(await inWindow(page, sel), true, sel + " after one wrong key");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("1");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await lines(page), ["Soup - (Chicken/-or-Tomato) Large x1"]);
+    await page.setViewportSize(SIZE);
+    await page.click("#finish-btn");
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
+// 10. What the review of the third round's changes found (docs/DECISIONS.md 2026-12-08, the review)
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh();
+  await page.click("#start-btn");
+  const listAt = () => page.evaluate(() => { const box = document.getElementById("results"), first = box.querySelector(".result"); return { top: box.scrollTop, firstInView: !!first && first.getBoundingClientRect().top >= box.getBoundingClientRect().top - 1 }; });
+  const wheelList = async (by) => {
+    await page.hover("#results");
+    await page.mouse.wheel(0, by);
+    await page.waitForFunction(() => document.getElementById("results").scrollTop > 0, null, { timeout: 2000 }).catch(() => page.evaluate((y) => { document.getElementById("results").scrollTop = y; }, by));
+    assert.ok((await listAt()).top > 0, "the list was scrolled");
+  };
+  await check("a list drawn anew starts at its first product, wherever the last one was scrolled to", async () => {
+    await page.fill("#q", "s");
+    await wheelList(300);
+    await page.focus("#q");
+    await page.keyboard.type("o");
+    assert.deepEqual(await listAt(), { top: 0, firstInView: true }, "typed on after the list was scrolled");
+    assert.equal((await rows(page))[0], "Soup - (Broth-based) 32 oz carton");
+    await page.fill("#q", "");                                  // the whole list, wheeled far down, a product clicked there and added
+    await wheelList(3600);
+    await page.rest();
+    await page.locator("#results .result", { hasText: "Mixed Vegetables" }).first().click();
+    await page.keyboard.type("1");
+    await page.keyboard.press("Enter");
+    assert.equal((await lines(page)).length, 1);
+    assert.deepEqual(await listAt(), { top: 0, firstInView: true }, "the list shown again after Add");
+    await page.fill("#q", "soup");
+    assert.deepEqual(await listAt(), { top: 0, firstInView: true });
+    await page.fill("#q", "s");                                 // the arrow keys still bring the highlighted product into view
+    for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowDown");
+    assert.ok((await listAt()).top > 0);
+    assert.equal(await page.evaluate(() => { const b = document.getElementById("results").getBoundingClientRect(), a = document.querySelector("#results .active").getBoundingClientRect(); return a.top >= b.top - 1 && a.bottom <= b.bottom + 1; }), true);
+    await page.keyboard.type("o");
+    assert.deepEqual(await listAt(), { top: 0, firstInView: true });
+    await page.fill("#q", "");
+  });
+  await check("a zoomed page (125%, two columns): the box moves once, when the first letter is typed, and stays there while the list gets shorter", async () => {
+    await page.setViewportSize({ width: 1093, height: 504 });
+    await page.waitForFunction(() => window.innerWidth === 1093 && document.querySelectorAll("#results .result").length === 120, null, { timeout: 5000 }).catch(() => {});
+    const boxTop = () => page.evaluate(() => Math.round(document.getElementById("q").getBoundingClientRect().top));
+    const held = () => page.evaluate(() => document.getElementById("s-donation").style.minHeight);
+    const rest = await boxTop();
+    for (const word of ["corn", "tuna", "peanut butter"]) {
+      await page.focus("#q");
+      const seen = [];
+      for (const ch of word) { await page.keyboard.type(ch); seen.push(await boxTop()); }
+      assert.equal(new Set(seen).size, 1, word + ": the box was at " + seen.join(", "));
+      assert.ok(seen[0] < rest, word + ": the page moved for the first letter");
+      await page.keyboard.press("Escape");
+      assert.equal(await boxTop(), rest, word + ": an emptied box puts the page back");
+      assert.equal(await held(), "");
+    }
+    await page.keyboard.type("corn");                           // a product chosen: the page is let go
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#pick"), true);
+    assert.equal(await held(), "");
+    for (const sel of ["#pick-name", "#qty", "#add-btn"]) assert.equal(await inWindow(page, sel), true, sel);
+    await page.keyboard.press("Escape");
+    await page.setViewportSize(SIZE);
+  });
+  await ctx.close();
+}
+{
+  const { ctx, page } = await fresh();
+  await check("first-time setup: a double-click on “Price list (administrators)” leaves the keyboard in “Password”, wherever on the link it lands", async () => {
+    for (const dy of [0, 8, 13]) {
+      const box = await page.locator("#admin-btn").boundingBox();
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2 + dy);
+      assert.equal(await visible(page, "#s-login"), true);
+      assert.equal(await focusId(page), "pw", "a double-click " + dy + " px below the middle of the link");
+      await page.keyboard.type("pantry-2026");
+      assert.equal(await page.inputValue("#pw"), "pantry-2026");
+      await page.click("#home-btn");
+      await page.waitForTimeout(900);
+    }
+    await page.click("#admin-btn");                             // one click on a label still puts the keyboard in its box
+    await page.rest();
+    await page.locator("label[for=pw2]").click();
+    assert.equal(await focusId(page), "pw2");
+    await page.click("#home-btn");
+  });
+  await check("two values the browser could not save, then one saved after all: the warning names what is still failing", async () => {
+    await signIn(page);
+    await page.evaluate(() => { const set = Storage.prototype.setItem; window.broken = new Set(["sfbdi.donation.v2", "sfbdi.list.v1"]); window.putBack = () => { Storage.prototype.setItem = set; }; Storage.prototype.setItem = function (k, v) { if (window.broken.has(k)) throw new Error("full"); return set.call(this, k, v); }; });
+    const price = async (p) => {
+      await page.fill("#admin-q", "bread");
+      await page.click("#admin-table tbody tr:first-child [data-act=edit]");
+      await page.fill("#e-price", p);
+      await page.click("#edit button[type=submit]");
+    };
+    const leave = async () => { await page.click("#home-btn"); if (await visible(page, "#ask")) await no(page); };   // “Save a backup copy first?”
+    await price("1.75");
+    assert.match(await text(page, "#warning"), /^This browser could not save the last change to the price list or its password\./);
+    await leave();
+    await page.click("#start-btn");
+    await add(page, "milk", 1);
+    assert.equal(await text(page, "#warning"), "This browser is not saving anything. The donation and any changes to the price list will be lost when this window is closed. Tell an administrator.");
+    await page.evaluate(() => window.broken.delete("sfbdi.list.v1"));
+    await page.click("#home-btn");
+    await signIn(page);
+    await price("1.80");                                        // the list is saved after all: only the donation is still failing
+    assert.equal(await text(page, "#warning"), "This browser could not save the donation. It will be lost when this window is closed. Write down its total, then tell an administrator.");
+    await page.click("#guide-btn");
+    assert.match(await text(page, "#guide-computer"), /Saving on this computer: not working for the donation\. It will be lost when this window is closed\. Saving the price list is working\./);
+    await page.click("#guide-back");
+    await page.evaluate(() => window.putBack());
+    await leave();
+    await page.click("#resume-btn");
+    await add(page, "milk", 1);
+    assert.equal(await visible(page, "#warning"), false);
+    assert.equal((await stored(page, "sfbdi.donation.v2")).lines[0].qty, 2);
+  });
+  await ctx.close();
+}
+{
+  const { ctx, page } = await fresh({ clock: true });
+  const KEYD = "sfbdi.donation.v2", EARLIER = "This donation was finished earlier. Record its total only if it is not in the donation log yet.";
+  const finishedAt = async () => /^Finished today at (\d+:\d\d [AP]M)/.exec(await text(page, "#finish-list"))[1];
+  await check("a corrected donation changed and changed back still says which total it replaced; changed for good, the new total replaces the last one", async () => {
+    await page.click("#start-btn");
+    await add(page, "corn", 2); await add(page, "tuna", 1);
+    await page.click("#finish-btn");
+    const first = await text(page, "#finish-total"), at1 = await finishedAt();
+    await page.clock.fastForward(10 * 60 * 1000);
+    await page.click("#finish-back");
+    await add(page, "bread", 1);                                 // a correction
+    await page.click("#finish-btn");
+    const second = await text(page, "#finish-total"), at2 = await finishedAt(), corrected = await stored(page, KEYD);
+    assert.notEqual(at1, at2);
+    const REPLACES = " It replaces " + first + ", the total when this donation was finished today at " + at1 + ".";
+    assert.equal(await text(page, "#finish-record"), "Record this total in the donation log." + REPLACES);
+    await page.clock.fastForward(5 * 60 * 1000);
+    await page.click("#finish-back");
+    await page.click("#lines li:first-child [data-act=plus]");   // a slip, and put back
+    await page.click("#lines li:first-child [data-act=minus]");
+    let d = await stored(page, KEYD);
+    assert.equal(d.finished, null);
+    assert.deepEqual(d.was, { cents: corrected.lines.reduce((s, l) => s + l.cents * l.qty, 0), finished: corrected.finished, before: corrected.was });
+    await page.click("#finish-btn");
+    assert.equal(await text(page, "#finish-title"), "Last donation", "the same total: not a new one to record");
+    assert.equal(await text(page, "#finish-total"), second);
+    assert.equal(await text(page, "#finish-record"), EARLIER + REPLACES, "the log may still hold the first total");
+    assert.equal(await finishedAt(), at2);
+    d = await stored(page, KEYD);
+    assert.equal(d.finished, corrected.finished);
+    assert.deepEqual(d.was, corrected.was);
+    await page.click("#home-btn");
+    await page.click("#home-last-show");
+    assert.equal(await text(page, "#finish-record"), EARLIER + REPLACES, "also when it is shown again from the Home screen");
+    // the first change taken back with Undo: the same
+    await page.click("#finish-back");
+    await page.click("#lines li:first-child [data-act=plus]");
+    await page.click("#undo-btn");
+    assert.deepEqual(await stored(page, KEYD).then((x) => [x.finished, x.was]), [corrected.finished, corrected.was]);
+    // changed for good: the new total replaces the last one recorded, and nothing older is carried along
+    await page.clock.fastForward(5 * 60 * 1000);
+    await page.click("#lines li:first-child [data-act=plus]");
+    await page.click("#finish-btn");
+    assert.equal(await text(page, "#finish-title"), "Donation total");
+    assert.equal(await text(page, "#finish-record"), "Record this total in the donation log. It replaces " + second + ", the total when this donation was finished today at " + at2 + ".");
+    d = await stored(page, KEYD);
+    assert.deepEqual(Object.keys(d.was).sort(), ["cents", "finished"]);
+    assert.equal(d.was.finished, corrected.finished);
+  });
+  await ctx.close();
+}
+{
+  const { ctx, page: a } = await fresh();
+  const b = person(await ctx.newPage());
+  watch(b);
+  await b.goto(file.href);
+  const KEYD = "sfbdi.donation.v2", EARLIER = "This donation was finished earlier. Record its total only if it is not in the donation log yet.";
+  const NEWER = "A newer donation was finished in another window. The total that was on this screen is no longer kept.";
+  const backSays = (p, t) => p.waitForFunction((x) => document.getElementById("finish-back").textContent === x && !document.getElementById("s-finish").hidden, t);
+  const count = (p, n) => p.waitForFunction((x) => document.querySelectorAll("#lines li").length === x && !document.getElementById("s-donation").hidden, n);
+  await check("two windows: a total on screen is never swapped for another donation’s total", async () => {
+    await a.click("#start-btn");
+    await add(a, "corn", 2);
+    await a.click("#finish-btn");
+    const sum = await text(a, "#finish-total");
+    await b.waitForFunction(() => !document.getElementById("home-last").hidden);
+    await b.click("#start-btn");
+    await add(b, "milk", 1); await add(b, "bread", 2);
+    await b.click("#finish-btn");
+    const next = await text(b, "#finish-total");
+    await backSays(a, "← Home");
+    assert.equal(await text(a, "#finish-total"), sum, "the other window finished its donation: the total on this screen is still this window’s");
+    assert.equal(await text(a, "#finish-title"), "Donation total");
+    assert.equal(await text(a, "#finish-record"), "Record this total in the donation log.");
+    assert.equal(await visible(a, "#again-btn"), false);
+    await b.click("#again-btn");                                // the donation after that: the first total is no longer kept
+    await a.waitForSelector("#s-home:not([hidden])");
+    assert.equal(await text(a, "#home-note"), NEWER);
+    assert.ok((await text(a, "#home-last-text")).startsWith("Last donation: " + next + ", finished "));
+    // looked at with “Show it again” beside a donation in progress: the same
+    await a.click("#start-btn");
+    await add(a, "corn", 1);
+    await a.click("#don-last-show");
+    assert.equal(await text(a, "#finish-total"), next);
+    assert.equal(await text(a, "#finish-record"), EARLIER + " It can no longer be changed here, because a newer donation is in progress. If its total is incorrect, correct it in the donation log.");
+    await count(b, 1);
+    await b.click("#finish-btn");
+    await backSays(a, "← Home");
+    assert.equal(await text(a, "#finish-total"), next);
+    assert.equal(await text(a, "#finish-title"), "Last donation");
+    assert.equal(await text(a, "#finish-record"), EARLIER);
+    await b.click("#again-btn");
+    await a.waitForSelector("#s-home:not([hidden])");
+    assert.equal(await text(a, "#home-note"), NEWER);
+  });
+  await check("two windows: a total on screen stays when the other window opens that donation again", async () => {
+    await a.click("#start-btn");
+    await add(a, "tuna", 2);
+    await a.click("#finish-btn");
+    const sum = await text(a, "#finish-total");
+    await b.waitForFunction(() => !document.getElementById("s-finish").hidden || !document.getElementById("s-home").hidden);
+    if (!(await visible(b, "#s-home"))) await b.click("#home-btn");
+    await b.click("#start-btn");                                // b: the next donation, nothing added
+    await backSays(a, "← Back to the new donation");
+    assert.equal(await text(a, "#finish-note"), "A new donation was started in another window.");
+    await b.click("#home-btn");                                 // left empty: it is not kept
+    await backSays(a, "← Home");
+    await b.click("#home-last-show");                           // nothing is under way: the last donation is the current one again
+    assert.equal(await text(b, "#finish-back"), "← Change this donation");
+    await backSays(a, "← Change this donation");
+    assert.equal(await text(a, "#finish-total"), sum);
+    assert.equal(await text(a, "#finish-title"), "Donation total");
+    assert.equal(await text(a, "#finish-record"), "Record this total in the donation log.");
+    assert.equal(await visible(a, "#finish-note"), false);
+    assert.equal(await visible(a, "#again-btn"), true);
+  });
+  await check("two windows: “Yes, add 30” adds to the donation as the other window left it; a question about a product that is gone is closed", async () => {
+    await a.click("#again-btn");
+    await add(a, "corn", 2);
+    await backSays(b, "← Back to the donation in progress");
+    await b.click("#finish-back");
+    assert.deepEqual(await lines(b), ["Corn - 15 oz can x2"]);
+    await choose(a, "tuna");
+    const name = await text(a, "#pick-name");
+    await a.keyboard.type("30");
+    await a.keyboard.press("Enter");
+    assert.equal(await text(a, "#ask-title"), "Is 30 correct?");
+    await add(b, "bread", 1);
+    await count(a, 2);
+    assert.equal(await visible(a, "#ask"), true, "the question stays: it is about the quantity typed here");
+    await yes(a);
+    assert.ok((await lines(a)).includes(name + " x30"), "added");
+    assert.equal((await lines(a)).length, 3);
+    assert.match(await text(a, "#added"), /^Added 30 × /);
+    assert.equal((await stored(a, KEYD)).lines.length, 3);
+    await count(b, 3);
+    await choose(a, "milk");
+    await a.keyboard.type("40");
+    await a.keyboard.press("Enter");
+    assert.equal(await visible(a, "#ask"), true);
+    await b.click("#cancel-btn");
+    await yes(b);
+    await a.waitForSelector("#s-home:not([hidden])");
+    assert.equal(await visible(a, "#ask"), false, "no question is left over a screen it is not about");
+    assert.equal(await text(a, "#home-note"), "The donation was erased in another window.");
+  });
+  await check("two windows: a question that names a count and a total erases nothing else", async () => {
+    await a.click("#start-btn");
+    await add(a, "corn", 1);
+    await b.waitForFunction(() => !document.getElementById("resume-btn").hidden && !document.getElementById("s-home").hidden);
+    await b.click("#resume-btn");
+    await a.click("#cancel-btn");
+    assert.equal(await text(a, "#ask-title"), "Erase all entries?");
+    await add(b, "milk", 2);
+    await count(a, 2);
+    await yes(a);
+    assert.equal(await text(a, "#added"), "The donation was changed in another window. Nothing was erased.");
+    assert.equal((await lines(a)).length, 2);
+    assert.equal((await stored(a, KEYD)).lines.length, 2);
+    await a.click("#home-btn");                                 // the same for “Start a new donation?” on the Home screen
+    await a.click("#start-btn");
+    assert.equal(await text(a, "#ask-title"), "Start a new donation?");
+    await add(b, "bread", 1);
+    await a.waitForFunction(() => /^4 items/.test(document.getElementById("resume-info").textContent));
+    await yes(a);
+    assert.equal(await visible(a, "#s-home"), true);
+    assert.equal(await text(a, "#home-note"), "The donation in progress was changed in another window. Nothing was erased.");
+    assert.equal((await stored(a, KEYD)).lines.length, 3);
+    await a.click("#start-btn");                                // asked again, it names what is there now
+    assert.match(await text(a, "#ask-text"), /^The donation in progress \(4 items, /);
+    await yes(a);
+    assert.deepEqual(await lines(a), []);
+    await count(b, 0);
+    await a.click("#finish-btn");                               // “End this donation?”, and the other window adds a product meanwhile
+    assert.equal(await text(a, "#ask-title"), "End this donation?");
+    await add(b, "corn", 3);
+    await count(a, 1);
+    await yes(a);
+    assert.deepEqual(await lines(a), ["Corn - 15 oz can x3"], "it has a product now: it is not ended");
+    assert.equal((await stored(a, KEYD)).lines.length, 1);
   });
   await ctx.close();
 }

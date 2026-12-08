@@ -470,7 +470,14 @@
       finished: isTime(raw.finished) && raw.finished ? raw.finished : null, listDate: isTime(raw.listDate) ? raw.listDate : "" };
     // was: the total and time this donation was finished with before it was opened again (it may be in the paper log)
     const w = raw.was;
-    if (w && typeof w === "object" && Number.isInteger(w.cents) && w.cents >= 0 && isTime(w.finished) && !isNaN(Date.parse(w.finished))) d.was = { cents: w.cents, finished: w.finished };
+    const record = (x) => (x && typeof x === "object" && Number.isInteger(x.cents) && x.cents >= 0 && isTime(x.finished) && !isNaN(Date.parse(x.finished)) ? { cents: x.cents, finished: x.finished } : null);
+    const was = record(raw.was);
+    if (was) {
+      d.was = was;
+      // before: a donation corrected once and being changed again also keeps the finish before the last one
+      const before = d.finished ? null : record(raw.was.before);
+      if (before) d.was.before = before;
+    }
     return d;
   }
 

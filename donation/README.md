@@ -35,8 +35,9 @@ Finish stay at the top. Finish shows the total to write in the donation log; Sta
 - The quantity is a whole number from 1 to 9,999. What is typed stays in the box as typed: "2.5" or "-3" is refused in
   words, never turned into 25 or 3. A quantity over 25 must be confirmed. The last change can be undone with Undo; a
   line can be changed with − and + or removed.
-- A donation survives closing the window. The last finished donation can be shown again: while a new donation is open
-  it is only shown; from the Home screen its total screen has **← Change this donation**. Looking into it changes
+- A donation survives closing the window. The last finished donation can be shown again, and its total screen has
+  **← Change this donation** until the next donation has a product in it. After that it is only shown, and a
+  correction goes into the donation log by hand. Looking into it changes
   nothing (it stays the last donation); the first change makes it a donation in progress, a line under the total says
   which total it was finished with, and after Finish the total screen says which total the new one replaces
   (finished again with the same total, it is still the donation that was finished).
@@ -87,6 +88,6 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts found (120 checks; `BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
+  shifts and the review found (130 checks; `BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; not run in CI)

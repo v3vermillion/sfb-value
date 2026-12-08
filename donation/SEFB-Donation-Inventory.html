@@ -41,7 +41,10 @@ main { max-width: 1500px; margin: 0 auto; padding: .6rem 1rem 1.2rem; }
 .text li { margin: .25rem 0; }
 
 button { font: inherit; cursor: pointer; border-radius: .5rem; border: 2px solid transparent; padding: .45rem 1rem; }
-button:disabled, button[aria-disabled="true"] { cursor: default; opacity: .45; }
+button:disabled { cursor: default; opacity: .45; }
+/* dimmed, but it can hold the keyboard: its focus ring stays at full strength (opacity would fade the ring too) */
+button[aria-disabled="true"] { cursor: default; color: #8d968f; border-color: #e1e6e2; }
+@media (forced-colors: active) { button[aria-disabled="true"] { color: GrayText; border-color: GrayText; } }
 button:focus-visible, input:focus-visible, textarea:focus-visible, h1:focus-visible { outline: 4px solid var(--focus); outline-offset: 2px; }
 h1:focus { outline: none; }
 .primary { background: var(--green); color: #fff; font-weight: 700; }
@@ -174,7 +177,7 @@ dialog h2 { margin-bottom: .3rem; }
 }
 </style>
 </head>
-<body data-version="2.904b24">
+<body data-version="2.6ec22f">
 <header class="top no-print">
   <div class="brand">Strongsville Emergency Food Bank <span>Donation Inventory</span></div>
   <button type="button" id="home-btn" class="link" hidden>Home</button>
@@ -388,7 +391,7 @@ dialog h2 { margin-bottom: .3rem; }
         <li>Click <b>Finish</b> and record the total in the donation log. Click <b>Start Donation</b> for the next donation.</li>
       </ol>
       <p>To correct a mistake, click <b>Undo</b>, the − or + button, or <b>Remove</b>. The app asks you to confirm a quantity over 25.</p>
-      <p>To correct a finished donation, click <b>← Change this donation</b> on its total screen. From the Home screen, click <b>Show it again</b> first. If another donation is in progress, finish it first. Make the correction, click <b>Finish</b>, and correct the total in the donation log.</p>
+      <p>To correct a finished donation, click <b>← Change this donation</b> on its total screen. From the Home screen, click <b>Show it again</b> first. Make the correction, click <b>Finish</b>, and correct the total in the donation log. After a product is added to the next donation, the earlier donation can be corrected only in the donation log.</p>
       <p>Closing the window does not lose a donation. Open the app again and click <b>Continue the donation in progress</b>.</p>
       <p>If a product is not on the price list, ask an administrator what to do.</p>
       <h2>This computer</h2>
@@ -931,7 +934,14 @@ dialog h2 { margin-bottom: .3rem; }
       finished: isTime(raw.finished) && raw.finished ? raw.finished : null, listDate: isTime(raw.listDate) ? raw.listDate : "" };
     // was: the total and time this donation was finished with before it was opened again (it may be in the paper log)
     const w = raw.was;
-    if (w && typeof w === "object" && Number.isInteger(w.cents) && w.cents >= 0 && isTime(w.finished) && !isNaN(Date.parse(w.finished))) d.was = { cents: w.cents, finished: w.finished };
+    const record = (x) => (x && typeof x === "object" && Number.isInteger(x.cents) && x.cents >= 0 && isTime(x.finished) && !isNaN(Date.parse(x.finished)) ? { cents: x.cents, finished: x.finished } : null);
+    const was = record(raw.was);
+    if (was) {
+      d.was = was;
+      // before: a donation corrected once and being changed again also keeps the finish before the last one
+      const before = d.finished ? null : record(raw.was.before);
+      if (before) d.was.before = before;
+    }
     return d;
   }
 
@@ -1204,13 +1214,16 @@ dialog h2 { margin-bottom: .3rem; }
   function storageFailed(key) {
     failed.add(key || "all");
     storageOk = false;
+    warnStorage();
+  }
+  function warnStorage() {
     const part = failedPart();
     warn("storage", part === "donation" ? "This browser could not save the donation. It will be lost when this window is closed. Write down its total, then tell an administrator."
       : part === "list" ? "This browser could not save the last change to the price list or its password. It will be lost when this window is closed. Save a backup copy, then tell an administrator."
       : "This browser is not saving anything. The donation and any changes to the price list will be lost when this window is closed. Tell an administrator.");
   }
   /** The value was written after all: its part of the warning no longer holds. */
-  function storageWorked(key) { if (failed.delete(key) && !failed.size) { storageOk = true; unwarn("storage"); } }
+  function storageWorked(key) { if (!failed.delete(key)) return; if (failed.size) warnStorage(); else { storageOk = true; unwarn("storage"); } }
   function rawGet(key) {
     if (!unsaved.has(key)) { try { return localStorage.getItem(key); } catch (e) { storageFailed(); } }
     return key in memory ? memory[key] : null;
@@ -1356,7 +1369,16 @@ dialog h2 { margin-bottom: .3rem; }
   }
   let list = readListNow();
   let don = readDonNow();                       // the donation under way, or the one just finished; null when there is none
-  let last = C.readDonation(load(KEY.last));    // the donation finished before it
+  /**
+   * The donation finished before the current one. Two values are never written at once: while the last donation is
+   * being made the current one again (or the other way), both hold it for a moment. It is then the current one.
+   */
+  function readLast() {
+    const l = C.readDonation(load(KEY.last));
+    return l && don && l.started && l.started === don.started ? null : l;
+  }
+  let last = readLast();
+  if (!last && don && rawGet(KEY.last) != null && C.readDonation(load(KEY.last))) drop(KEY.last);   // the window was closed, or the power went, in that moment
   let unlocked = false;        // the administrator area; never kept past this window
   let picked = null;           // the item chosen, waiting for its quantity
   let shown = [];              // the items listed under the search box, in order
@@ -1442,7 +1464,7 @@ dialog h2 { margin-bottom: .3rem; }
   document.addEventListener("click", (e) => {
     if (!e.target.closest) return;
     if (e.detail > 0) {
-      const b = e.target.closest("button"), was = lastClick;
+      const b = e.target.closest("button,label"), was = lastClick;
       const step = b && b.matches('[data-act="plus"],[data-act="minus"]') ? b.getAttribute("data-act") + b.getAttribute("data-key") : "";
       const near = was && e.timeStamp - was.t < 800 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15;
       if (b && (e.detail >= 2 || near) && !(step && was && was.step === step)) {
@@ -1507,11 +1529,19 @@ dialog h2 { margin-bottom: .3rem; }
   }
   $("start-btn").addEventListener("click", async () => {
     reread();
+    const asked = inProgress() ? don.started + " " + C.donationTotal(don.lines) + " " + C.donationCount(don.lines) : "";
     if (inProgress() && !(await ask({
       title: "Start a new donation?",
       text: "The donation in progress (" + items(C.donationCount(don.lines)) + ", " + C.formatMoney(C.donationTotal(don.lines)) + ") will be erased."
         + (don.was ? "\n" + finishedAs(don).replace(/\.$/, "") + " and changed afterward." + LOG : ""),
       yes: "Yes, start a new one", no: "No, keep it", danger: true }))) return;
+    if (current !== "home") return;
+    // changed in another window while the question was open: the question named another count and total
+    if (asked && asked !== (inProgress() ? don.started + " " + C.donationTotal(don.lines) + " " + C.donationCount(don.lines) : "")) {
+      homeNote = inProgress() ? "The donation in progress was changed in another window. Nothing was erased." : "The donation in progress was finished or erased in another window. No new donation was started.";
+      renderHome();
+      return;
+    }
     startFresh();
   });
   $("resume-btn").addEventListener("click", () => { reread(); if (inProgress()) show("donation"); else renderHome(); });
@@ -1519,11 +1549,11 @@ dialog h2 { margin-bottom: .3rem; }
     reread();
     if (don && don.finished && current !== "donation") { viewLast = false; shownAgain = true; show("finish"); return; }
     if (!last) { if (current === "home") renderHome(); return; }
-    // A donation is open on this screen, even an empty one, or one is under way: the last one is only shown. From the
-    // Home screen a donation that was started and left empty (the window was closed) is not one: Home shows no sign of it.
-    if (don && (current === "donation" || inProgress())) { viewLast = true; shownAgain = true; show("finish"); return; }
+    // A donation is under way: the last one is only shown, and its screen says that it can no longer be changed here.
+    // A donation that was started and left empty is not one, on the Home screen or on its own: it is closed.
+    if (inProgress()) { viewLast = true; shownAgain = true; show("finish"); return; }
     don = last; last = null;                                   // nothing is under way: the last one is the current one again
-    drop(KEY.last); saveDon();
+    saveDon(); drop(KEY.last);                                 // in this order: at no moment is it in neither place (another window, a power cut)
     undo = null; say("");                                      // an Undo left from the donation that was on screen is not this one's
     viewLast = false; shownAgain = true;
     show("finish");
@@ -1609,6 +1639,7 @@ dialog h2 { margin-bottom: .3rem; }
     $("q-help").classList.remove("nudge");
     markActive();
     fitResults();
+    box.scrollTop = 0;         // drawn anew, the list starts at its first product, wherever the last one was scrolled to
   }
   function moveActive(step) {
     if (!shown.length) return;
@@ -1652,12 +1683,15 @@ dialog h2 { margin-bottom: .3rem; }
   /** What the total bar covers at the top of the window: its height while it stays there, 0 where it scrolls with the page. */
   function barCover() { const bar = $("total-bar"); return getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().height : 0; }
   function scrollPage(y) { if (Math.abs(y - window.scrollY) > 1) window.scrollTo(0, Math.max(0, y)); }
+  /** The page is kept tall enough to stay at y while the list under the box gets shorter; 0 lets it go. */
+  function hold(y) { const sec = $("s-donation"); sec.style.minHeight = y > 0 ? Math.ceil(y + window.innerHeight - (sec.getBoundingClientRect().top + window.scrollY)) + "px" : ""; }
   /**
    * The same for the quantity step. In a window too short to show "Add" from the top (a zoomed page), the page moves
    * only as far as "Add" (and what is said under it) needs, so the chosen product's name and price stay in view above
    * the box; never further than "Quantity" just under the total bar.
    */
   function seeQty() {
+    hold(0);
     const y = window.scrollY, view = window.innerHeight, err = $("qty-error"), have = $("pick-have");
     const top = (elm) => elm.getBoundingClientRect().top + y - barCover() - 6, bottom = (elm) => elm.getBoundingClientRect().bottom + y;
     const need = Math.max(bottom($("add-btn")), err.textContent ? bottom(err) : 0);        // Add, and what is said about the quantity
@@ -1674,6 +1708,7 @@ dialog h2 { margin-bottom: .3rem; }
    */
   function seeBox() {
     if (picked) { seeQty(); return; }
+    hold(0);
     const y = window.scrollY, need = $("q").getBoundingClientRect().bottom + y - window.innerHeight + 8;
     scrollPage(need > 0 ? Math.min(need, $("q-label").getBoundingClientRect().top + y - barCover() - 6) : 0);
   }
@@ -1685,7 +1720,7 @@ dialog h2 { margin-bottom: .3rem; }
     const y = window.scrollY, rows = $("results").querySelectorAll(".result");
     const mark = rows[Math.min(2, rows.length - 1)] || $("results").lastElementChild;
     const under = $("q-label").getBoundingClientRect().top + y - barCover() - 6;
-    if (mark && mark.getBoundingClientRect().bottom + y > window.innerHeight) { scrollPage(under); return; }
+    if (mark && mark.getBoundingClientRect().bottom + y > window.innerHeight) { hold(under); scrollPage(under); return; }
     // They fit from the top of the page. A page already moved for this entry stays where it is: it does not jump back as the list gets shorter.
     if ($("q").value && y > 0 && y <= under + 1) return;
     seeBox();
@@ -1717,7 +1752,7 @@ dialog h2 { margin-bottom: .3rem; }
     const b = e.target.closest(".result");
     if (b) pick(shown[Number(b.getAttribute("data-i"))]);
   });
-  window.addEventListener("resize", () => { if (current === "donation" && !picked && !$("q").value.trim()) renderResults(); else fitResults(); });
+  window.addEventListener("resize", () => { hold(0); if (current === "donation" && !picked && !$("q").value.trim()) renderResults(); else fitResults(); });
 
   // ---- donation: quantity and add ----
   function say(text) {
@@ -1729,7 +1764,13 @@ dialog h2 { margin-bottom: .3rem; }
     moved = "";
     undo = { lines: don.lines, finished: don.finished, was: don.was };
     // A finished donation opened again stays finished until something in it is changed: looking at it changes nothing.
-    if (don.finished) { don.was = { cents: C.donationTotal(don.lines), finished: don.finished }; don.finished = null; }
+    // Corrected before, it carries the finish before that one too (before): changed back, it is that corrected donation again.
+    if (don.finished) {
+      const earlier = don.was ? { cents: don.was.cents, finished: don.was.finished } : null;
+      don.was = { cents: C.donationTotal(don.lines), finished: don.finished };
+      if (earlier) don.was.before = earlier;
+      don.finished = null;
+    }
     don.lines = lines;
     don.changed = nowISO();
     saveDon();
@@ -1758,20 +1799,25 @@ dialog h2 { margin-bottom: .3rem; }
     if (/^\d+$/.test(v)) return QTY_LIMIT;
     return QTY_WHOLE + (/^[-−–]/.test(v) && picked && don && C.findLine(don.lines, picked) ? " To lower a quantity, click − on the product’s line." : "");
   }
-  $("qty").addEventListener("input", () => { seeQty(); $("qty-error").textContent = qtyProblem($("qty").value.trim()); });
+  $("qty").addEventListener("input", () => { $("qty-error").textContent = qtyProblem($("qty").value.trim()); seeQty(); });   // first the line, then the page: the line is in view when it appears
   let adding = false;
   $("pick").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!picked || !don || adding) return;
-    const item = picked, text = $("qty").value.trim(), qty = C.parseQty(text);
-    const retry = (message) => { $("qty-error").textContent = message; $("qty").focus(); $("qty").select(); };
+    let item = picked;
+    const text = $("qty").value.trim(), qty = C.parseQty(text);
+    const retry = (message) => { $("qty-error").textContent = message; $("qty").focus({ preventScroll: true }); $("qty").select(); seeQty(); };
     if (qty == null) { retry(!text ? "Type the quantity, for example 3." : qtyProblem(text) || QTY_WHOLE); return; }
     if (!C.canAdd(don.lines, item, qty)) { retry(QTY_LIMIT); return; }
     if (C.needsConfirm(qty)) {
       adding = true;
       const ok = await ask({ title: "Is " + num(qty) + " correct?", text: "You typed a quantity of " + num(qty) + " for “" + item.name + "”.", yes: "Yes, add " + num(qty), no: "No, change it" });
       adding = false;
-      if (picked !== item || !don || current !== "donation") return;
+      // Another window may have changed the donation or the price list meanwhile. The product was read again (reread):
+      // it is the same product when its name is, and it is added to the donation as it now is. A product or a donation
+      // that is gone took the question with it, and the screen says what happened.
+      if (!picked || picked.id !== item.id || picked.name !== item.name || !don || current !== "donation") return;
+      item = picked;
       if (!ok) { retry(""); return; }
       if (!C.canAdd(don.lines, item, qty)) { retry(QTY_LIMIT); return; }
     }
@@ -1859,12 +1905,15 @@ dialog h2 { margin-bottom: .3rem; }
   }
   $("cancel-btn").addEventListener("click", async (e) => {
     if (!don) { show("home"); return; }
+    const asked = don.started, askedCents = C.donationTotal(don.lines), askedCount = C.donationCount(don.lines);
     if (don.lines.length && !(await ask({
       title: "Erase all entries?",
       text: "This donation’s " + items(C.donationCount(don.lines)) + " (" + C.formatMoney(C.donationTotal(don.lines)) + ") will be erased.\nThis cannot be undone."
         + (finishedAs(don) ? "\n" + finishedAs(don) + LOG : ""),
       yes: "Yes, erase them", no: "No, keep them", danger: true }))) { if (e.detail === 0) $("cancel-btn").focus(); else focusBox(); return; }   // the keyboard stays where it was
-    if (!don) { show("home"); return; }
+    if (!don || current !== "donation") { if (!don) show("home"); return; }
+    // changed in another window while the question was open: the question named another count and total
+    if (don.started !== asked || C.donationTotal(don.lines) !== askedCents || C.donationCount(don.lines) !== askedCount) { say("The donation was changed in another window. Nothing was erased."); focusBox(); return; }
     const had = don.lines.length, fin = finishedAs(don);
     don = null; saveDon();
     undo = null; say("");
@@ -1883,7 +1932,10 @@ dialog h2 { margin-bottom: .3rem; }
     }
     if (!don.lines.length) {
       const fin = finishedAs(don);                               // finished once, opened again and emptied
-      if (await ask({ title: "End this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : "Nothing was added to it.", yes: "Yes, end it", no: "No, keep going" })) {
+      const asked = don.started;
+      const end = await ask({ title: "End this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : "Nothing was added to it.", yes: "Yes, end it", no: "No, keep going" });
+      if (!don || current !== "donation" || don.started !== asked || don.lines.length) return;   // changed in another window meanwhile: its lines are on the screen
+      if (end) {
         don = null; saveDon();
         undo = null; say("");
         show("home");
@@ -1895,7 +1947,14 @@ dialog h2 { margin-bottom: .3rem; }
     // Changed and changed back (or to the same total): it is the total that was recorded, finished when it was. Nothing
     // new to write in the log, and a later correction names that time.
     const same = don.was && don.was.cents === C.donationTotal(don.lines);
-    if (same) { don.finished = don.was.finished; delete don.was; } else don.finished = nowISO();
+    if (same) {
+      const earlier = don.was.before;
+      don.finished = don.was.finished;
+      if (earlier) don.was = earlier; else delete don.was;       // a donation corrected before still says what its total replaced
+    } else {
+      don.finished = nowISO();
+      if (don.was) delete don.was.before;                        // the new total replaces the last one recorded
+    }
     saveDon();
     undo = null; viewLast = false; shownAgain = !!same;
     say("");
@@ -1916,7 +1975,7 @@ dialog h2 { margin-bottom: .3rem; }
     const was = d.was && d.was.cents !== C.donationTotal(d.lines) ? d.was : null;
     $("finish-record").textContent = (again ? "This donation was finished earlier. Record its total only if it is not in the donation log yet." : "Record this total in the donation log.")
       + (was ? " It replaces " + C.formatMoney(was.cents) + ", the total when this donation was finished " + when(was.finished) + "." : "")
-      + (viewLast && inProgress() ? " To change it, finish the donation in progress first." : "");
+      + (viewLast && inProgress() ? " It can no longer be changed here, because a newer donation is in progress. If its total is incorrect, correct it in the donation log." : "");
     $("again-btn").hidden = viewLast;
     $("finish-back").textContent = !viewLast ? "← Change this donation" : inProgress() ? "← Back to the donation in progress" : don && !don.finished ? "← Back to the new donation" : "← Home";
     const body = $("finish-lines").tBodies[0];
@@ -1971,8 +2030,8 @@ dialog h2 { margin-bottom: .3rem; }
     const lines = [
       "Browser: " + browser + ".",
       // the same parts as the warning at the top: an administrator reads here whether the price changes have to be entered again
-      "Saving on this computer: " + (storageOk ? "working." : failedPart() === "donation" ? "not working for the donation. It will be lost when this window is closed. Changes to the price list are saved."
-        : failedPart() === "list" ? "not working for the last change to the price list or its password. It will be lost when this window is closed. Donations are saved."
+      "Saving on this computer: " + (storageOk ? "working." : failedPart() === "donation" ? "not working for the donation. It will be lost when this window is closed. Saving the price list is working."
+        : failedPart() === "list" ? "not working for the last change to the price list or its password. It will be lost when this window is closed. Saving donations is working."
         : "not working. Nothing is kept when this window is closed."),
       "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the starting list. No changes to it are saved on this computer."),
       "Last backup copy: " + (list.backup ? new Date(list.backup).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) + (list.dirty ? ". The list has changed since then." : ".") : "never."),
@@ -2378,10 +2437,12 @@ dialog h2 { margin-bottom: .3rem; }
     const lookedAt = looking ? don.finished || don.was.finished : "";                   // when it was finished, as this window knows it
     const mine = don && (!don.finished || looking) ? don.started : "";                  // the donation this window was working on
     const had = current === "donation" && don ? don.lines.length : 0;
-    const onShow = current === "finish" && !viewLast && don ? don.started : "";         // the donation whose total is on this screen
+    const shown = current === "finish" ? (viewLast ? last : don) : null;                // the donation whose total is on this screen
+    const idOf = (d) => (d ? d.started || "finished " + d.finished : "");
+    const onShow = idOf(shown), wasLast = viewLast;
     list = readListNow();
     don = readDonNow();
-    last = C.readDonation(load(KEY.last));
+    last = readLast();
     seen = stored();
     undo = null; say("");
     // Another window erased that donation and started a new one: nothing chosen or typed for the old one goes into it.
@@ -2417,20 +2478,28 @@ dialog h2 { margin-bottom: .3rem; }
         if (moved) say(moved);                              // it stays through that window's next changes, until this one acts
       }
     } else if (current === "finish") {
-      const d = viewLast ? last : don;
-      if (d && (viewLast || d.finished)) renderFinish();
-      else if (!viewLast && onShow && last && last.started === onShow && don) {
-        // the total on this screen is now the last donation: it stays, for whoever is copying it into the log
+      if (onShow && idOf(don) === onShow) {
+        // it is the current donation (again): finished, its total stays; changed in another window, it is in progress
+        viewLast = false;
+        if (don.finished) { if (wasLast) finishNote = ""; renderFinish(); }
+        else show("donation");
+      }
+      else if (onShow && idOf(last) === onShow) {
+        // it is the last donation (now): the total stays, for whoever is copying it into the log
+        if (!wasLast) finishNote = "A new donation was started in another window.";
         viewLast = true;
-        finishNote = "A new donation was started in another window.";
         renderFinish();
       }
       else {
+        // it is gone: erased, or a newer donation took its place as the last one. No other total is shown in its place.
+        const newer = [don, last].some((d) => d && d.finished && shown && d.started > shown.started);
         viewLast = false;
-        show(don && !don.finished ? "donation" : "home");
-        if (!don && onShow) { homeNote = "The donation was erased in another window."; renderHome(); }   // the total that was on this screen is gone
+        show("home");
+        homeNote = newer ? "A newer donation was finished in another window. The total that was on this screen is no longer kept." : "The donation was erased in another window.";
+        renderHome();
       }
     } else if (current === "admin") { said(""); renderAdmin(); }   // what the line said (“click Undo below”) may no longer hold
+    if (adding && (!picked || current !== "donation")) answer(false);   // "Is 30 correct?" for a product that is no longer chosen
     else if (current === "login") { if (!!load(KEY.auth) === !$("pw2-wrap").hidden) renderLogin(); }
     if (unlocked && !load(KEY.auth)) {                  // the password is gone under an open price list: it does not stay open
       closeDialogs();

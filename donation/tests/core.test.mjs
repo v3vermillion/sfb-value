@@ -139,6 +139,11 @@ test("a stored donation is checked; the first version's shape is still read", ()
   assert.equal("was" in C.readDonation(again), false);
   for (const bad of [{ cents: 2.5, finished: "2026-12-07T10:03:00.000Z" }, { cents: -1, finished: "2026-12-07T10:03:00.000Z" }, { cents: 296 }, { cents: 296, finished: "soon" }, "x", 5])
     assert.equal("was" in C.readDonation(Object.assign({ was: bad }, again)), false, JSON.stringify(bad));
+  // corrected once and being changed again: the finish before the last one is kept too, while it is not finished
+  const twice = { cents: 444, finished: "2026-12-07T10:13:00.000Z", before: { cents: 296, finished: "2026-12-07T10:03:00.000Z", before: { cents: 1, finished: "2026-12-07T09:00:00.000Z" } } };
+  assert.deepEqual(C.readDonation(Object.assign({ was: twice }, again)).was, { cents: 444, finished: "2026-12-07T10:13:00.000Z", before: { cents: 296, finished: "2026-12-07T10:03:00.000Z" } });
+  assert.deepEqual(C.readDonation(Object.assign({}, again, { was: twice, finished: "2026-12-07T10:20:00.000Z" })).was, { cents: 444, finished: "2026-12-07T10:13:00.000Z" }, "a finished donation carries one earlier total");
+  assert.deepEqual(C.readDonation(Object.assign({ was: { cents: 444, finished: "2026-12-07T10:13:00.000Z", before: "x" } }, again)).was, { cents: 444, finished: "2026-12-07T10:13:00.000Z" });
 });
 
 test("list editing: add, modify, duplicates and bad prices are refused; other names are tidied", () => {
