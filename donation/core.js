@@ -63,7 +63,7 @@
   const UNITS = "oz ounce ounces lb lbs pound pounds ct count dz dozen pack packs pk gallon gallons slice slices squeeze".split(" ");
 
   /** Spellings brought to the list's own. */
-  const SAME = { ounce: "oz", ounces: "oz", pound: "lb", pounds: "lb", lbs: "lb", canned: "can", cans: "can", dozen: "dz", count: "ct" };
+  const SAME = { ounce: "oz", ounces: "oz", pound: "lb", pounds: "lb", lbs: "lb", canned: "can", cans: "can", dozen: "dz", count: "ct", creme: "cream" };
 
   /** The words of a text. "15oz" -> 15, oz; "12.5" and "1/2" stay whole; "0z" (a zero) is read as oz. */
   function words(s) {
@@ -102,11 +102,21 @@
    * 0 when t is not a likely misspelling of w, otherwise the number of edits.
    * Words under 4 letters and numbers are never corrected; 4 to 7 letters allow one edit, 8 or more allow two;
    * the first letter must be right in a word under 5 letters and whenever two edits are needed.
+   * A word of 5 to 7 letters is also the word it is with two letters left out, its first and last letter in place
+   * ("chikn" is chicken, "spageti" spaghetti): typed by its sound, a word loses letters more often than it gains them.
    */
   function near(t, w, start, cap) {
     if (t.length < 4 || w.length < 4 || /\d/.test(t + w)) return 0;
     const max = Math.min(cap || 2, t.length >= 8 ? 2 : 1), d = edits(t, w, max, start);
+    if (d > max && max === 1 && cap !== 1 && t.length >= 5 && leftOut(t, w)) return 2;
     return d > max || ((t.length < 5 || d === 2) && t[0] !== w[0]) ? 0 : d;
+  }
+  /** t is w without two of its letters, the first and the last letter being the same. */
+  function leftOut(t, w) {
+    if (w.length !== t.length + 2 || t[0] !== w[0] || t[t.length - 1] !== w[w.length - 1]) return false;
+    let i = 0;
+    for (let j = 0; j < w.length && i < t.length; j++) if (t[i] === w[j]) i++;
+    return i === t.length;
   }
 
   const indexed = new WeakMap();
@@ -116,7 +126,8 @@
     const name = words(it.name), joined = [];
     for (const c of norm(it.name).replace(/['’]/g, "").match(/[a-z]+(?:-[a-z]+)+/g) || []) joined.push({ w: c.replace(/-/g, ""), at: c.indexOf("-") });   // Beef-a-Roni -> beefaroni
     for (let i = 0; i + 1 < name.length; i++) if (/^[a-z]+$/.test(name[i] + name[i + 1])) joined.push({ w: name[i] + name[i + 1], at: name[i].length });    // Paper Towel -> papertowel
-    const phrases = String(it.also || "").split(",").map((p) => words(p).filter((w) => !STOP.has(w))).filter((p) => p.length);
+    const whole = String(it.also || "").split(",").map((p) => words(p)).filter((p) => p.length);     // each other name, every word of it
+    const phrases = whole.map((p) => p.filter((w) => !STOP.has(w))).filter((p) => p.length);
     const ranges = [];
     String(it.name).replace(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/g, (all, lo, hi) => { if (+lo < +hi) ranges.push([+lo, +hi]); return all; });
     // What the item IS, without sizes and remarks: "Green Beans - 15 oz can" -> green, beans; "Hand (Liquid) Soap" -> hand, soap;
@@ -127,7 +138,7 @@
     // Short pieces of a hyphenated name ("jell" of Jell-O, "roni" of Beef-a-Roni) are not words anyone means: never offered as a correction
     const pieces = new Set();
     for (const c of norm(it.name).replace(/['’]/g, "").match(/[a-z]+(?:-[a-z]+)+/g) || []) for (const w of c.split("-")) if (w.length < 5) pieces.add(w);
-    const ix = { of: it.name + "\n" + (it.also || ""), name, joined, phrases, ranges, head, heads, lasts, pieces };
+    const ix = { of: it.name + "\n" + (it.also || ""), name, joined, phrases, whole, ranges, head, heads, lasts, pieces };
     indexed.set(it, ix);
     return ix;
   }
@@ -242,10 +253,21 @@
    * so the soups are offered. Without it the two words belong to other products (canned chicken, pasta).
    */
   function impliedSoup(typed) {
-    const ws = loose(typed).split(" ").filter((w) => w && w !== "and" && w !== "n");
+    const raw = String(typed == null ? "" : typed).trim().split(/\s+/), ws = raw.map((w) => loose(w));
     const like = (w, x) => w === x || near(w, x, false) > 0;           // also one slip of the hand: "chiken noodle", "chicken nodle"
-    const said = ws.some((w, i) => like(w, "chicken") && ws[i + 1] && (like(ws[i + 1], "noodle") || like(ws[i + 1], "noodles")));
-    return said && !ws.some((w) => /^(soups?|ramen|cup|cups|bowl|bowls|instant)$/.test(w)) ? String(typed).trim() + " soup" : typed;
+    const skip = (w) => !w || w === "and" || w === "n";
+    for (let i = 0; i < ws.length; i++) {
+      if (!like(ws[i], "chicken")) continue;
+      let k = i + 1;
+      while (k < ws.length && skip(ws[k])) k++;
+      if (k >= ws.length || !(like(ws[k], "noodle") || like(ws[k], "noodles"))) continue;
+      // the two words are read as spelled right, so a slip gives the list the right spelling gives
+      const fixed = raw.slice(), as = (was, w) => (/^[A-Z]/.test(was) ? w[0].toUpperCase() + w.slice(1) : w);     // a capital stays a capital
+      if (ws[i] !== "chicken") fixed[i] = as(raw[i], "chicken");
+      if (ws[k] !== "noodle" && ws[k] !== "noodles") fixed[k] = as(raw[k], /s$/.test(ws[k]) ? "noodles" : "noodle");
+      return fixed.join(" ") + (ws.some((w) => /^(soups?|ramen|cup|cups|bowl|bowls|instant)$/.test(w)) ? "" : " soup");
+    }
+    return typed;
   }
 
   function search(items, entry) {
@@ -291,7 +313,10 @@
       if (worst < 2) return;
       // An other name of several words typed in full names the item as surely as its own name does ("canned beans" is
       // Beans - misc, although "can" and "beans" are also words of Green Beans - 15 oz can).
-      const named = toks.length > 1 && ix.phrases.some((p) => p.length === toks.length && p.every((w, j) => same(w, toks[j])));
+      // So does one typed with its ignored words ("great value cereal", entered by an administrator, is that item: without
+      // "great value" it would be any cereal).
+      const named = (toks.length > 1 && ix.phrases.some((p) => p.length === toks.length && p.every((w, j) => same(w, toks[j]))))
+        || (all.length > 1 && all.length > toks.length && ix.whole.some((p) => p.length === all.length && p.every((w, j) => same(w, all[j].w))));
       // Among rows that tie, one whose own name has the words comes before one found by an other name ("toilet rolls": the roll before the 6 pack).
       others.push({ it, key: [named ? -1 : 3 - worst, apart(it, toks) * 10 + 3 - worst, i] });
     });

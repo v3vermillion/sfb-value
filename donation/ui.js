@@ -35,12 +35,17 @@
   let seen = null;             // what storage held when this window last read or wrote it (see reread)
   const failed = new Set();    // what could not be saved: a key, or "all" when the browser saves nothing
   /** key: the value that could not be written; none when nothing can be. The warning says which. */
+  /** "donation" or "list" when only that part could not be saved, otherwise "all". */
+  function failedPart() {
+    const kinds = new Set(Array.from(failed, (k) => (k === "all" ? "all" : /donation|last/.test(k) ? "donation" : "list")));
+    return kinds.size === 1 ? Array.from(kinds)[0] : "all";
+  }
   function storageFailed(key) {
     failed.add(key || "all");
     storageOk = false;
-    const kinds = new Set(Array.from(failed, (k) => (k === "all" ? "all" : /donation|last/.test(k) ? "donation" : "list")));
-    warn("storage", kinds.size === 1 && kinds.has("donation") ? "This browser could not save the donation. It will be lost when this window is closed. Write down its total, then tell an administrator."
-      : kinds.size === 1 && kinds.has("list") ? "This browser could not save the last change to the price list or its password. It will be lost when this window is closed. Save a backup copy, then tell an administrator."
+    const part = failedPart();
+    warn("storage", part === "donation" ? "This browser could not save the donation. It will be lost when this window is closed. Write down its total, then tell an administrator."
+      : part === "list" ? "This browser could not save the last change to the price list or its password. It will be lost when this window is closed. Save a backup copy, then tell an administrator."
       : "This browser is not saving anything. The donation and any changes to the price list will be lost when this window is closed. Tell an administrator.");
   }
   /** The value was written after all: its part of the warning no longer holds. */
@@ -281,13 +286,22 @@
       const near = was && e.timeStamp - was.t < 800 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15;
       if (b && (e.detail >= 2 || near) && !(step && was && was.step === step)) {
         e.preventDefault(); e.stopPropagation();
-        // the row came up under the pointer and took the keyboard with the mouse button: Enter must not choose it
-        if (current === "donation" && b.classList.contains("result")) focusBox();
+        // the row or the line's button came up under the pointer: Enter must not choose it or press it
+        if (current === "donation" && (b.classList.contains("result") || b.closest("#lines"))) focusBox();
       }
       else lastClick = { t: e.timeStamp, x: e.clientX, y: e.clientY, step };
     }
     // a click beside the controls takes the cursor out of the box: the keys the screen asks for would go nowhere
     if (current === "donation" && !document.querySelector("dialog[open]") && !e.target.closest("input,button,label")) focusBox();
+  }, true);
+  // The press itself (mousedown) of such a second click would still take the keyboard: to the button that came up under
+  // the pointer (Enter would then press it), or to nothing at all where a box has just opened or a question has just
+  // closed (what is typed next would be lost), and it would select the word under it. In a text box it is left alone:
+  // there a double-click selects a word.
+  document.addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || !e.target.closest || e.target.closest("input,textarea,select")) return;
+    const was = lastClick;
+    if (e.detail >= 2 || (was && e.timeStamp - was.t < 800 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15)) e.preventDefault();
   }, true);
   // A key held down repeats; a repeated Enter is never an order either.
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.repeat) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -344,7 +358,9 @@
     reread();
     if (don && don.finished && current !== "donation") { viewLast = false; shownAgain = true; show("finish"); return; }
     if (!last) { if (current === "home") renderHome(); return; }
-    if (don) { viewLast = true; show("finish"); return; }      // a donation is open, even an empty one: the last one is only shown
+    // A donation is open on this screen, even an empty one, or one is under way: the last one is only shown. From the
+    // Home screen a donation that was started and left empty (the window was closed) is not one: Home shows no sign of it.
+    if (don && (current === "donation" || inProgress())) { viewLast = true; shownAgain = true; show("finish"); return; }
     don = last; last = null;                                   // nothing is under way: the last one is the current one again
     drop(KEY.last); saveDon();
     undo = null; say("");                                      // an Undo left from the donation that was on screen is not this one's
@@ -426,7 +442,7 @@
     const single = Boolean(said) && !r.digits && !noAuto && r.starts.length === 1 && shown.length === 1;
     if (active >= shown.length) active = -1;
     if (active < 0 && single) active = 0;
-    $("q-help").textContent = !shown.length ? "Type the product name."
+    $("q-help").textContent = !shown.length ? (said ? "" : "Type the product name.")      // typed, and nothing to choose: the list says why
       : active === 0 && single ? "Press Enter or click to choose this product."
       : "Click the product, or press ↓ to highlight it, then Enter.";
     $("q-help").classList.remove("nudge");
@@ -465,7 +481,7 @@
     if (!keepText) $("q").value = "";
     active = -1; noAuto = false;
     renderResults();
-    if (keepText) seeList(); else toTop();
+    if (keepText) seeList(); else seeBox();
     $("q").focus({ preventScroll: true });
     renderDonLast();
   }
@@ -481,16 +497,37 @@
    * the box; never further than "Quantity" just under the total bar.
    */
   function seeQty() {
-    const y = window.scrollY, err = $("qty-error");
-    const low = Math.max($("add-btn").getBoundingClientRect().bottom, err.textContent ? err.getBoundingClientRect().bottom : 0) + y;
-    if (low <= window.innerHeight) { toTop(); return; }
-    scrollPage(Math.min(low - window.innerHeight + 8, $("qty-label").getBoundingClientRect().top + y - barCover() - 6));
+    const y = window.scrollY, view = window.innerHeight, err = $("qty-error"), have = $("pick-have");
+    const top = (elm) => elm.getBoundingClientRect().top + y - barCover() - 6, bottom = (elm) => elm.getBoundingClientRect().bottom + y;
+    const need = Math.max(bottom($("add-btn")), err.textContent ? bottom(err) : 0);        // Add, and what is said about the quantity
+    const all = Math.max(need, have.hidden ? 0 : bottom(have));                             // and the note under them (already in this donation)
+    if (all <= view) { toTop(); return; }
+    // Where the name and Add fit together the name stays in view, and the note as far as there is room; where they do
+    // not (300% zoom), "Quantity" goes just under the total bar.
+    const least = need - view + 8, name = top($("pick-name"));
+    scrollPage(least <= name ? Math.min(all - view + 8, name) : Math.min(least, top($("qty-label"))));
   }
-  /** The same while typing the name: where the first product would be under the window's edge, the box is put just under the total bar. */
+  /**
+   * The same where the keyboard returns to the box. In a window too short to hold the box from the top of the page (a
+   * zoomed page, under the line about a finished donation), the page moves down only as far as the box needs.
+   */
+  function seeBox() {
+    if (picked) { seeQty(); return; }
+    const y = window.scrollY, need = $("q").getBoundingClientRect().bottom + y - window.innerHeight + 8;
+    scrollPage(need > 0 ? Math.min(need, $("q-label").getBoundingClientRect().top + y - barCover() - 6) : 0);
+  }
+  /**
+   * The same while typing the name: where the first three products (all of them, if fewer) would not fit above the
+   * window's edge, the box is put just under the total bar.
+   */
   function seeList() {
-    const y = window.scrollY, mark = $("results").querySelector(".result") || $("results").lastElementChild;
-    if (!mark || mark.getBoundingClientRect().bottom + y <= window.innerHeight) { toTop(); return; }
-    scrollPage($("q-label").getBoundingClientRect().top + y - barCover() - 6);
+    const y = window.scrollY, rows = $("results").querySelectorAll(".result");
+    const mark = rows[Math.min(2, rows.length - 1)] || $("results").lastElementChild;
+    const under = $("q-label").getBoundingClientRect().top + y - barCover() - 6;
+    if (mark && mark.getBoundingClientRect().bottom + y > window.innerHeight) { scrollPage(under); return; }
+    // They fit from the top of the page. A page already moved for this entry stays where it is: it does not jump back as the list gets shorter.
+    if ($("q").value && y > 0 && y <= under + 1) return;
+    seeBox();
   }
   function useFix(text) {
     $("q").value = text;
@@ -545,6 +582,7 @@
       : don.was ? "This donation was finished " + when(don.was.finished) + " with a total of " + C.formatMoney(don.was.cents) + " and changed afterward. Click “Finish” for the new total." : "";
     box.hidden = !text;
     box.textContent = text;
+    renderDonLast();                                             // "Last donation" is not offered beside the last donation itself
   }
   $("pick-back").addEventListener("click", () => backToSearch(true));
   $("qty").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); backToSearch(true); } });
@@ -598,6 +636,7 @@
     renderOpened();
     say("Last change undone.");
     showHave();
+    seeBox();
     focusBox();
   });
 
@@ -608,8 +647,10 @@
     for (const l of lines) {
       const minus = el("button", { type: "button", class: "secondary", "data-act": "minus", "data-key": String(l.key), "aria-label": "One less " + l.name, text: "−" });
       const plus = el("button", { type: "button", class: "secondary", "data-act": "plus", "data-key": String(l.key), "aria-label": "One more " + l.name, text: "+" });
-      if (l.qty <= 1) minus.disabled = true;
-      if (l.qty >= C.MAX_QTY) plus.disabled = true;
+      // At its limit a button is dimmed and does nothing, but it is not taken away from the keyboard: Enter pressed once
+      // too often on − stops at 1 (it used to land on +, and raise the quantity again).
+      if (l.qty <= 1) minus.setAttribute("aria-disabled", "true");
+      if (l.qty >= C.MAX_QTY) plus.setAttribute("aria-disabled", "true");
       box.appendChild(el("li", null, [
         el("div", { class: "line-name", text: l.name }),
         el("div", { class: "line-row" }, [
@@ -640,15 +681,14 @@
     else if (act === "minus" && l.qty > 1) setLines(C.setLineQty(don.lines, key, l.qty - 1), l.name + ": now " + num(l.qty - 1) + ".");
     else return;
     showHave();
-    if (e.detail === 0) {              // pressed with the keyboard: stay on the same button, or on the line's other one when this one reached its limit
-      const at = (a) => $("lines").querySelector('button[data-act="' + a + '"][data-key="' + key + '"]');
-      const same = at(act), next = same && same.disabled && act !== "remove" ? at(act === "minus" ? "plus" : "minus") : same;
-      if (next && !next.disabled) { next.focus(); return; }
+    if (e.detail === 0) {              // pressed with the keyboard: stay on the same button
+      const same = $("lines").querySelector('button[data-act="' + act + '"][data-key="' + key + '"]');
+      if (same) { same.focus(); return; }
     }
-    if (act === "remove") toTop();     // the line is gone: "Removed ... Undo" is at the top of the page, and so is the box
+    if (act === "remove") seeBox();    // the line is gone: "Removed ... Undo" is at the top of the page, and so is the box
     focusBox();                        // clicked with the mouse: the next key typed belongs to the box, not to this button
   });
-  $("lines").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); toTop(); focusBox(); } });
+  $("lines").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); seeBox(); focusBox(); } });
   /** An item was chosen but never added: leaving the step is asked about. True when it is fine to go on. */
   function pendingOk(verb) {
     if (!picked || current !== "donation") return Promise.resolve(true);
@@ -691,9 +731,12 @@
       else focusBox();
       return;
     }
-    don.finished = nowISO();
+    // Changed and changed back (or to the same total): it is the total that was recorded, finished when it was. Nothing
+    // new to write in the log, and a later correction names that time.
+    const same = don.was && don.was.cents === C.donationTotal(don.lines);
+    if (same) { don.finished = don.was.finished; delete don.was; } else don.finished = nowISO();
     saveDon();
-    undo = null; viewLast = false; shownAgain = false;
+    undo = null; viewLast = false; shownAgain = !!same;
     say("");
     show("finish");
   });
@@ -702,16 +745,17 @@
   function renderFinish() {
     const d = viewLast ? last : don;
     if (!d) return;
-    const again = viewLast || shownAgain;                        // not the screen that follows "Finish"
+    const again = shownAgain;                                    // not the screen that follows "Finish"
     $("finish-title").textContent = again ? "Last donation" : "Donation total";
     $("finish-note").hidden = !finishNote;
     $("finish-note").textContent = finishNote;
     $("finish-total").textContent = C.formatMoney(C.donationTotal(d.lines));
     $("finish-count").textContent = items(C.donationCount(d.lines));
     // opened again after it was finished, and changed: the first total may already be in the paper log
-    const was = !viewLast && d.was && d.was.cents !== C.donationTotal(d.lines) ? d.was : null;
+    const was = d.was && d.was.cents !== C.donationTotal(d.lines) ? d.was : null;
     $("finish-record").textContent = (again ? "This donation was finished earlier. Record its total only if it is not in the donation log yet." : "Record this total in the donation log.")
-      + (was ? " It replaces " + C.formatMoney(was.cents) + ", the total when this donation was finished " + when(was.finished) + "." : "");
+      + (was ? " It replaces " + C.formatMoney(was.cents) + ", the total when this donation was finished " + when(was.finished) + "." : "")
+      + (viewLast && inProgress() ? " To change it, finish the donation in progress first." : "");
     $("again-btn").hidden = viewLast;
     $("finish-back").textContent = !viewLast ? "← Change this donation" : inProgress() ? "← Back to the donation in progress" : don && !don.finished ? "← Back to the new donation" : "← Home";
     const body = $("finish-lines").tBodies[0];
@@ -765,7 +809,10 @@
     const browser = /Edg\//.test(ua) ? "Microsoft Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Google Chrome" : /Safari\//.test(ua) ? "Safari" : "another browser";
     const lines = [
       "Browser: " + browser + ".",
-      "Saving on this computer: " + (storageOk ? "working." : "not working. Nothing is kept when this window is closed."),
+      // the same parts as the warning at the top: an administrator reads here whether the price changes have to be entered again
+      "Saving on this computer: " + (storageOk ? "working." : failedPart() === "donation" ? "not working for the donation. It will be lost when this window is closed. Changes to the price list are saved."
+        : failedPart() === "list" ? "not working for the last change to the price list or its password. It will be lost when this window is closed. Donations are saved."
+        : "not working. Nothing is kept when this window is closed."),
       "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the starting list. No changes to it are saved on this computer."),
       "Last backup copy: " + (list.backup ? new Date(list.backup).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) + (list.dirty ? ". The list has changed since then." : ".") : "never."),
       "Administrator password: " + (auth ? (pwSet(auth) ? "set " + pwSet(auth) + "." : "set.") : "not set."),
@@ -823,7 +870,12 @@
     if (!auth) {
       if ($("pw2-wrap").hidden) { renderLogin(); return; }       // the password was cleared in the meantime: show the right form
       const problem = C.passwordProblem(pw, $("pw2").value);
-      if (problem) { $("login-error").textContent = problem; $("pw").value = ""; $("pw2").value = ""; $("pw").focus(); return; }   // both are typed again: neither box shows what it holds
+      if (problem) {
+        $("login-error").textContent = problem; $("pw").value = ""; $("pw2").value = ""; $("pw").focus();   // both are typed again: neither box shows what it holds
+        $("pw-hint").hidden = problem === $("pw-hint").textContent;     // the rule is not said twice
+        $("login-submit").scrollIntoView({ block: "nearest" });         // the line that was added does not push the button out of the window
+        return;
+      }
       save(KEY.auth, C.makeAuth(pw, newSalt(), nowISO()));
       save(KEY.list, list); listStored = true;                   // from now on the list and the password are kept together
     } else {
@@ -948,6 +1000,7 @@
     $("edit").close();
     renderAdmin();
     $("admin-q").focus();                               // the row's buttons were drawn again: the keyboard is not left on nothing
+    $("admin-q").select();                              // the words that found this item are replaced by the next ones typed
   });
   $("admin-table").addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-act]");
@@ -965,6 +1018,7 @@
     renderAdmin();
     said("Deleted “" + it.name + "”.");
     $("admin-q").focus();
+    $("admin-q").select();                              // the words that found the deleted item are replaced by the next ones typed
   });
 
   function download(name, text, type) {
@@ -1036,6 +1090,7 @@
       $("admin-q").value = "";
       renderAdmin();
       said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + "." + (safety ? " A backup copy of the previous list is in the Downloads folder." : "") + " If this is the wrong copy, click “Undo” below.");
+      $("admin-q").focus({ preventScroll: true });           // as after Undo and the starting list: the next thing typed looks an item up
     };
     reader.onerror = () => said("That file could not be read.", true);
     reader.readAsText(f);
@@ -1158,9 +1213,11 @@
   function reread() {
     const now = stored();
     if (now === seen) return;
-    const looking = current === "donation" && don && don.finished ? don.started : "";   // a finished donation, opened here for changes
+    const looking = current === "donation" && don && (don.finished || don.was) ? don.started : "";   // a finished donation, opened here for changes (and perhaps changed)
+    const lookedAt = looking ? don.finished || don.was.finished : "";                   // when it was finished, as this window knows it
     const mine = don && (!don.finished || looking) ? don.started : "";                  // the donation this window was working on
     const had = current === "donation" && don ? don.lines.length : 0;
+    const onShow = current === "finish" && !viewLast && don ? don.started : "";         // the donation whose total is on this screen
     list = readListNow();
     don = readDonNow();
     last = C.readDonation(load(KEY.last));
@@ -1168,7 +1225,9 @@
     undo = null; say("");
     // Another window erased that donation and started a new one: nothing chosen or typed for the old one goes into it.
     const other = Boolean(mine && don && !don.finished && don.started !== mine);
-    const still = Boolean(looking && don && don.finished && don.started === looking);    // that finished donation is still the one on screen
+    // That donation is finished as it was (untouched, or its first change was undone in another window): it stays on
+    // screen. Finished anew in another window, it is shown as a total, like any donation finished elsewhere.
+    const still = Boolean(looking && don && don.finished && don.started === looking && don.finished === lookedAt);
     let lost = "", gone = "";
     if (picked) {                                       // the chosen item, as the list has it now
       const fresh = list.items.find((it) => it.id === picked.id && it.name === picked.name);
@@ -1182,7 +1241,7 @@
     }
     if (current === "home") renderHome();
     else if (current === "donation") {
-      if (!don) { show("home"); homeNote = had ? "The donation was erased in another window." : "The donation was closed in another window."; renderHome(); }
+      if (!don || (don.finished && mine && !looking && don.started !== mine)) { show("home"); homeNote = had ? "The donation was erased in another window." : "The donation was closed in another window."; renderHome(); }
       else if (don.finished && !still) {
         viewLast = false; shownAgain = true;
         show("finish");
@@ -1199,7 +1258,17 @@
     } else if (current === "finish") {
       const d = viewLast ? last : don;
       if (d && (viewLast || d.finished)) renderFinish();
-      else { viewLast = false; show(don && !don.finished ? "donation" : "home"); }
+      else if (!viewLast && onShow && last && last.started === onShow && don) {
+        // the total on this screen is now the last donation: it stays, for whoever is copying it into the log
+        viewLast = true;
+        finishNote = "A new donation was started in another window.";
+        renderFinish();
+      }
+      else {
+        viewLast = false;
+        show(don && !don.finished ? "donation" : "home");
+        if (!don && onShow) { homeNote = "The donation was erased in another window."; renderHome(); }   // the total that was on this screen is gone
+      }
     } else if (current === "admin") { said(""); renderAdmin(); }   // what the line said (“click Undo below”) may no longer hold
     else if (current === "login") { if (!!load(KEY.auth) === !$("pw2-wrap").hidden) renderLogin(); }
     if (unlocked && !load(KEY.auth)) {                  // the password is gone under an open price list: it does not stay open

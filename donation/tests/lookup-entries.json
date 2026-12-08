@@ -478,7 +478,7 @@
  {"set": "shift", "kind": "not-in-list", "typed": "pizza", "expected": []},
  {"set": "shift", "kind": "not-in-list", "typed": "frozen pizza", "expected": []},
  {"set": "shift2", "kind": "misspelling", "typed": "tomatoe soup", "expected": ["Soup - (Tomato-based) - 10.75 oz can", "Soup - (Chicken/-or-Tomato) Large"]},
- {"set": "shift2", "kind": "misspelling", "typed": "chiken noodle", "expected": ["Soup - (Broth-based) 32 oz carton", "Soup - Chunky 18.8 oz", "Soup - Cream - 10.75 oz can", "Soup - (Chicken/-or-Tomato) Large", "Soup - (Cream-based) 10.75 oz can", "Soup - Progresso - 19 oz", "Soup - (Tomato-based) - 10.75 oz can"]},
+ {"set": "shift2", "kind": "misspelling", "typed": "chiken noodle", "expected": ["Soup - (Chicken/-or-Tomato) Large"]},
  {"set": "shift2", "kind": "misspelling", "typed": "chicken nodle", "expected": ["Soup - (Broth-based) 32 oz carton", "Soup - Chunky 18.8 oz", "Soup - Cream - 10.75 oz can", "Soup - (Chicken/-or-Tomato) Large", "Soup - (Cream-based) 10.75 oz can", "Soup - Progresso - 19 oz", "Soup - (Tomato-based) - 10.75 oz can"]},
  {"set": "shift2", "kind": "synonym", "typed": "cans of beans", "expected": ["Beans - misc - 15 oz", "Green Beans - 15 oz can", "Green Beans 28 oz can", "Pork and Beans 15 oz can", "Pork and Beans 28 oz can"]},
  {"set": "shift2", "kind": "size", "typed": "extra large chips", "expected": ["Snacks Xlarge"]},
@@ -490,5 +490,13 @@
  {"set": "shift2", "kind": "not-in-list", "typed": "frozen pizza rolls", "expected": []},
  {"set": "shift2", "kind": "not-in-list", "typed": "Ensure", "expected": []},
  {"set": "shift2", "kind": "not-in-list", "typed": "beef jerky", "expected": []},
- {"set": "shift2", "kind": "not-in-list", "typed": "Purell", "expected": []}
+ {"set": "shift2", "kind": "not-in-list", "typed": "Purell", "expected": []},
+ {"set": "shift3", "kind": "misspelling", "typed": "shaving creme", "expected": ["Shaving Cream"]},
+ {"set": "shift3", "kind": "misspelling", "typed": "shave creme", "expected": ["Shaving Cream"]},
+ {"set": "shift3", "kind": "misspelling", "typed": "chiken noodle soup", "expected": ["Soup - (Chicken/-or-Tomato) Large"]},
+ {"set": "shift3", "kind": "misspelling", "typed": "chikn noodle", "expected": ["Soup - (Chicken/-or-Tomato) Large"]},
+ {"set": "shift3", "kind": "misspelling", "typed": "chikn noodle soup", "expected": ["Soup - (Chicken/-or-Tomato) Large"]},
+ {"set": "shift3", "kind": "misspelling", "typed": "chikn", "expected": ["Chicken - can - 12.5 oz", "Chicken Thighs 6/1lb", "Chicken Nugget"]},
+ {"set": "shift3", "kind": "misspelling", "typed": "spageti", "expected": ["Spaghetti & Meatballs 15oz", "Spaghetti-O's 15 oz", "Pasta 16 oz", "Pasta 32 oz"]},
+ {"set": "shift3", "kind": "misspelling", "typed": "deodrnt", "expected": ["Deodorant"]}
 ]

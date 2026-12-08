@@ -33,13 +33,13 @@ main { max-width: 1500px; margin: 0 auto; padding: .6rem 1rem 1.2rem; }
 .text li { margin: .25rem 0; }
 
 button { font: inherit; cursor: pointer; border-radius: .5rem; border: 2px solid transparent; padding: .45rem 1rem; }
-button:disabled { cursor: default; opacity: .45; }
+button:disabled, button[aria-disabled="true"] { cursor: default; opacity: .45; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, h1:focus-visible { outline: 4px solid var(--focus); outline-offset: 2px; }
 h1:focus { outline: none; }
 .primary { background: var(--green); color: #fff; font-weight: 700; }
 .primary:hover { background: var(--green-dark); }
 .secondary { background: var(--card); color: var(--ink); border-color: var(--line); }
-.secondary:hover:not(:disabled) { border-color: var(--quiet); }
+.secondary:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--quiet); }
 .danger { background: var(--card); color: var(--red); border-color: var(--red); }
 .link { background: none; border: 0; padding: .2rem .3rem; color: var(--green-dark); text-decoration: underline; position: relative; }
 .link::after { content: ""; position: absolute; inset: -5px -4px; }   /* easier to hit; nothing on the page moves */

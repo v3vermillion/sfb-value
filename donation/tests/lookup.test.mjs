@@ -1,6 +1,6 @@
 // The lookup: the specification's "begins with" list, and under it the smart fill (word order, plurals, sizes,
 // other names and brands, misspellings). Measured on entries nobody tuned the code to one by one:
-//   tests/lookup-entries.json : 478 entries: the December 2026 audit (a first set and a second, held-out one), the
+//   tests/lookup-entries.json : 500 entries: the December 2026 audit (a first set and a second, held-out one), the
 //                               entries the review of the second build found wrong ("review") and those of the
 //                               mock shift of December 7 ("shift")
 //   mechanical misspellings   : every leading word of every name, damaged once in each of four ways
@@ -406,4 +406,35 @@ test("what the second round of the mock shift found: a correction lists what the
   assert.deepEqual(find("frozen pizza rolls").unlisted, ["pizza rolls"]);
   assert.deepEqual(offered(find("frozen pizza rolls")), [], "not Bread or Buns for the word “rolls”");
   assert.ok(sure(find("rolls")).includes("Bread or Buns"), "the word alone still finds it");
+});
+
+test("what the third round of the mock shift found: a misspelled chicken noodle gives the list of the right spelling; an other name typed with its ignored words names its item", () => {
+  const right = find("chicken noodle");
+  assert.equal(names(right.closest)[0], "Soup - (Chicken/-or-Tomato) Large");
+  for (const q of ["chiken noodle", "chicken nodle", "chickin noodles", "chicken noodel", "chiken noodle soup", "Chiken Noodle", "chiken and noodles"]) {
+    const r = find(q);
+    assert.deepEqual(names(r.closest), names(right.closest), q + ": the same products in the same order");
+    assert.equal(r.rest.toLowerCase().replace(" and ", " "), /noodles/.test(q) ? "chicken noodles soup" : "chicken noodle soup", q + ": the screen says which words the products are for");
+  }
+  assert.deepEqual(names(find("chicken noodle ramen").closest)[0], "Ramen Noodles 3oz", "ramen is not the soup");
+  // "creme" is how some labels print cream
+  for (const q of ["shaving creme", "shave creme", "Shaving Creme"]) assert.deepEqual(sure(find(q)), ["Shaving Cream"], q);
+  assert.deepEqual(sure(find("creme")), sure(find("cream")));
+  // A word of 5 to 7 letters with two letters left out (typed by its sound) is corrected like one with a single slip
+  assert.deepEqual([C.near("chikn", "chicken"), C.near("spageti", "spaghetti"), C.near("deodrnt", "deodorant")], [2, 2, 2]);
+  assert.deepEqual([C.near("pnut", "peanut"), C.near("hiken", "chicken"), C.near("chike", "chicken", false), C.near("tomts", "tomatoes"), C.near("chikn", "chicken", false, 1)], [0, 0, 0, 0, 0],
+    "not under 5 letters, not with the first or last letter wrong, not three letters, not inside a pair of words joined");
+  assert.deepEqual(find("chikn").fixes.map((f) => f.text), ["chicken"]);
+  assert.deepEqual(find("deodrnt").fixes.map((f) => [f.text, names(f.items)]), [["deodorant", ["Deodorant"]]]);
+  assert.deepEqual(names(find("chikn noodle").closest), names(right.closest), "two letters left out of chicken, the same list");
+  for (const q of ["pants", "paste", "candy", "towel", "juice"]) assert.deepEqual(find(q).fixes.map((f) => f.text), find(q).fixes.map((f) => f.text).filter((t) => t.length <= q.length + 1), q + ": a real word is not read as a longer one");
+  // An administrator's item whose other names hold words the lookup otherwise ignores (great, value, brand)
+  const mine = { id: 900, name: "Cereal - store brand, assorted family-size boxes 18 to 24oz (Great Value/Kroger)", cents: 150, store: "", also: "store brand cereal, great value cereal, kroger cereal" };
+  const list = items.concat([mine]), at = (q) => names(C.search(list, q).starts.concat(C.search(list, q).others));
+  for (const q of ["great value cereal", "Great Value cereal", "GREAT VALUE CEREAL", "great value cereals"]) assert.equal(at(q)[0], mine.name, q + ": the other name typed in full comes first");
+  for (const q of ["kroger cereal", "store brand cereal"]) assert.deepEqual(at(q), [mine.name], q);
+  assert.deepEqual(at("cereal"), ["Cereal - family -18-24oz", "Cereal - small 8-12oz", mine.name], "the word alone keeps the sheet's order");
+  assert.deepEqual(at("walmart cereal"), ["Cereal - family -18-24oz", "Cereal - small 8-12oz", mine.name], "an ignored word that is not in the other name moves nothing");
+  // the starting list is unchanged by this: its other names with such words still find their items
+  assert.deepEqual(sure(find("great value cereal")), ["Cereal - family -18-24oz", "Cereal - small 8-12oz"]);
 });

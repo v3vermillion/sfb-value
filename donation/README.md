@@ -22,7 +22,8 @@ Finish stay at the top. Finish shows the total to write in the donation log; Sta
 
 - The list shows the products that begin with what was typed (capitals do not matter). Under them, apart: products
   that have the words anywhere in the name or under another name ("jelly" finds Jam, "tp" finds Toilet Paper).
-- A misspelling is offered as a correction ("ceral": did you mean **cereal**), never taken for a product.
+- A misspelling is offered as a correction ("ceral": did you mean **cereal**; also a word with two letters left out,
+  "chikn"), never taken for a product.
 - When no product has every word that was typed (a brand, a flavour), the products for the rest are offered under a
   label that says so ("del monte green beans": products for "green beans"; "dial soap": products for "soap").
 - A product the list does not have is said to be not on the price list ("flour", "cream cheese", "canned tomatoes"),
@@ -37,7 +38,8 @@ Finish stay at the top. Finish shows the total to write in the donation log; Sta
 - A donation survives closing the window. The last finished donation can be shown again: while a new donation is open
   it is only shown; from the Home screen its total screen has **← Change this donation**. Looking into it changes
   nothing (it stays the last donation); the first change makes it a donation in progress, a line under the total says
-  which total it was finished with, and after Finish the total screen says which total the new one replaces.
+  which total it was finished with, and after Finish the total screen says which total the new one replaces
+  (finished again with the same total, it is still the donation that was finished).
   **Print this donation** on the total screen prints its lines and total.
 - A second mouse click in the same place within a moment (a double-click, also a slow or unsteady one) is not acted
   on, so it never presses what the first click put under the pointer. Only − and + can be clicked again and again.
@@ -81,10 +83,10 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
 - `core.js` rules (lookup, money, quantity, donation lines, list editing, backup, password) · `ui.js` screens ·
   `page.html`, `style.css` · `items.json` the starting list
 - `node donation/build.mjs` rebuilds the single file (`--check` verifies it is current; CI runs it)
-- `node --test donation/tests/*.test.mjs`: rules, and the lookup against `tests/lookup-entries.json` (492 typed entries:
+- `node --test donation/tests/*.test.mjs`: rules, and the lookup against `tests/lookup-entries.json` (500 typed entries:
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts found (108 checks; `BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
+  shifts found (120 checks; `BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; not run in CI)
