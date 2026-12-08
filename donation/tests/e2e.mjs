@@ -1,6 +1,6 @@
 // The built file, opened the way the PC opens it (double-click: a file:// address) and driven through the specification,
 // then through every slip of the hand and every one-computer fault the audit reproduced (docs/DECISIONS.md 2026-12-05),
-// and every fault the mock shift found (docs/DECISIONS.md 2026-12-07, "The mock shift").
+// and every fault the mock shifts found (docs/DECISIONS.md 2026-12-07, "the mock shift", and 2026-12-08, its later rounds).
 //   node donation/tests/e2e.mjs [folder for screenshots]
 //   BROWSER=firefox node donation/tests/e2e.mjs        (Chromium by default)
 import { createRequire } from "node:module";
@@ -176,7 +176,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   });
   await check("spec: a wrong letter can be taken back", async () => {
     await page.fill("#q", "cx");
-    assert.match(await text(page, "#results"), /No product matches “cx”\. Keep typing or check the spelling\./);
+    assert.match(await text(page, "#results"), /No product matches “cx”\. Check the spelling\. Type what the product is \(“green beans”\), not its brand\./);
     await page.keyboard.press("Backspace");
     assert.equal((await rows(page)).length, 16);
     await page.keyboard.press("Escape");                       // and the whole entry
@@ -266,12 +266,18 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await page.click("#lines li:first-child [data-act=remove]");
     await page.click("#home-btn");                             // nothing in it: Home leaves it, and now the last one can be opened again
     await page.click("#home-last-show");
-    assert.equal(await text(page, "#finish-title"), "Donation total");
+    const EARLIER = "This donation was finished earlier. Record its total only if it is not in the donation log yet.";
+    assert.equal(await text(page, "#finish-title"), "Last donation", "shown again: not a total that was just made");
+    assert.equal(await text(page, "#finish-record"), EARLIER);
     assert.equal(await text(page, "#finish-total"), money(sum));
+    assert.equal(await text(page, "#finish-back"), "← Change this donation");
     await page.click("#finish-back");
     assert.equal((await lines(page)).length, 3);
-    await page.click("#finish-btn");
-    assert.equal(await text(page, "#finish-record"), "Record this total in the donation log.", "finished again with the same total: nothing in the log to correct");
+    assert.match(await text(page, "#don-note"), new RegExp("^This donation was finished today at .*\\. Its total was \\" + money(sum) + "\\. If you change it, click “Finish” again for the new total\\.$"));
+    assert.equal(await visible(page, "#don-last"), false, "it is the last donation: it is not offered beside itself");
+    await page.click("#finish-btn");                           // nothing was changed: it is still the donation that was finished
+    assert.equal(await text(page, "#finish-title"), "Last donation");
+    assert.equal(await text(page, "#finish-record"), EARLIER, "finished again with nothing changed: nothing new to record");
     await page.click("#again-btn");
     await add(page, "bread", 1);
     await page.click("#don-last-show");                        // now one is under way: the last one is shown, not changed
@@ -410,7 +416,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   await check("a product that is not on the list: says so, says what to do, and Enter chooses nothing", async () => {
     for (const typed of ["zzzz", "oil", "dog food", "flour", "beer", "kraft", "rice cakes"]) {
       await page.fill("#q", typed);
-      assert.match(await text(page, "#results"), /No product matches “[^”]+”\. Keep typing or check the spelling\.|(is|are) not on the price list\./, typed);
+      assert.match(await text(page, "#results"), /No product matches “[^”]+”\. Check the spelling\. Type what the product is \(“green beans”\), not its brand\.|(is|are) not on the price list\./, typed);
       assert.match(await text(page, "#results"), /If the product is not on the price list, ask an administrator what to do\./, typed);
       assert.deepEqual(await rows(page), [], typed + ": no product is shown, so none can be taken by mistake");
       for (let i = 0; i < 3; i++) await page.keyboard.press("Enter");
@@ -496,7 +502,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await page.keyboard.press("Enter");
     assert.deepEqual(await lines(page), []);
     const WHOLE = "Type a whole number from 1 to 9,999.";
-    for (const [typed, said] of [["2.5", WHOLE], ["-3", WHOLE + " To lower a quantity, click − on the product’s line."], ["3 4", WHOLE], ["12345", "The limit is 9,999 of one product in a donation. Type a smaller quantity."]]) {
+    for (const [typed, said] of [["2.5", WHOLE], ["-3", WHOLE], ["3 4", WHOLE], ["12345", "The limit is 9,999 of one product in a donation. Type a smaller quantity."]]) {
       await page.fill("#qty", typed);
       assert.equal(await page.inputValue("#qty"), typed);
       assert.equal(await text(page, "#qty-error"), said, typed + ": said while it is typed");
@@ -1335,7 +1341,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(await visible(a, "#setup-notice"), false);
     await wipe(a);
     await a.reload();
-    assert.match(await text(a, "#setup-notice"), /^Setup is not finished on this computer.*If this app was used on this computer before, its saved price list is missing\. Tell an administrator before continuing\. On a new computer, donations can be totaled with the starting list\.$/);
+    assert.match(await text(a, "#setup-notice"), /^Setup is not finished on this computer\. No administrator password is set, and the price list is the starting list dated November 1, 2026, with no later changes\. Tell an administrator before totaling donations\. Until setup is finished, totals use the starting list’s prices\.$/);
     assert.match(await text(a, "#home-list-info"), /^Price list: 120 items/);
     await a.click("#admin-btn");
     assert.match(await text(a, "#login-first"), /the saved price list and password are missing\. Stop and tell an administrator\. To get the price list back, an administrator chooses a password here, then clicks “Load a backup copy” on the Price list screen\.$/);
@@ -1429,8 +1435,9 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await page.clock.fastForward(17000);
     assert.equal(await text(page, "#login-error"), "That password is incorrect. Try again in 1 second.");
     await page.clock.fastForward(1000);
-    assert.equal(await text(page, "#login-error"), "");
+    assert.equal(await text(page, "#login-error"), "You can try again now.", "the wait ends in words, not in an empty line");
     assert.equal(await page.getAttribute("#login-error", "aria-live"), null);
+    assert.equal(await page.inputValue("#pw"), "", "the refused password is not left in the box");
     await page.fill("#pw", PASSWORD); await page.click("#login-submit");
     assert.equal(await visible(page, "#s-admin"), true);
     await page.click("#admin-lock");
@@ -1504,9 +1511,11 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.click("#finish-btn");
     assert.equal(await text(page, "#finish-total"), money(2 * cents("Bread") + cents("Corn - 15 oz can")));
     assert.match(await text(page, "#finish-record"), new RegExp("^Record this total in the donation log\\. It replaces \\" + first + ", the total when this donation was finished today at \\d+:\\d\\d [AP]M\\.$"));
+    assert.equal(await text(page, "#finish-title"), "Donation total", "changed and finished again: a new total to record");
     await page.reload();                                       // kept with the donation
     await page.click("#home-last-show");
-    assert.match(await text(page, "#finish-record"), /It replaces \$/);
+    assert.equal(await text(page, "#finish-title"), "Last donation");
+    assert.match(await text(page, "#finish-record"), /^This donation was finished earlier\. Record its total only if it is not in the donation log yet\. It replaces \$/);
     await page.click("#again-btn");
   });
   await check("when nothing begins with what was typed, the list is headed “Products for …”, not “No product begins with …”", async () => {
@@ -1562,6 +1571,9 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
       assert.equal(on, "solid 2px");
       assert.notEqual(off, on);
       await page.fill("#q", "");
+      await page.click("#cancel-btn");                         // a question: its frame is drawn, so it does not melt into the page behind it
+      assert.equal(await page.evaluate(() => { const c = getComputedStyle(document.getElementById("ask")); return c.borderTopStyle + " " + c.borderTopWidth; }), "solid 2px");
+      await no(page);
     }
     await page.emulateMedia({ forcedColors: "none" });
   });
@@ -1656,6 +1668,352 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await b.click("#edit button[type=submit]");
     assert.equal((await stored(b, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, 250);
     await a.waitForFunction(() => document.getElementById("admin-status").textContent === "");   // the other window's line about its own save no longer stands
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
+// 8. What the second round of the mock shift found (docs/DECISIONS.md 2026-12-08)
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh();
+  const KEYD = "sfbdi.donation.v2", LOG = " If that total is in the donation log, correct the log.";
+  let first = 0;
+  await check("looking into a finished donation changes nothing: it is still the last donation, on Home and after the window is closed", async () => {
+    await page.click("#start-btn");
+    await add(page, "bread", 2); await add(page, "corn", 1);
+    await page.click("#finish-btn");
+    first = 2 * cents("Bread") + cents("Corn - 15 oz can");
+    assert.equal(await text(page, "#finish-title"), "Donation total");
+    assert.equal(await text(page, "#finish-back"), "← Change this donation");
+    const was = await stored(page, KEYD);
+    await page.click("#finish-back");                          // only to look
+    assert.match(await text(page, "#don-note"), new RegExp("^This donation was finished today at \\d+:\\d\\d [AP]M\\. Its total was \\" + money(first) + "\\. If you change it, click “Finish” again for the new total\\.$"));
+    assert.equal(await inWindow(page, "#don-note"), true);
+    assert.deepEqual(await stored(page, KEYD), was, "looking writes nothing");
+    await shot(page, "30-finished-opened");
+    await page.click("#home-btn");
+    assert.equal(await visible(page, "#resume-btn"), false, "it is not a donation in progress");
+    assert.match(await text(page, "#home-last-text"), new RegExp("^Last donation: \\" + money(first) + ", finished today at "));
+    await page.reload();
+    assert.equal(await visible(page, "#resume-btn"), false);
+    assert.match(await text(page, "#home-last-text"), new RegExp("^Last donation: \\" + money(first) + ", finished today at "));
+    assert.deepEqual(await stored(page, KEYD), was);
+  });
+  await check("the first change makes it a donation in progress and says what its total was; Undo makes it the finished one again", async () => {
+    await page.click("#home-last-show");
+    assert.equal(await text(page, "#finish-title"), "Last donation");
+    await page.click("#finish-back");
+    await add(page, "tuna", 1);
+    const CHANGED = new RegExp("^This donation was finished today at \\d+:\\d\\d [AP]M with a total of \\" + money(first) + " and changed afterward\\. Click “Finish” for the new total\\.$");
+    assert.match(await text(page, "#don-note"), CHANGED);
+    let d = await stored(page, KEYD);
+    assert.equal(d.finished, null);
+    assert.equal(d.was.cents, first);
+    await shot(page, "31-finished-changed");
+    await page.click("#undo-btn");
+    assert.match(await text(page, "#don-note"), /^This donation was finished today at .*\. Its total was /);
+    d = await stored(page, KEYD);
+    assert.ok(d.finished, "finished again, at the time it was finished");
+    assert.equal(d.was, undefined);
+    assert.equal(d.lines.length, 2);
+    await page.click("#home-btn");
+    assert.equal(await visible(page, "#resume-btn"), false);
+    await page.click("#home-last-show");
+    await page.click("#finish-back");
+    await page.click("#lines li:first-child [data-act=plus]");  // changed for good this time
+    assert.match(await text(page, "#don-note"), CHANGED);
+    await page.click("#home-btn");
+    assert.equal(await visible(page, "#resume-btn"), true);
+    const now = first + cents("Corn - 15 oz can");
+    assert.match(await text(page, "#resume-info"), new RegExp("^4 items, \\" + money(now) + ", last changed today at \\d+:\\d\\d [AP]M\\. It was finished today at \\d+:\\d\\d [AP]M with a total of \\" + money(first) + " and changed afterward\\.$"));
+    assert.equal(await visible(page, "#home-last"), false, "no other donation is called the last one meanwhile");
+    await page.click("#start-btn");
+    assert.equal(await text(page, "#ask-title"), "Start a new donation?");
+    assert.match(await text(page, "#ask-text"), new RegExp("^The donation in progress \\(4 items, \\" + money(now) + "\\) will be erased\\.\\nIt was finished today at \\d+:\\d\\d [AP]M with a total of \\" + money(first) + " and changed afterward\\. If that total is in the donation log, correct the log\\.$"));
+    await no(page);
+    await page.reload();                                       // closing the window keeps it as it stands
+    assert.equal(await visible(page, "#resume-btn"), true);
+    await page.click("#resume-btn");
+    assert.match(await text(page, "#don-note"), CHANGED);
+  });
+  await check("erasing or emptying a donation that was finished once says which total may be in the log", async () => {
+    const FIN = "It was finished today at \\d+:\\d\\d [AP]M with a total of \\" + money(first) + "\\. If that total is in the donation log, correct the log\\.";
+    await page.click("#cancel-btn");
+    assert.match(await text(page, "#ask-text"), new RegExp("^This donation’s 4 items \\(\\$[\\d.]+\\) will be erased\\.\\nThis cannot be undone\\.\\n" + FIN + "$"));
+    await no(page);
+    while ((await lines(page)).length) await page.click("#lines li:first-child [data-act=remove]");
+    await page.click("#home-btn");                             // emptied, but its first total may be in the log: it is not dropped silently
+    assert.equal(await visible(page, "#resume-btn"), true);
+    assert.match(await text(page, "#resume-info"), /^0 items, \$0\.00, last changed today at .* and changed afterward\.$/);
+    await page.click("#resume-btn");
+    await page.click("#finish-btn");
+    assert.equal(await text(page, "#ask-title"), "End this donation?");
+    assert.match(await text(page, "#ask-text"), new RegExp("^Everything in it was removed\\. " + FIN + "$"));
+    await yes(page);
+    assert.equal(await visible(page, "#s-home"), true);
+    assert.match(await text(page, "#home-note"), new RegExp("^That donation was ended with nothing in it\\. " + FIN + "$"));
+    assert.equal(await stored(page, KEYD), null);
+    assert.equal(await visible(page, "#resume-btn"), false);
+    // the same from "Erase all entries"
+    await page.click("#start-btn");
+    await add(page, "bread", 1);
+    await page.click("#finish-btn");
+    await page.click("#finish-back");
+    await page.click("#lines li:first-child [data-act=plus]");
+    await page.click("#cancel-btn");
+    await yes(page);
+    assert.match(await text(page, "#home-note"), new RegExp("^All entries for that donation were erased\\. It was finished today at \\d+:\\d\\d [AP]M with a total of \\" + money(cents("Bread")) + "\\. If that total is in the donation log, correct the log\\.$"));
+  });
+  await check("the hint about − is given only when the product has a line; − pressed down to 1 by keyboard stays on the line", async () => {
+    const WHOLE = "Type a whole number from 1 to 9,999.";
+    await page.click("#start-btn");
+    await choose(page, "bread");
+    await page.fill("#qty", "-1");
+    assert.equal(await text(page, "#qty-error"), WHOLE, "no line to lower yet");
+    await page.fill("#qty", "2");
+    await page.keyboard.press("Enter");
+    await choose(page, "bread");
+    await page.fill("#qty", "-1");
+    assert.equal(await text(page, "#qty-error"), WHOLE + " To lower a quantity, click − on the product’s line.");
+    await page.keyboard.press("Escape");
+    await page.focus("#lines li:first-child [data-act=minus]");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await lines(page), ["Bread x1"]);
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("data-act")), "plus", "− is at its limit: the keyboard moves to + on the same line, not to the product box");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await lines(page), ["Bread x2"]);
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("data-act")), "plus");
+  });
+  await check("a zoomed page (150%, 200%, 300%): no list under an empty box, the list is in view while typing, the product’s name and price stay in view with Quantity and Add", async () => {
+    const under = (sel) => page.evaluate((s) => document.querySelector(s).getBoundingClientRect().top >= document.getElementById("total-bar").getBoundingClientRect().bottom - 0.5, sel);
+    for (const size of [{ width: 911, height: 420 }, { width: 683, height: 315 }, { width: 455, height: 210 }]) {
+      const at = " at " + size.width + " x " + size.height;
+      await page.setViewportSize(size);
+      await page.fill("#q", "");
+      assert.deepEqual(await rows(page), [], "one column: the whole list is not laid under an empty box" + at);
+      assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("results")).overscrollBehaviorY), "auto", "the wheel moves the page when the list is at its end" + at);
+      await page.keyboard.type("c");
+      assert.ok((await rows(page)).length > 10);
+      assert.equal(await inWindow(page, "#q"), true, "the box" + at);
+      assert.equal(await under("#q"), true, "not under the total bar" + at);
+      assert.equal(await page.evaluate(() => document.querySelector("#results .result").getBoundingClientRect().top < window.innerHeight), true, "the first product" + at);
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+      assert.equal(await inWindow(page, "#qty"), true, "the quantity box" + at);
+      assert.equal(await under("#qty"), true);
+      assert.equal(await inWindow(page, "#add-btn"), true, "Add" + at);
+      if (size.height >= 315) {
+        assert.equal(await inWindow(page, "#pick-name"), true, "the chosen product’s name" + at);
+        assert.equal(await under("#pick-name"), true, "and not under the total bar" + at);
+        assert.equal(await inWindow(page, "#pick-price"), true, "its price" + at);
+      }
+      await page.keyboard.type("2.5");
+      assert.equal(await inWindow(page, "#qty-error"), true, "what is said about the quantity" + at);
+      assert.equal(await inWindow(page, "#qty"), true);
+      if (size.width === 683) await shot(page, "32-zoom-200");
+      await page.keyboard.press("Escape");
+    }
+    await page.setViewportSize(SIZE);
+    await page.fill("#q", "");
+    assert.equal((await rows(page)).length, 120, "two columns: the whole list is beside the box again");
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("results")).overscrollBehaviorY), "contain");
+    assert.deepEqual(await lines(page), ["Bread x2"], "nothing was added on the way");
+  });
+  await check("a double-click on Add leaves the keyboard in the product box", async () => {
+    await choose(page, "corn");
+    await page.fill("#qty", "1");
+    await page.dblclick("#add-btn");
+    assert.equal(await visible(page, "#pick"), false);
+    assert.equal(await focusId(page), "q");
+    await page.keyboard.type("tu");
+    assert.equal(await page.inputValue("#q"), "tu");
+    await page.fill("#q", "");
+  });
+  await check("one value the browser could not save: the warning says which, and goes when it is saved after all", async () => {
+    await page.evaluate(() => { const set = Storage.prototype.setItem; window.putBack = () => { Storage.prototype.setItem = set; }; Storage.prototype.setItem = function (k, v) { if (k === "sfbdi.donation.v2") throw new Error("full"); return set.call(this, k, v); }; });
+    await add(page, "milk", 1);
+    assert.equal(await text(page, "#warning"), "This browser could not save the donation. It will be lost when this window is closed. Write down its total, then tell an administrator.");
+    assert.equal((await lines(page)).length, 3, "the donation goes on in this window");
+    await page.evaluate(() => window.putBack());
+    await add(page, "milk", 1);
+    assert.equal(await visible(page, "#warning"), false);
+    assert.equal((await stored(page, "sfbdi.donation.v2")).lines.length, 3);
+    await page.click("#finish-btn");
+    await page.click("#home-btn");
+    await signIn(page);
+    await page.evaluate(() => { const set = Storage.prototype.setItem; window.putBack = () => { Storage.prototype.setItem = set; }; Storage.prototype.setItem = function (k, v) { if (k === "sfbdi.list.v1") throw new Error("full"); return set.call(this, k, v); }; });
+    await page.fill("#admin-q", "bread");
+    await page.click("#admin-table tbody tr:first-child [data-act=edit]");
+    await page.fill("#e-price", "1.75");
+    await page.click("#edit button[type=submit]");
+    assert.equal(await text(page, "#warning"), "This browser could not save the last change to the price list or its password. It will be lost when this window is closed. Save a backup copy, then tell an administrator.");
+    await page.evaluate(() => window.putBack());
+    await page.click("#admin-table tbody tr:first-child [data-act=edit]");
+    await page.fill("#e-price", "1.80");
+    await page.click("#edit button[type=submit]");
+    assert.equal(await visible(page, "#warning"), false);
+    assert.equal((await stored(page, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, 180);
+  });
+  await check("after the whole list is replaced, Find is empty and has the keyboard", async () => {
+    await page.fill("#admin-q", "bread");
+    await download(page, async () => { await page.click("#list-reset"); await yes(page); });
+    assert.equal(await page.inputValue("#admin-q"), "");
+    assert.equal(await focusId(page), "admin-q");
+    assert.equal(await page.locator("#admin-table tbody tr").count(), 120);
+    await page.fill("#admin-q", "corn");
+    await page.click("#list-undo");
+    await yes(page);
+    assert.equal(await page.inputValue("#admin-q"), "");
+    assert.equal(await focusId(page), "admin-q");
+    assert.equal((await stored(page, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, 180);
+  });
+  await check("the password screen says when the password was set; “No, keep it” by mouse leaves the box taking keys; Help says how to correct a finished donation", async () => {
+    await page.click("#admin-lock");
+    if (await visible(page, "#ask")) await no(page);
+    await page.click("#admin-btn");
+    assert.match(await text(page, "#login-lead"), /^Type the administrator password to change or print the price list\. The password was set today at \d+:\d\d [AP]M\.$/);
+    await page.fill("#pw", "#reset-password");
+    await page.click("#login-submit");
+    assert.equal(await text(page, "#ask-title"), "Clear the administrator password?");
+    await no(page);
+    await page.keyboard.type("abc");
+    assert.equal(await page.inputValue("#pw"), "abc", "what is typed next goes into the password box");
+    await page.fill("#pw", "");
+    await page.click("#home-btn");
+    await page.click("#help-btn");
+    const help = await text(page, "#s-help");
+    assert.match(help, /To correct a finished donation, click ← Change this donation on its total screen\. From the Home screen, click Show it again first\. Make the correction, click Finish, and correct the total in the donation log\./);
+    assert.match(help, /Closing the window does not lose a donation\. Open the app again and click Continue the donation in progress\./);
+    await page.click("#help-back2");
+  });
+  await check("printing: a long donation prints its total once, at the end; the instructions’ numbered steps are not split across pages", async () => {
+    await page.click("#start-btn");
+    const names = LIST.slice(0, 40).map((it) => it.name);
+    await page.evaluate((ns) => {
+      const d = JSON.parse(localStorage.getItem("sfbdi.donation.v2")), list = JSON.parse(localStorage.getItem("sfbdi.list.v1")).items;
+      d.lines = ns.map((n, i) => { const it = list.find((x) => x.name === n); return { key: i + 1, id: it.id, name: it.name, cents: it.cents, qty: 2 }; });
+      localStorage.setItem("sfbdi.donation.v2", JSON.stringify(d));
+      localStorage.setItem("sfbdi.at.sfbdi.donation.v2", String(Date.now() + 5));
+    }, names);
+    await page.reload();
+    await page.click("#resume-btn");
+    assert.equal((await lines(page)).length, 40);
+    await page.click("#finish-btn");
+    await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    await page.emulateMedia({ media: "print" });
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#print-area tfoot")).display), "table-row-group", "not a footer group, which is printed again at the bottom of every page");
+    if (BROWSER === "chromium") {
+      const pdf = await page.pdf({ format: "Letter", margin: { top: "0.5in", bottom: "0.5in", left: "0.5in", right: "0.5in" } });
+      assert.ok((pdf.toString("latin1").match(/\/Type\s*\/Page\b(?!s)/g) || []).length >= 2, "40 lines take more than one page");
+      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    }
+    await page.emulateMedia({ media: null });
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    await page.click("#home-btn");
+    await signIn(page);
+    await page.click("#guide-btn");
+    await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    await page.emulateMedia({ media: "print" });
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#print-area ol")).breakInside), "avoid");
+    if (BROWSER === "chromium") {
+      const pdf = await page.pdf({ format: "Letter", margin: { top: "0.5in", bottom: "0.5in", left: "0.5in", right: "0.5in" } });
+      assert.equal((pdf.toString("latin1").match(/\/Type\s*\/Page\b(?!s)/g) || []).length, 2, "the instructions print on two pages");
+      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    }
+    await page.emulateMedia({ media: null });
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    await page.click("#guide-back");
+    await page.click("#admin-lock");
+    if (await visible(page, "#ask")) await no(page);
+  });
+  await ctx.close();
+}
+{
+  const { ctx, page: a } = await fresh();
+  const b = person(await ctx.newPage());
+  watch(b);
+  await b.goto(file.href);
+  const noted = (p, id, re) => p.waitForFunction(([i, r]) => new RegExp(r).test(document.getElementById(i).textContent), [id, re]);
+  await check("two windows: Finish in one while a product is chosen in the other shows the total there and says the product was not added", async () => {
+    await a.click("#start-btn");
+    await add(a, "corn", 2);
+    await choose(a, "tuna");
+    await a.keyboard.type("3");
+    await b.waitForFunction(() => !document.getElementById("resume-btn").hidden);
+    await b.click("#resume-btn");
+    await b.click("#finish-btn");
+    await a.waitForSelector("#s-finish:not([hidden])");
+    assert.equal(await text(a, "#finish-title"), "Last donation");
+    assert.equal(await text(a, "#finish-note"), "This donation was finished in another window. “Tuna 5 oz can” was chosen here but not added to it.");
+    assert.equal(await text(a, "#finish-total"), money(2 * cents("Corn - 15 oz can")));
+    await a.click("#finish-back");
+    await a.click("#home-btn");
+    await a.click("#home-last-show");
+    assert.equal(await visible(a, "#finish-note"), false, "said once, not every time the total is shown");
+  });
+  await check("two windows: a finished donation being looked at in one while the other starts a new one or changes it", async () => {
+    await a.click("#finish-back");                             // a looks into the finished donation
+    await choose(a, "bread");
+    await b.click("#finish-back");
+    await b.click("#lines li:first-child [data-act=plus]");    // b changes it
+    await noted(a, "don-note", "changed afterward");
+    assert.equal(await visible(a, "#pick"), true, "the same donation: the product chosen here stays chosen");
+    assert.deepEqual(await lines(a), ["Corn - 15 oz can x3"]);
+    await b.click("#finish-btn");                              // b finishes it again
+    await a.waitForSelector("#s-finish:not([hidden])");
+    assert.equal(await text(a, "#finish-note"), "This donation was finished in another window. “Bread” was chosen here but not added to it.");
+    assert.match(await text(a, "#finish-record"), /It replaces \$/);
+    await a.click("#finish-back");                             // a looks into it again
+    await b.click("#again-btn");                               // b starts the next donation
+    await add(b, "milk", 1);
+    await noted(a, "added", "another window");
+    assert.equal(await text(a, "#added"), "A new donation was started in another window. This screen now shows that donation.");
+    assert.equal(await visible(a, "#don-note"), false);
+    assert.equal((await lines(a)).length, 1);
+    assert.match((await lines(a))[0], /^Milk/);
+  });
+  await check("two windows: a donation erased or closed in the other window is said on the first screen", async () => {
+    await b.click("#cancel-btn");
+    await yes(b);
+    await a.waitForSelector("#s-home:not([hidden])");
+    assert.equal(await text(a, "#home-note"), "The donation was erased in another window.");
+    await a.click("#start-btn");                               // a: a new, empty donation
+    await b.click("#start-btn");                               // b: another one in its place, also empty
+    await noted(a, "added", "another window");
+    await a.click("#home-btn");                                // nothing in it: Home closes it
+    await b.waitForSelector("#s-home:not([hidden])");
+    assert.equal(await text(b, "#home-note"), "The donation was closed in another window.");
+  });
+  await check("two windows: a product chosen in one and deleted or renamed in the other is said, and is not added", async () => {
+    await a.click("#start-btn");
+    await add(a, "corn", 1);
+    await choose(a, "wipes");
+    await signIn(b);
+    await b.fill("#admin-q", "wipes");
+    await b.click("#admin-table tbody tr:first-child [data-act=edit]");
+    await b.fill("#e-price", "9.99");
+    await b.click("#edit button[type=submit]");                // only its price: the product stays chosen, at the new price
+    await a.waitForFunction(() => document.getElementById("pick-price").textContent === "$9.99 each");
+    assert.equal(await visible(a, "#pick"), true);
+    await b.click("#admin-table tbody tr:first-child [data-act=edit]");
+    await b.fill("#e-name", "Baby wipes");
+    await b.click("#edit button[type=submit]");
+    await noted(a, "added", "another window");
+    assert.equal(await text(a, "#added"), "“Wipes” was changed in the price list in another window. Choose it again.");
+    assert.equal(await visible(a, "#pick"), false);
+    await choose(a, "baby wipes");
+    assert.equal(await text(a, "#pick-name"), "Baby wipes");
+    await b.fill("#admin-q", "baby wipes");
+    await b.click("#admin-table tbody tr:first-child [data-act=delete]");
+    await yes(b);
+    await noted(a, "added", "deleted");
+    assert.equal(await text(a, "#added"), "“Baby wipes” was deleted from the price list in another window. Choose another product.");
+    assert.equal(await visible(a, "#pick"), false);
+    await a.keyboard.press("Enter");
+    await a.keyboard.type("1");
+    await a.keyboard.press("Enter");
+    assert.deepEqual(await lines(a), ["Corn - 15 oz can x1"], "nothing of it was added");
   });
   await ctx.close();
 }

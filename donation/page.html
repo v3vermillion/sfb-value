@@ -39,12 +39,13 @@
       <span id="running-count" class="total-count"></span>
       <button type="button" id="finish-btn" class="primary big">Finish</button>
     </div>
+    <p id="don-note" class="notice" role="status" hidden></p>
     <div class="cols">
       <div class="col lookup">
         <h2 class="sr">Add a product</h2>
         <p class="status"><span id="added" class="added" role="status" aria-live="polite"></span> <button type="button" id="undo-btn" class="link" hidden>Undo</button></p>
         <div id="find">
-          <label for="q">Start typing the product name</label>
+          <label for="q" id="q-label">Start typing the product name</label>
           <div class="row">
             <input id="q" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60" aria-controls="results" aria-describedby="q-help">
             <button type="button" id="q-clear" class="secondary">Clear</button>
@@ -59,7 +60,7 @@
           <p id="pick-have" class="notice" hidden></p>
           <label for="qty" id="qty-label">Quantity</label>
           <div class="row">
-            <input id="qty" type="text" inputmode="numeric" autocomplete="off" maxlength="6" aria-describedby="qty-error">
+            <input id="qty" type="text" inputmode="numeric" autocomplete="off" maxlength="6" aria-describedby="pick-name pick-price qty-error">
             <button type="submit" id="add-btn" class="primary big">Add</button>
           </div>
           <p id="qty-error" class="error" role="alert"></p>
@@ -83,10 +84,11 @@
     <h1 id="finish-title" tabindex="-1">Donation total</h1>
     <p id="finish-total" class="finish-total"></p>
     <p id="finish-count" class="lead"></p>
+    <p id="finish-note" class="notice" role="status" hidden></p>
     <p id="finish-record" class="lead">Record this total in the donation log.</p>
     <button type="button" id="again-btn" class="primary huge">Start Donation</button>
     <div class="row mid wrap">
-      <button type="button" id="finish-back" class="secondary">← Back to this donation</button>
+      <button type="button" id="finish-back" class="secondary">← Change this donation</button>
       <button type="button" id="finish-print" class="secondary">Print this donation</button>
     </div>
     <table id="finish-lines" class="table narrow">
@@ -190,7 +192,7 @@
         <li>Type <b>#reset-password</b> and press Enter.</li>
       </ol>
       <p>If a search page or an error page opens instead, click the browser’s Back arrow and try again.</p>
-      <p>The Price list screen shows when the password was set, so you can tell if someone else has changed it.</p>
+      <p>The password screen and the Price list screen show when the password was set, so you can tell if someone else has changed it.</p>
       <h2>A newer version of the app</h2>
       <ol>
         <li>Save a backup copy.</li>
@@ -199,7 +201,7 @@
       </ol>
       <p>In Microsoft Edge and Google Chrome, the price list is kept. In another browser, load the backup copy.</p>
       <h2>If the app says “This browser is not saving anything”</h2>
-      <p>Save a backup copy and write down the total of the donation in progress. Then check that the browser window is not a private (InPrivate or Incognito) window, and ask the person who looks after the computer to free up disk space.</p>
+      <p>Save a backup copy and write down the total of the donation in progress. Then check that the browser window is not a private (InPrivate or Incognito) window, and ask the person who looks after the computer to free up disk space, or the browser’s own storage if the disk is not full.</p>
       <h2>This computer</h2>
       <p id="guide-computer"></p>
     </div>
@@ -220,6 +222,8 @@
         <li>Click <b>Finish</b> and record the total in the donation log. Click <b>Start Donation</b> for the next donation.</li>
       </ol>
       <p>To correct a mistake, click <b>Undo</b>, the − or + button, or <b>Remove</b>. The app asks you to confirm a quantity over 25.</p>
+      <p>To correct a finished donation, click <b>← Change this donation</b> on its total screen. From the Home screen, click <b>Show it again</b> first. Make the correction, click <b>Finish</b>, and correct the total in the donation log.</p>
+      <p>Closing the window does not lose a donation. Open the app again and click <b>Continue the donation in progress</b>.</p>
       <p>If a product is not on the price list, ask an administrator what to do.</p>
       <h2>This computer</h2>
       <p id="help-computer"></p>

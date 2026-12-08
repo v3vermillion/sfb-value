@@ -476,5 +476,19 @@
  {"set": "shift", "kind": "not-in-list", "typed": "cranberry sauce", "expected": []},
  {"set": "shift", "kind": "not-in-list", "typed": "protein bars", "expected": []},
  {"set": "shift", "kind": "not-in-list", "typed": "pizza", "expected": []},
- {"set": "shift", "kind": "not-in-list", "typed": "frozen pizza", "expected": []}
+ {"set": "shift", "kind": "not-in-list", "typed": "frozen pizza", "expected": []},
+ {"set": "shift2", "kind": "misspelling", "typed": "tomatoe soup", "expected": ["Soup - (Tomato-based) - 10.75 oz can", "Soup - (Chicken/-or-Tomato) Large"]},
+ {"set": "shift2", "kind": "misspelling", "typed": "chiken noodle", "expected": ["Soup - (Broth-based) 32 oz carton", "Soup - Chunky 18.8 oz", "Soup - Cream - 10.75 oz can", "Soup - (Chicken/-or-Tomato) Large", "Soup - (Cream-based) 10.75 oz can", "Soup - Progresso - 19 oz", "Soup - (Tomato-based) - 10.75 oz can"]},
+ {"set": "shift2", "kind": "misspelling", "typed": "chicken nodle", "expected": ["Soup - (Broth-based) 32 oz carton", "Soup - Chunky 18.8 oz", "Soup - Cream - 10.75 oz can", "Soup - (Chicken/-or-Tomato) Large", "Soup - (Cream-based) 10.75 oz can", "Soup - Progresso - 19 oz", "Soup - (Tomato-based) - 10.75 oz can"]},
+ {"set": "shift2", "kind": "synonym", "typed": "cans of beans", "expected": ["Beans - misc - 15 oz", "Green Beans - 15 oz can", "Green Beans 28 oz can", "Pork and Beans 15 oz can", "Pork and Beans 28 oz can"]},
+ {"set": "shift2", "kind": "size", "typed": "extra large chips", "expected": ["Snacks Xlarge"]},
+ {"set": "shift2", "kind": "size", "typed": "extra-large chips", "expected": ["Snacks Xlarge"]},
+ {"set": "shift2", "kind": "dictation", "typed": "extra large bag of chips", "expected": ["Snacks Xlarge"]},
+ {"set": "shift2", "kind": "misspelling", "typed": "extra large chps", "expected": ["Snacks Xlarge"]},
+ {"set": "shift2", "kind": "size", "typed": "extra large eggs", "expected": ["Eggs - 12dz Large"]},
+ {"set": "shift2", "kind": "not-in-list", "typed": "pizza rolls", "expected": []},
+ {"set": "shift2", "kind": "not-in-list", "typed": "frozen pizza rolls", "expected": []},
+ {"set": "shift2", "kind": "not-in-list", "typed": "Ensure", "expected": []},
+ {"set": "shift2", "kind": "not-in-list", "typed": "beef jerky", "expected": []},
+ {"set": "shift2", "kind": "not-in-list", "typed": "Purell", "expected": []}
 ]

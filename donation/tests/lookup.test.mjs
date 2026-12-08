@@ -367,3 +367,43 @@ test("what the mock shift found: which row comes first, brands of several words,
   assert.equal(find("small bag of chips").rest, "small chips");
   assert.equal(find("Kraft mac and cheese").rest, "mac and cheese");
 });
+
+test("what the second round of the mock shift found: a correction lists what the corrected words list, a name typed in full comes first, extra large", () => {
+  const first = (q) => offered(find(q))[0];
+  // the products under "Did you mean" stand in the order the corrected words give: the same heading never shows two orders
+  for (const [wrong, right] of [["tomatoe soup", "tomato soup"], ["tomatoe", "tomato"], ["spagetti", "spaghetti"], ["ceral", "cereal"], ["penut buter", "peanut butter"], ["tolet paper", "toilet paper"], ["chese", "cheese"]]) {
+    const f = find(wrong).fixes.find((x) => x.text === right);
+    assert.ok(f, wrong + " offers “" + right + "”");
+    const typed = sure(find(right));
+    assert.deepEqual(names(f.items), typed.filter((n) => names(f.items).includes(n)), wrong + ": the order of “" + right + "”");
+  }
+  assert.equal(first("tomatoe soup"), "Soup - (Tomato-based) - 10.75 oz can", "the ordinary can, not the large one at twice the price");
+  // an other name of several words, typed in full, names its item before the rows that only share its words
+  for (const q of ["canned beans", "can of beans", "cans of beans"]) assert.equal(sure(find(q))[0], "Beans - misc - 15 oz", q);
+  assert.deepEqual(sure(find("toilet rolls")), ["Toilet Paper /Roll", "Toilet Paper 6 Pack"], "among such rows the one whose own name has the words stays first");
+  assert.deepEqual(names(find("noodles").others), ["Ramen Noodles 3oz", "Pasta 16 oz", "Pasta 32 oz"], "one word is not a name typed in full: nothing moves");
+  assert.deepEqual(sure(find("green beans")), ["Green Beans - 15 oz can", "Green Beans 28 oz can"]);
+  // "extra large" is the list's Xlarge where a product is found for it; elsewhere the words stand as typed
+  for (const q of ["extra large chips", "Extra Large Chips", "extra-large chips", "extra  large chips", "XL chips", "x-large chips", "xlarge chips"]) assert.deepEqual(sure(find(q)), ["Snacks Xlarge"], q);
+  const bag = find("extra large bag of chips");
+  assert.equal(names(bag.closest)[0], "Snacks Xlarge");
+  assert.equal(bag.rest, "extra large chips", "the screen quotes the words that were typed");
+  assert.deepEqual(find("extra large chps").fixes[0], { text: "extra large chips", items: bag.closest.slice(0, 1) });
+  assert.equal(names(find("extra large eggs").closest)[0], "Eggs - 12dz Large", "the list has no Xlarge eggs: the Large ones are still offered first");
+  assert.equal(find("extra large eggs").rest, "large eggs");
+  assert.deepEqual(offered(find("extra large trash bags")), []);
+  // chicken noodle with one slip of the hand is still the soup
+  for (const q of ["chiken noodle", "chicken nodle", "chickin noodles", "chicken noodel"]) {
+    assert.deepEqual(names(find(q).closest).slice(0, 7).sort(), names(items).filter((n) => /^Soup/.test(n)).sort(), q);
+  }
+  assert.deepEqual(sure(find("chicken nuggets")), ["Chicken Nugget"]);
+  // more products that are not on the list are said to be so, and are not led to a look-alike
+  for (const q of ["pizza rolls", "ensure", "Ensure", "jerky", "beef jerky", "purell", "Purell"]) {
+    const r = find(q);
+    assert.deepEqual(offered(r), [], q);
+    assert.ok(r.unlisted.length, q);
+  }
+  assert.deepEqual(find("frozen pizza rolls").unlisted, ["pizza rolls"]);
+  assert.deepEqual(offered(find("frozen pizza rolls")), [], "not Bread or Buns for the word “rolls”");
+  assert.ok(sure(find("rolls")).includes("Bread or Buns"), "the word alone still finds it");
+});

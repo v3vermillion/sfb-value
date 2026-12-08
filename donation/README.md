@@ -35,8 +35,10 @@ Finish stay at the top. Finish shows the total to write in the donation log; Sta
   words, never turned into 25 or 3. A quantity over 25 must be confirmed. The last change can be undone with Undo; a
   line can be changed with − and + or removed.
 - A donation survives closing the window. The last finished donation can be shown again: while a new donation is open
-  it is only shown; from the Home screen it can be opened again and corrected, and the total screen then says which
-  total the new one replaces. **Print this donation** on the total screen prints its lines and total.
+  it is only shown; from the Home screen its total screen has **← Change this donation**. Looking into it changes
+  nothing (it stays the last donation); the first change makes it a donation in progress, a line under the total says
+  which total it was finished with, and after Finish the total screen says which total the new one replaces.
+  **Print this donation** on the total screen prints its lines and total.
 - A second mouse click in the same place within a moment (a double-click, also a slow or unsteady one) is not acted
   on, so it never presses what the first click put under the pointer. Only − and + can be clicked again and again.
 
@@ -79,10 +81,10 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
 - `core.js` rules (lookup, money, quantity, donation lines, list editing, backup, password) · `ui.js` screens ·
   `page.html`, `style.css` · `items.json` the starting list
 - `node donation/build.mjs` rebuilds the single file (`--check` verifies it is current; CI runs it)
-- `node --test donation/tests/*.test.mjs`: rules, and the lookup against `tests/lookup-entries.json` (478 typed entries:
+- `node --test donation/tests/*.test.mjs`: rules, and the lookup against `tests/lookup-entries.json` (492 typed entries:
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shift found (`BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
+  shifts found (108 checks; `BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; not run in CI)

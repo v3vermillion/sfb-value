@@ -75,6 +75,9 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 @media (max-height: 240px) { .bar { position: static; } }
 
 #results { overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: .5rem; }
+#results:empty { display: none; }
+/* One column (a zoomed page): the list lies between the box and the donation, so a list that has ended hands the wheel on to the page. */
+@media (max-width: 1000px) { #results { overscroll-behavior: auto; } }
 .result { display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; font-size: 1.15rem; padding: .5rem .8rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: #fff; color: var(--ink); }
 .result:last-child { border-bottom: 0; }
 /* The pointer resting on a row is not the row Enter chooses: the two never look alike. */
@@ -126,6 +129,7 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 
 dialog { border: 0; border-radius: .8rem; padding: 1.1rem 1.2rem 0; width: min(36rem, 94vw); max-height: calc(100vh - 1rem); overflow: auto; color: var(--ink); box-shadow: 0 10px 40px rgba(0, 0, 0, .35); }
 dialog::backdrop { background: rgba(10, 20, 15, .55); }
+@media (forced-colors: active) { dialog { border: 2px solid CanvasText; } }      /* the shadow is not drawn there: without a frame a question melts into the page behind it */
 dialog p { font-size: 1.1rem; }
 #ask-text { white-space: pre-line; }
 dialog p.quiet, dialog p.error { font-size: 1rem; }
@@ -144,15 +148,17 @@ dialog h2 { margin-bottom: .3rem; }
   #print-area h1 { font-size: 16pt; margin: 0; }
   #print-area h2 { font-size: 13pt; margin: 10pt 0 2pt; }
   #print-area h2 { break-after: avoid; }
-  #print-area p { margin: 2pt 0 8pt; }
-  #print-area li { break-inside: avoid; }
-  #print-area .text { max-width: none; }
+  #print-area p { margin: 2pt 0 6pt; }
+  #print-area li, #print-area ol { break-inside: avoid; }
+  #print-area .text li { margin: 1.5pt 0; }           /* the instructions are two sheets of paper, not two and two lines */
+  #print-area .text { max-width: none; font-size: 11.5pt; }
   #print-area table { width: 100%; border-collapse: collapse; }
   #print-area th { text-align: left; border-bottom: 1.5pt solid #000; padding: 3pt 4pt; font-size: 11pt; }
   #print-area td { border-bottom: .5pt solid #888; padding: 3pt 4pt; font-size: 12pt; }
   #print-area .num { text-align: right; white-space: nowrap; }
   #print-area tr { break-inside: avoid; }
   #print-area thead { display: table-header-group; }
+  #print-area tfoot { display: table-row-group; }      /* a footer group is repeated at the bottom of every page */
   #print-area tfoot td { font-weight: 700; border-top: 1.5pt solid #000; border-bottom: 0; font-size: 14pt; }
   /* The price list: description and price, in two columns down the page. */
   .plist { column-count: 2; column-gap: 28pt; }

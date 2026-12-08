@@ -57,7 +57,7 @@
     "sweet potatoes, pork chops, pop tarts, rice cakes, taco shells, trash bags, garbage bags, sandwich bags, paper plates, plastic cups, light bulbs, " +
     "cotton balls, hair spray, hair gel, nail polish, pull ups, corn starch, cornstarch, baking soda, baking powder, olive oil, " +
     "cherries, cherry, coke, custard, marinade, fries, glad, eggo, cash, evaporated milk, condensed milk, powdered milk, dry milk, " +
-    "gatorade, hand sanitizer, cranberry sauce, protein bars, pizza").split(", ");
+    "gatorade, hand sanitizer, cranberry sauce, protein bars, pizza, pizza rolls, ensure, jerky, purell").split(", ");
 
   /** What makes a number typed first a size and not a count ("12 oz tuna", "6 pack toilet paper"), also while it is still being typed. */
   const UNITS = "oz ounce ounces lb lbs pound pounds ct count dz dozen pack packs pk gallon gallons slice slices squeeze".split(" ");
@@ -242,11 +242,28 @@
    * so the soups are offered. Without it the two words belong to other products (canned chicken, pasta).
    */
   function impliedSoup(typed) {
-    const l = loose(typed);
-    return /\bchicken (and |n )?noodles?\b/.test(l) && !/\b(soups?|ramen|cup|cups|bowl|bowls|instant)\b/.test(l) ? String(typed).trim() + " soup" : typed;
+    const ws = loose(typed).split(" ").filter((w) => w && w !== "and" && w !== "n");
+    const like = (w, x) => w === x || near(w, x, false) > 0;           // also one slip of the hand: "chiken noodle", "chicken nodle"
+    const said = ws.some((w, i) => like(w, "chicken") && ws[i + 1] && (like(ws[i + 1], "noodle") || like(ws[i + 1], "noodles")));
+    return said && !ws.some((w) => /^(soups?|ramen|cup|cups|bowl|bowls|instant)$/.test(w)) ? String(typed).trim() + " soup" : typed;
   }
 
   function search(items, entry) {
+    // "extra large" is how the list's "Xlarge" is said. It is read that way when a product is then found for it
+    // ("extra large chips" is Snacks Xlarge); otherwise the entry stands as typed ("extra large eggs": the Large eggs).
+    const said = String(entry == null ? "" : entry), xl = said.replace(/\bextra[\s-]+large\b/gi, "xlarge");
+    if (xl !== said) {
+      const r = find(items, xl, false), back = (t) => t.replace(/\bxlarge\b/gi, "extra large");     // what the screen quotes is what was typed
+      if (r.starts.length || r.others.length || r.fixes.some((f) => /\bxlarge\b/i.test(f.text)) || (r.closest.length && !r.ignored.includes("xlarge"))) {
+        r.rest = back(r.rest);
+        r.fixes = r.fixes.map((f) => ({ text: back(f.text), items: f.items }));
+        return r;
+      }
+    }
+    return find(items, entry, false);
+  }
+  /** certain: only the products found for certain (starts, others); corrections and partial matches are not looked for. */
+  function find(items, entry, certain) {
     const typed = impliedSoup(entry);
     const sorted = sortItems(items), q = norm(typed), lq = loose(typed);
     const out = { starts: [], others: [], fixes: [], closest: [], rest: "", ignored: [], unlisted: [], allOther: false, count: "", digits: /^[\d\s./-]+$/.test(q) };
@@ -270,11 +287,16 @@
     // First the certain matches. Misspellings are looked for only when there are none (a guess never sits beside a match).
     const others = [];
     rest.forEach((it, i) => {
-      const worst = Math.min.apply(null, fitItem(toks, index(it), { fuzzy: false }).fits.map((f) => f.c));
-      if (worst >= 2) others.push({ it, key: [3 - worst, apart(it, toks), i] });
+      const ix = index(it), worst = Math.min.apply(null, fitItem(toks, ix, { fuzzy: false }).fits.map((f) => f.c));
+      if (worst < 2) return;
+      // An other name of several words typed in full names the item as surely as its own name does ("canned beans" is
+      // Beans - misc, although "can" and "beans" are also words of Green Beans - 15 oz can).
+      const named = toks.length > 1 && ix.phrases.some((p) => p.length === toks.length && p.every((w, j) => same(w, toks[j])));
+      // Among rows that tie, one whose own name has the words comes before one found by an other name ("toilet rolls": the roll before the 6 pack).
+      others.push({ it, key: [named ? -1 : 3 - worst, apart(it, toks) * 10 + 3 - worst, i] });
     });
     out.others = others.sort(byKey).map((x) => x.it);
-    if (out.starts.length || out.others.length) return out;
+    if (out.starts.length || out.others.length || certain) return out;
     const vocab = new Set();
     for (const it of items) for (const w of index(it).name) vocab.add(w);
     const other = known(toks, vocab), keep = other.keep, named = other.named, fixes = new Map(), closest = [];
@@ -313,8 +335,14 @@
         closest.push({ it, hit, n: hit.filter(Boolean).length, i, head: head ? fits.map((f, j) => whole(j) && head.some((x) => same(f.w, x))) : null });
       }
     });
+    // The products under a correction stand in the order the corrected words give when typed ("tomatoe soup" lists
+    // what "tomato soup" lists, the 10.75 oz can first): the same heading never shows two orders.
+    const asTyped = (f) => {
+      const r = find(items, f.text, true), order = r.starts.concat(r.others), at = (it) => { const k = order.indexOf(it); return k < 0 ? order.length : k; };
+      return f.items.map((it, i) => ({ it, k: at(it), i })).sort((a, b) => a.k - b.k || a.i - b.i).map((x) => x.it);
+    };
     out.fixes = Array.from(fixes.values()).sort((a, b) => a.brand - b.brand || a.d - b.d || b.items.length - a.items.length || a.text.localeCompare(b.text)).slice(0, 3)
-      .map((f) => ({ text: f.text, items: f.items }));
+      .map((f) => ({ text: f.text, items: asTyped(f) }));
     if (!out.fixes.length && closest.length) {
       // An item named by fewer of the words than another item's whole name is not close ("creamy peanut butter" is not Butter).
       const live = closest.filter((x) => !closest.some((y) => y.head && y.head.filter(Boolean).length > x.n && x.hit.every((h, j) => !h || y.head[j])));
