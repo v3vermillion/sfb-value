@@ -498,5 +498,10 @@
  {"set": "shift3", "kind": "misspelling", "typed": "chikn noodle soup", "expected": ["Soup - (Chicken/-or-Tomato) Large"]},
  {"set": "shift3", "kind": "misspelling", "typed": "chikn", "expected": ["Chicken - can - 12.5 oz", "Chicken Thighs 6/1lb", "Chicken Nugget"]},
  {"set": "shift3", "kind": "misspelling", "typed": "spageti", "expected": ["Spaghetti & Meatballs 15oz", "Spaghetti-O's 15 oz", "Pasta 16 oz", "Pasta 32 oz"]},
- {"set": "shift3", "kind": "misspelling", "typed": "deodrnt", "expected": ["Deodorant"]}
+ {"set": "shift3", "kind": "misspelling", "typed": "deodrnt", "expected": ["Deodorant"]},
+ {"set": "review4", "kind": "dictation", "typed": "chicken-noodle", "expected": ["Soup - (Chicken/-or-Tomato) Large"]},
+ {"set": "review4", "kind": "dictation", "typed": "Chicken/Noodle", "expected": ["Soup - (Chicken/-or-Tomato) Large"]},
+ {"set": "review4", "kind": "misspelling", "typed": "chiken-noodle", "expected": ["Soup - (Chicken/-or-Tomato) Large"]},
+ {"set": "review4", "kind": "synonym", "typed": "chickpea noodles", "expected": ["Pasta 16 oz", "Pasta 32 oz", "Beans - misc - 15 oz"]},
+ {"set": "review4", "kind": "synonym", "typed": "chickpea noodle soup", "expected": ["Beans - misc - 15 oz", "Soup - (Broth-based) 32 oz carton"]}
 ]

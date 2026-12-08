@@ -1,6 +1,6 @@
 // The lookup: the specification's "begins with" list, and under it the smart fill (word order, plurals, sizes,
 // other names and brands, misspellings). Measured on entries nobody tuned the code to one by one:
-//   tests/lookup-entries.json : 500 entries: the December 2026 audit (a first set and a second, held-out one), the
+//   tests/lookup-entries.json : 505 entries: the December 2026 audit (a first set and a second, held-out one), the
 //                               entries the review of the second build found wrong ("review") and those of the
 //                               mock shift of December 7 ("shift")
 //   mechanical misspellings   : every leading word of every name, damaged once in each of four ways
@@ -437,4 +437,63 @@ test("what the third round of the mock shift found: a misspelled chicken noodle 
   assert.deepEqual(at("walmart cereal"), ["Cereal - family -18-24oz", "Cereal - small 8-12oz", mine.name], "an ignored word that is not in the other name moves nothing");
   // the starting list is unchanged by this: its other names with such words still find their items
   assert.deepEqual(sure(find("great value cereal")), ["Cereal - family -18-24oz", "Cereal - small 8-12oz"]);
+});
+
+test("what the review before the fourth round found: the soup's two words joined by a sign, a word of the list that looks like one of them, 'begins with' as typed, creme, an other name of ignored words", () => {
+  const withItem = (name, also) => items.concat([{ id: 900, name, cents: 100, store: "", also: also || "" }]);
+  const soups = offered(find("chicken noodle"));
+  assert.match(soups[0], /^Soup/);
+  // 1. "Chicken-Noodle" is the two words, as "chicken noodle" is
+  for (const q of ["chicken-noodle", "Chicken-Noodle", "chicken/noodle", "chicken,noodle", "chicken&noodle", "chiken-noodle", "Chikn/Noodle", "campbell's chicken-noodle"]) {
+    const r = find(q);
+    assert.deepEqual(offered(r), soups, q);
+    assert.match(r.rest, / soup$/, q);
+    assert.equal(r.starts.length + r.others.length, 0, q + ": never a certain match");
+  }
+  // "soup" being typed after them changes nothing until the word is whole
+  for (const q of ["chicken noodle s", "chicken noodle so", "chicken noodle sou", "chicken noodle soup"]) {
+    const r = find(q);
+    assert.deepEqual([offered(r), r.rest, r.ignored], [soups, "chicken noodle soup", []], q);
+  }
+  // 2. a word the list has is that word, not a slip of "chicken"
+  const pea = find("chickpea noodles");
+  assert.equal(pea.rest, "chickpea noodles");
+  assert.deepEqual(offered(pea), ["Pasta 16 oz", "Pasta 32 oz", "Beans - misc - 15 oz"]);
+  const peas = withItem("Chickpea Noodles 8 oz");
+  for (const q of ["chickpea nood", "chickpea noodles", "Chickpea Noodles", "chickpea noodles 8 oz"]) assert.deepEqual(names(C.search(peas, q).starts), ["Chickpea Noodles 8 oz"], q);
+  for (const q of ["chiken noodle", "chicken nodle", "chikn noodle", "chickens noodle", "chicken noodles", "chicken noodel", "chicken nodles", "chicken and nodles"]) assert.deepEqual(offered(find(q)), soups, q + ": the slips settled earlier are unchanged");
+  // 3. "begins with" is asked of the entry as typed; a product found after a spelling was put right is offered, never a match
+  const can = "Chicken Noodle Soup 10.75 oz can", one = withItem(can);
+  for (const s of [can, can.toLowerCase(), C.loose(can)]) for (let i = 1; i <= s.length; i++) assert.ok(names(C.search(one, s.slice(0, i)).starts).includes(can), JSON.stringify(s.slice(0, i)) + ": the name begins with it");
+  for (const q of ["chiken noodle", "chicken nodle soup", "Chikn Noodle", "chiken-noodle"]) {
+    const r = C.search(one, q);
+    assert.equal(r.starts.length + r.others.length, 0, q + ": a misspelling is not a match");
+    assert.equal(r.fixes.length, 1, q);
+    assert.match(r.fixes[0].text, /^chicken[ -]noodle( soup)?$/, q);
+    assert.deepEqual(names(r.fixes[0].items), [can], q);
+    assert.deepEqual(names(C.search(one, r.fixes[0].text).starts), [can], q + ": the correction, accepted, finds the product");
+  }
+  const amp = "Chicken & Noodles 15 oz can", two = withItem(amp);
+  for (let i = 1; i <= amp.length; i++) assert.ok(names(C.search(two, amp.slice(0, i)).starts).includes(amp), JSON.stringify(amp.slice(0, i)));
+  assert.deepEqual(sure(C.search(two, "chicken and noodles")), [amp], "the product the words name, not the soup");
+  const slip = C.search(two, "chiken and noodles");
+  assert.deepEqual([sure(slip), slip.fixes.map((f) => [f.text, names(f.items)])], [[], [["chicken and noodles", [amp]]]]);
+  // 4. a name written "creme" keeps its beginnings and its corrections; "cream" and "creme" are one word
+  const bars = "Cookies & Creme Bars", third = withItem(bars, "creme pies, oatmeal creme pies");
+  for (const q of ["cookies and cre", "cookies and crem", "cookies and creme", "cookies and cream", "creme pies", "cream pies", "crem", "crea"]) assert.ok(names(C.search(third, q).others).includes(bars), q);
+  assert.equal(C.search(third, "cookies and crme").fixes[0].text, "cookies and creme");
+  assert.equal(C.search(third, "oatmeal crme pies").fixes[0].text, "oatmeal creme pies");
+  const rinse = withItem("Creme Rinse");
+  for (const q of ["crme rinse", "cremme rinse", "crene rinse", "ceme rinse"]) assert.deepEqual(C.search(rinse, q).fixes.map((f) => [f.text, names(f.items)]), [["creme rinse", ["Creme Rinse"]]], q);
+  for (const q of ["crem rinse", "rinse crem", "cream rinse", "rinse creme"]) assert.deepEqual(names(C.search(rinse, q).others), ["Creme Rinse"], q);
+  for (const q of ["shaving creme", "shave creme", "Shaving Creme", "shaving crem"]) assert.deepEqual(names(find(q).others), ["Shaving Cream"], q);
+  assert.deepEqual(names(find("crem").others), ["Shaving Cream", "Soup - Cream - 10.75 oz can", "Soup - (Cream-based) 10.75 oz can"], "half of “creme”, as half of “cream” is");
+  for (const q of ["ice creme", "creme cheese", "sour creme"]) { const r = find(q); assert.deepEqual(offered(r), [], q); assert.ok(r.allOther, q); }
+  // 5. an other name made only of words the lookup ignores finds its item when the entry is exactly that name
+  const pain = "Pain Reliever (store brand)", fourth = withItem(pain, "equate, great value, great value pain reliever");
+  for (const q of ["equate", "great value", "Great Value", "EQUATE"]) { const r = C.search(fourth, q); assert.deepEqual([names(r.starts), names(r.others)], [[], [pain]], q); }
+  for (const q of ["great", "value", "walmart brand", "walmart", "the great value"]) assert.deepEqual(offered(C.search(fourth, q)), [], q);
+  assert.deepEqual(names(C.search(fourth, "great value corn").others), ["Corn - 15 oz can", "Corn - 29 oz can"]);
+  assert.deepEqual(names(C.search(fourth, "equate soap").others), ["Bar of Soap", "Dish Soap", "Hand (Liquid) Soap"]);
+  for (const q of ["equate", "great value", "walmart"]) assert.deepEqual(offered(find(q)), [], q + ": the starting list is unchanged");
 });

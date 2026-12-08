@@ -63,7 +63,12 @@
   const UNITS = "oz ounce ounces lb lbs pound pounds ct count dz dozen pack packs pk gallon gallons slice slices squeeze".split(" ");
 
   /** Spellings brought to the list's own. */
-  const SAME = { ounce: "oz", ounces: "oz", pound: "lb", pounds: "lb", lbs: "lb", canned: "can", cans: "can", dozen: "dz", count: "ct", creme: "cream" };
+  const SAME = { ounce: "oz", ounces: "oz", pound: "lb", pounds: "lb", lbs: "lb", canned: "can", cans: "can", dozen: "dz", count: "ct" };
+  /**
+   * Two spellings of one word. A word of the list stays as it is written there; typed either way it is found
+   * ("shaving creme" is Shaving Cream, and an item named "Creme Rinse" is found by "cream rinse").
+   */
+  const TWIN = { creme: "cream", cream: "creme" };
 
   /** The words of a text. "15oz" -> 15, oz; "12.5" and "1/2" stay whole; "0z" (a zero) is read as oz. */
   function words(s) {
@@ -77,7 +82,9 @@
     if (w.length > 3 && /[^s]s$/.test(w)) return w.slice(0, -1);
     return w;
   }
-  const same = (a, b) => a === b || stem(a) === stem(b);
+  const same = (a, b) => a === b || stem(a) === stem(b) || TWIN[stem(a)] === stem(b);
+  /** x begins with t, in either spelling ("crem" is a beginning of "creme", so of Cream). */
+  const begins = (x, t) => x.startsWith(t) || (TWIN[x] !== undefined && TWIN[x].startsWith(t));
 
   /**
    * Edits from a to b: a letter added, dropped or changed, or two neighbours swapped, count 1 each.
@@ -150,7 +157,7 @@
    */
   function sameIn(x, t, ix) {
     if (x === t) return true;
-    if (stem(x) !== stem(t)) return false;
+    if (stem(x) !== stem(t) && TWIN[stem(t)] !== stem(x)) return false;
     return t.length <= x.length || !ix.head.length || ix.lasts.has(x) || (!ix.head.includes(x) && !otherOne.has(stem(t)));
   }
 
@@ -159,13 +166,13 @@
     const num = /^\d/.test(t);
     const whole = ix.name.find((x) => sameIn(x, t, ix) || (x === "med" && t === "medium"));   // the sheet writes "med" on two items
     if (whole) return { c: 3, w: whole, d: 0, whole: true };
-    const w = ix.name.find((x) => (num ? last : t.length >= 2 || last) && x.startsWith(t)) || ix.joined.find((x) => same(x.w, t) || (t.length >= x.at + 2 && x.w.startsWith(t)));
+    const w = ix.name.find((x) => (num ? last : t.length >= 2 || last) && begins(x, t)) || ix.joined.find((x) => same(x.w, t) || (t.length >= x.at + 2 && x.w.startsWith(t)));
     if (w) return { c: 3, w: w.w || w, d: 0 };
     if (num) return ix.ranges.some((r) => +t >= r[0] && +t <= r[1]) ? { c: 3, w: t, d: 0 } : { c: 0 };   // "20" fits "18-24oz"; a number is never corrected
     let best = { c: 0 };
     if (opt.fuzzy !== false) {
       for (const x of ix.name) {
-        if (ix.pieces.has(x) || stem(x) === stem(t)) continue;       // not a piece of a name, and not a plural the rule above refused
+        if (ix.pieces.has(x) || stem(x) === stem(t) || TWIN[stem(t)] === stem(x)) continue;       // not a piece of a name, and not a plural the rule above refused
         const d = near(t, x, !pair);
         if (d && (!best.c || d < best.d)) best = { c: 1, w: x, d };
       }
@@ -214,7 +221,7 @@
    *   names: those products as typed, two-word ones as one ("cream cheese") }.
    */
   function known(toks, vocab) {
-    const st = toks.map(stem), keep = st.map(() => false), named = st.map(() => false), names = [];
+    const st = toks.map((t) => (stem(t) === "creme" ? "cream" : stem(t))), keep = st.map(() => false), named = st.map(() => false), names = [];
     for (let i = 0; i < st.length; i++) {
       const many = otherMany.filter((p) => i + p.length <= st.length && p.every((w, j) => st[i + j] === w)).sort((x, y) => y.length - x.length)[0];
       const n = many ? many.length : otherOne.has(st[i]) ? 1 : 0;
@@ -251,23 +258,34 @@
   /**
    * A soup typed by its kind alone, as the label prints it largest ("Chicken Noodle"): it is read with the word "soup",
    * so the soups are offered. Without it the two words belong to other products (canned chicken, pasta).
+   * null when the entry is not those two words; otherwise { fixed: the entry with a slip in the two words put right,
+   * read: that with the word "soup" }.
    */
-  function impliedSoup(typed) {
-    const raw = String(typed == null ? "" : typed).trim().split(/\s+/), ws = raw.map((w) => loose(w));
-    const like = (w, x) => w === x || near(w, x, false) > 0;           // also one slip of the hand: "chiken noodle", "chicken nodle"
+  function impliedSoup(typed, listed) {
+    // the words as typed, and what stands between them: "Chicken-Noodle" and "chicken/noodle" are the two words as well
+    const parts = String(typed == null ? "" : typed).trim().split(/([^A-Za-z0-9'’]+)/), at = [];
+    parts.forEach((p, j) => { if (j % 2 === 0 && p) at.push(j); });
+    const ws = at.map((j) => loose(parts[j]));
+    // also one slip of the hand ("chiken noodle", "chicken nodle"); a word the price list has is that word, not a slip ("chickpea")
+    const slip = (w, x) => near(w, x, false) > 0 && !listed(w);
+    const like = (w, x) => w === x || stem(w) === x || slip(w, x);
     const skip = (w) => !w || w === "and" || w === "n";
     for (let i = 0; i < ws.length; i++) {
       if (!like(ws[i], "chicken")) continue;
       let k = i + 1;
       while (k < ws.length && skip(ws[k])) k++;
-      if (k >= ws.length || !(like(ws[k], "noodle") || like(ws[k], "noodles"))) continue;
+      if (k >= ws.length || !(like(ws[k], "noodle") || slip(ws[k], "noodles"))) continue;
       // the two words are read as spelled right, so a slip gives the list the right spelling gives
-      const fixed = raw.slice(), as = (was, w) => (/^[A-Z]/.test(was) ? w[0].toUpperCase() + w.slice(1) : w);     // a capital stays a capital
-      if (ws[i] !== "chicken") fixed[i] = as(raw[i], "chicken");
-      if (ws[k] !== "noodle" && ws[k] !== "noodles") fixed[k] = as(raw[k], /s$/.test(ws[k]) ? "noodles" : "noodle");
-      return fixed.join(" ") + (ws.some((w) => /^(soups?|ramen|cup|cups|bowl|bowls|instant)$/.test(w)) ? "" : " soup");
+      const as = (was, w) => (/^[A-Z]/.test(was) ? w[0].toUpperCase() + w.slice(1) : w);     // a capital stays a capital
+      if (ws[i] !== "chicken") parts[at[i]] = as(parts[at[i]], "chicken");
+      if (ws[k] !== "noodle" && ws[k] !== "noodles") parts[at[k]] = as(parts[at[k]], /s$/.test(ws[k]) ? "noodles" : "noodle");
+      const fixed = parts.join(""), end = ws.length - 1;
+      if (ws.some((w) => /^(soups?|ramen|cup|cups|bowl|bowls|instant)$/.test(w))) return { fixed, read: fixed };
+      // "soup" being typed after the two words ("chicken noodle so") is read as typed out: the list stays as it is until the word is whole
+      if (k < end && /^s(ou?)?$/.test(ws[end])) { parts[at[end]] = "soup"; return { fixed, read: parts.join("") }; }
+      return { fixed, read: fixed + " soup" };
     }
-    return typed;
+    return null;
   }
 
   function search(items, entry) {
@@ -286,8 +304,30 @@
   }
   /** certain: only the products found for certain (starts, others); corrections and partial matches are not looked for. */
   function find(items, entry, certain) {
-    const typed = impliedSoup(entry);
-    const sorted = sortItems(items), q = norm(typed), lq = loose(typed);
+    // a word of the list: of a name or an other name, or a product known not to be on it
+    const listed = (w) => otherOne.has(stem(w)) || items.some((it) => { const ix = index(it); return ix.name.some((x) => same(x, w)) || ix.whole.some((p) => p.some((x) => same(x, w))); });
+    const soup = impliedSoup(entry, listed);
+    if (!soup) return match(items, entry, entry, certain);
+    // What was typed names a product of the list as it stands ("chicken and noodles" with an item "Chicken & Noodles 15 oz can"
+    // on it): it is that product, not the soup. The same with a slip in the two words put right ("chiken and noodles").
+    let r = match(items, entry, entry, true);
+    if (r.starts.length || r.others.length) return r;
+    // A product found only after a spelling was put right is offered as a correction ("Did you mean"), never shown as a match
+    const slip = loose(soup.fixed) !== loose(entry);
+    const offer = (r, text) => {
+      if (slip && !certain && !r.starts.length && r.others.length) { r.fixes = [{ text: norm(text), items: r.others }]; r.others = []; }
+      return r;
+    };
+    if (slip) {
+      r = match(items, entry, soup.fixed, true);
+      if (r.others.length) return offer(r, soup.fixed);
+    }
+    return offer(match(items, entry, soup.read, certain), soup.read);
+  }
+  /** entry: what was typed; typed: what it is read as (the soup named by its kind, a slip in those two words put right). */
+  function match(items, entry, typed, certain) {
+    // "Begins with" is asked of the entry exactly as typed: a reading of it is never a beginning
+    const sorted = sortItems(items), q = norm(entry), lq = loose(entry);
     const out = { starts: [], others: [], fixes: [], closest: [], rest: "", ignored: [], unlisted: [], allOther: false, count: "", digits: /^[\d\s./-]+$/.test(q) };
     if (!q) { out.starts = sorted; return out; }
     // every typed word with the words it is read as ("15oz" -> 15, oz); `all` is every word read, each knowing the typed word it came from
@@ -310,12 +350,14 @@
     const others = [];
     rest.forEach((it, i) => {
       const ix = index(it), worst = Math.min.apply(null, fitItem(toks, ix, { fuzzy: false }).fits.map((f) => f.c));
-      if (worst < 2) return;
+      // An other name made only of words the lookup ignores ("equate", "great value") names its item when the entry is exactly that
+      const brand = worst < 2 && !kept.length && ix.whole.some((p) => p.length === all.length && p.every((w, j) => same(w, all[j].w)));
+      if (worst < 2 && !brand) return;
       // An other name of several words typed in full names the item as surely as its own name does ("canned beans" is
       // Beans - misc, although "can" and "beans" are also words of Green Beans - 15 oz can).
       // So does one typed with its ignored words ("great value cereal", entered by an administrator, is that item: without
       // "great value" it would be any cereal).
-      const named = (toks.length > 1 && ix.phrases.some((p) => p.length === toks.length && p.every((w, j) => same(w, toks[j]))))
+      const named = brand || (toks.length > 1 && ix.phrases.some((p) => p.length === toks.length && p.every((w, j) => same(w, toks[j]))))
         || (all.length > 1 && all.length > toks.length && ix.whole.some((p) => p.length === all.length && p.every((w, j) => same(w, all[j].w))));
       // Among rows that tie, one whose own name has the words comes before one found by an other name ("toilet rolls": the roll before the 6 pack).
       others.push({ it, key: [named ? -1 : 3 - worst, apart(it, toks) * 10 + 3 - worst, i] });
