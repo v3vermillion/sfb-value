@@ -77,9 +77,35 @@
     try { return JSON.parse(t); } catch (e) { return null; }
   }
   function save(key, value) {
-    const text = JSON.stringify(value);
-    try { localStorage.setItem(key, text); unsaved.delete(key); delete memory[key]; storageWorked(key, true); mirror(key, text); }
-    catch (e) { memory[key] = text; unsaved.add(key); storageFailed(key); }
+    const text = JSON.stringify(value), late = unsaved.has(key);
+    try {
+      localStorage.setItem(key, text); unsaved.delete(key); delete memory[key]; storageWorked(key, true); mirror(key, text);
+      // A list written while the copy kept for its one Undo is in this window only: a copy kept on the disk from an
+      // earlier replacement must not stand in for it once this window is closed (an Undo that would put back an older list).
+      // Only a list this window could not write before (the copy on the disk then still belongs to the list it replaces);
+      // a list written again as it was (a backup copy saved) leaves another window's Undo copy alone.
+      if (key === KEY.list && late && unsaved.has(KEY.before)) { try { localStorage.removeItem(KEY.before); mirror(KEY.before, null); } catch (e2) { /* nothing can be removed either */ } }
+    }
+    catch (e) {
+      memory[key] = text; unsaved.add(key); storageFailed(key);
+      // The donation could not be written, and the warning says it will be lost: an older copy of it left on the disk
+      // must not come back at the next start as the donation in progress, with a total the volunteer did not record.
+      // A finished donation stays (it may be the one "Show it again" offers); removing frees room, so it normally works.
+      if (key === KEY.donation) {
+        try {
+          const old = C.readDonation(JSON.parse(localStorage.getItem(key)));
+          // only an older copy of this same donation: one that another window started and saved is not this one's
+          if (old && !old.finished && old.started === value.started) { localStorage.removeItem(key); mirror(key, null); }
+          // Finished, or finished before and changed: its total is in the log. The donation kept as the last one is the
+          // one before it, which a window opened later must not name as the last donation (as in startFresh), also when
+          // the copy of this one already went at an earlier change that could not be saved.
+          if (value.finished || value.was) {
+            const l = C.readDonation(JSON.parse(localStorage.getItem(KEY.last)));
+            if (l && l.started !== value.started) { localStorage.removeItem(KEY.last); mirror(KEY.last, null); }
+          }
+        } catch (err) { /* nothing can be removed either */ }
+      }
+    }
     if (key === KEY.list) unwarn("damaged");        // a list was written: the message about the unreadable one no longer holds
     remember();
   }
@@ -247,15 +273,46 @@
   }
   const LOG = " If that total is in the donation log, correct the log.";
   const lastDone = () => (don && don.finished ? don : last);
-  function saveDon() { if (don) save(KEY.donation, don); else drop(KEY.donation); }
+  let reopened = "";           // the last donation made the current one again ("Show it again") while it could not be written: its copy as the last one is still on the disk
+  function saveDon() {
+    if (don) save(KEY.donation, don); else drop(KEY.donation);
+    // The donation reopened from the last one is written now, or removed (erased, ended): its copy as the last one goes
+    // too, unless it is the last donation again.
+    if (reopened && (!unsaved.has(KEY.donation) || !don || don.started !== reopened)) {   // written, removed, or erased for a new one
+      const l = C.readDonation(load(KEY.last));
+      if (l && l.started === reopened && !(last && last.started === reopened)) drop(KEY.last);
+      reopened = "";
+    }
+  }
   /** An edit of the list (add, change, delete). The one-step "Undo" of a replaced list ends here. */
   function saveList() { list.changed = today(); list.stamp = nowISO(); list.dirty = true; save(KEY.list, list); listStored = true; drop(KEY.before); }
   /** The whole list is about to be replaced (a backup copy loaded, the starting list put back): what it was is kept for one Undo. */
   function keepBefore(how) {
+    let old = null;                    // the copy kept on the disk from an earlier replacement, read before the new one is written
+    try { old = localStorage.getItem(KEY.before); } catch (e) { old = null; }
     save(KEY.before, { items: list.items, changed: list.changed, stamp: list.stamp, nextId: list.nextId, backup: list.backup, dirty: list.dirty, how, at: nowISO() });
     // Not written (it stays in this window for the one Undo): a copy kept from an earlier replacement must not stand in
-    // for it once this window is closed, as an Undo that would put back an older list.
-    if (unsaved.has(KEY.before)) { try { localStorage.removeItem(KEY.before); mirror(KEY.before, null); } catch (e) { /* nothing can be removed either */ } }
+    // for it once this window is closed, as an Undo that would put back an older list. It is taken off the disk now,
+    // which also makes room for the new list, and put back if the new list cannot be written either (keptBack).
+    const wrote = !unsaved.has(KEY.before);
+    if (!wrote && old != null) { try { localStorage.removeItem(KEY.before); mirror(KEY.before, null); } catch (e) { /* nothing can be removed either */ } }
+    return { old, wrote };
+  }
+  /** After the new list was saved: not written either, the list on the disk is still the one the earlier copy belongs to, and that copy is its one Undo again. */
+  function keptBack(k) {
+    if (!k || !unsaved.has(KEY.list)) return;
+    if (k.wrote) {
+      // the new copy was written but the new list was not: it stays in this window for the one Undo, and the list on the
+      // disk gets its own earlier copy back (or none), never a copy of itself
+      let mine = null;
+      try { mine = localStorage.getItem(KEY.before); } catch (e) { mine = null; }
+      if (mine != null) { memory[KEY.before] = mine; unsaved.add(KEY.before); storageFailed(KEY.before); }
+    }
+    try {
+      if (k.old != null) { localStorage.setItem(KEY.before, k.old); mirror(KEY.before, k.old); }
+      else if (k.wrote) { localStorage.removeItem(KEY.before); mirror(KEY.before, null); }
+    } catch (e) { try { if (k.wrote) { localStorage.removeItem(KEY.before); mirror(KEY.before, null); } } catch (e2) { /* nothing can be removed either */ } }
+    remember();
   }
   const readBefore = () => C.readList(load(KEY.before), original.items);
 
@@ -296,7 +353,8 @@
     return new Promise((resolve) => {
       askDone = resolve;
       $("ask").showModal();
-      $(opts.focus === "yes" ? "ask-yes" : "ask-no").focus();
+      $("ask").scrollTop = 0;            // at its heading, never where an earlier question was rolled to (a zoomed page)
+      $(opts.focus === "yes" ? "ask-yes" : "ask-no").focus({ preventScroll: window.innerHeight <= 180 });   // there (style.css) the question is read first
     });
   }
   function answer(v) { const f = askDone; askDone = null; if ($("ask").open) $("ask").close(); if (f) f(v); }
@@ -375,7 +433,16 @@
     $("home-version").textContent = VERSION ? "Version " + VERSION : "";
   }
   function startFresh() {
-    if (don && don.finished && don.lines.length) { last = don; save(KEY.last, last); }
+    if (don && don.finished && don.lines.length) {
+      last = don; save(KEY.last, last);
+      // Not written (it stays in this window, with the warning): the donation kept on the disk as the last one is the one
+      // before it, which a window opened later must not name as the last donation and offer to change.
+      // (The same donation in an earlier state, a reopened one that was changed, stays: as after "Show it again".)
+      if (unsaved.has(KEY.last)) {
+        try { const s = C.readDonation(JSON.parse(localStorage.getItem(KEY.last))); if (s && s.started !== last.started) { localStorage.removeItem(KEY.last); mirror(KEY.last, null); } } catch (e) { /* nothing can be removed either */ }
+        remember();
+      }
+    }
     const t = nowISO();
     don = { lines: [], started: t, changed: t, finished: null, listDate: list.changed };
     saveDon();
@@ -409,7 +476,7 @@
     // A donation that was started and left empty is not one, on the Home screen or on its own: it is closed.
     if (inProgress()) { viewLast = true; shownAgain = true; show("finish"); return; }
     don = last; last = null;                                   // nothing is under way: the last one is the current one again
-    saveDon(); if (!unsaved.has(KEY.donation)) drop(KEY.last); // in this order, and only once it is written: at no moment is it in neither place (another window, a power cut, a browser that cannot save)
+    saveDon(); if (!unsaved.has(KEY.donation)) drop(KEY.last); else reopened = don.started; // in this order, and only once it is written: at no moment is it in neither place (another window, a power cut, a browser that cannot save)
     undo = null; say("");                                      // an Undo left from the donation that was on screen is not this one's
     viewLast = false; shownAgain = true;
     show("finish");
@@ -463,7 +530,14 @@
     box.style.overscrollBehavior = room < 220 ? "auto" : "";
     shortened = false;
   }
+  const PICK_HELP = "Click the product, or press ↓ to highlight it, then Enter.";
+  let helpText = "", helpFix = false;   // what the line under the box says, and whether a correction is offered
+  /** The line under the box. A short window (200% in a small window, 300%): the line would push the correction out of
+   *  the window, and the correction says "Press Enter or click" itself; after Enter (the line grows) it is said. Decided
+   *  again when the window changes size (a zoom), as after a letter. */
+  function setHelp() { const h = $("q-help"); h.textContent = helpFix && !h.classList.contains("nudge") && window.innerHeight < 330 ? "" : helpText; }
   function renderResults() {
+    $("find").classList.remove("keyed");                         // nothing is highlighted in a list drawn anew
     const box = $("results"), typed = $("q").value, said = typed.trim().replace(/\s+/g, " ");
     box.textContent = "";
     shown = []; onlyFix = "";
@@ -473,7 +547,7 @@
     if (!list.items.length) { note("The price list is empty. An administrator can add items."); active = -1; markActive(); return; }
     // One column (a zoomed page): the whole list under an empty box would stand between the box and the donation, and
     // take the mouse wheel. It is shown once something is typed.
-    if (!said && narrow.matches) { active = -1; $("q-help").textContent = "Type the product name."; $("q-help").classList.remove("nudge"); markActive(); return; }
+    if (!said && narrow.matches) { active = -1; helpText = "Type the product name."; helpFix = false; $("q-help").classList.remove("nudge"); setHelp(); markActive(); return; }
     const r = C.search(list.items, typed);
     const sure = r.starts.length + r.others.length;
     if (r.digits) note("That looks like a quantity. Choose the product first, then type the quantity.", true);
@@ -506,10 +580,12 @@
     const single = Boolean(said) && !r.digits && !noAuto && r.starts.length === 1 && shown.length === 1;
     if (active >= shown.length) active = -1;
     if (active < 0 && single) active = 0;
-    $("q-help").textContent = !shown.length ? (said ? "" : "Type the product name.")      // typed, and nothing to choose: the list says why
+    helpText = !shown.length ? (said ? "" : "Type the product name.")      // typed, and nothing to choose: the list says why
       : active === 0 && single ? "Press Enter or click to choose this product."
-      : "Click the product, or press ↓ to highlight it, then Enter.";
+      : PICK_HELP;
+    helpFix = !sure && r.fixes.length > 0;
     $("q-help").classList.remove("nudge");
+    setHelp();
     markActive();
     fitResults();
     box.scrollTop = 0;         // drawn anew, the list starts at its first product, wherever the last one was scrolled to
@@ -518,6 +594,7 @@
     if (!shown.length) return;
     active = active < 0 ? (step > 0 ? 0 : shown.length - 1) : (active + step + shown.length) % shown.length;
     markActive();
+    $("find").classList.add("keyed");   // a window 240 px tall or less (400%): the line under the box gives way to the product (style.css)
     // The list scrolls, not the page: the box that has the keyboard stays where it is. The highlighted product is
     // brought into the part of the list that is in the window (a zoomed page shows only a part of it).
     const box = $("results"), a = box.querySelector(".active");
@@ -660,7 +737,7 @@
       if (e.repeat) return;
       if (active >= 0 && shown[active]) pick(shown[active]);
       else if (onlyFix) useFix(onlyFix);       // a correction is put in the box; it never chooses an item by itself
-      else if (shown.length) { $("q-help").classList.add("nudge"); fitResults(); seeList(); }   // several products: Enter does not choose for the volunteer (the line under the box grows, the list lies lower)
+      else if (shown.length) { helpText = PICK_HELP; $("q-help").classList.add("nudge"); setHelp(); fitResults(); seeList(); }   // several products: Enter does not choose for the volunteer (the line under the box grows, the list lies lower)
     }
     else if (e.key === "Escape" && $("q").value) { e.preventDefault(); backToSearch(false); }
   });
@@ -674,7 +751,7 @@
   window.addEventListener("resize", () => {
     hold(0);
     if (current === "donation" && !picked && !$("q").value.trim()) renderResults();
-    else { fitResults(); if (current === "donation" && !picked) seeList(); }      // a name is in the box: as after its last letter
+    else { if (current === "donation") setHelp(); fitResults(); if (current === "donation" && !picked) seeList(); }      // a name is in the box: as after its last letter
   });
 
   // ---- donation: quantity and add ----
@@ -695,6 +772,13 @@
       don.finished = null;
     }
     don.lines = lines;
+    // Changed back to the total it was finished with (a + and then a −): it is that finished donation again, as "Finish"
+    // and "Undo" already treat it. Home, "Start Donation", a reload and another window then see the finished donation,
+    // not one "changed afterward" whose log entry needs correcting. A donation emptied of $0.00 items is not this case.
+    if (don.was && lines.length && don.was.cents === C.donationTotal(lines)) {
+      don.finished = don.was.finished;
+      if (don.was.before) don.was = don.was.before; else delete don.was;
+    }
     don.changed = nowISO();
     saveDon();
     renderLines();
@@ -902,6 +986,7 @@
     $("finish-note").hidden = !finishNote || (open && finishNote === STARTED);    // a product chosen here and not added is still said
     $("finish-note").textContent = finishNote;
     $("finish-total").textContent = C.formatMoney(C.donationTotal(d.lines));
+    $("finish-total").style.setProperty("--n", String($("finish-total").textContent.length));   // its length: a long total is made smaller to fit (style.css)
     $("finish-count").textContent = items(C.donationCount(d.lines));
     // opened again after it was finished, and changed: the first total may already be in the paper log
     const sum = C.donationTotal(d.lines), was = d.was && d.was.cents !== sum ? d.was : null;
@@ -922,7 +1007,7 @@
     if (viewLast) {
       if (inProgress() || (don && don.finished) || !last) { viewLast = false; show(inProgress() ? "donation" : "home"); return; }
       don = last; last = null;                                 // nothing is under way: the last one is the current one again (as in showLast)
-      saveDon(); if (!unsaved.has(KEY.donation)) drop(KEY.last);
+      saveDon(); if (!unsaved.has(KEY.donation)) drop(KEY.last); else reopened = don.started;
       viewLast = false;
     }
     if (!don) { show("home"); return; }
@@ -1254,14 +1339,14 @@
       // "Undo" ends with the next change to the list: changes that are in no backup copy are put in one before they are replaced
       const safety = list.dirty && differs(C.listDiff(list.items, r.items));
       if (safety) saveBackup();
-      keepBefore("load");
+      const old = keepBefore("load");
       list.items = r.items;
       list.nextId = Math.max(list.nextId, r.nextId);          // an id is never given twice, whatever was loaded
       list.changed = r.listDate || today();                   // the backup's own date: the list is as old as the copy is
       list.stamp = r.listStamp;
       list.backup = r.savedAt || r.listStamp || nowISO();     // when the copy now on screen was saved, not when it was loaded
       list.dirty = false;
-      save(KEY.list, list); listStored = true;
+      save(KEY.list, list); listStored = true; keptBack(old);
       $("admin-q").value = "";
       renderAdmin();
       said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + "." + (safety ? " A backup copy of the previous list is in the Downloads folder." : "") + " If this is the wrong copy, click “Undo” below."
@@ -1278,14 +1363,14 @@
     reread();
     if (!unlocked) return;
     saveBackup();
-    keepBefore("reset");
+    const old = keepBefore("reset");
     const s = startingList();
     list.items = s.items;
     list.nextId = Math.max(list.nextId, s.nextId);
     list.changed = s.changed;
     list.stamp = "";
     list.dirty = false;
-    save(KEY.list, list); listStored = true;
+    save(KEY.list, list); listStored = true; keptBack(old);
     $("admin-q").value = "";
     renderAdmin();
     said("The starting list is back. A backup copy of the previous list is in the Downloads folder." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
@@ -1348,15 +1433,22 @@
   $("pw-change").addEventListener("click", () => {
     if (!unlocked) return;
     $("p-old").value = ""; $("p-new").value = ""; $("p-new2").value = ""; $("pwd-error").textContent = "";
-    $("pwd").showModal(); $("p-old").focus();
+    $("pwd").showModal(); $("pwd").scrollTop = 0; $("p-old").focus();
   });
   $("pwd-cancel").addEventListener("click", () => $("pwd").close());
+  /** Why the change was refused, beside the box the keyboard goes back to: both in view on a zoomed page. */
+  function pwdError(box, text) {
+    $("pwd-error").textContent = text;
+    box.focus({ preventScroll: true });
+    const see = () => { $("pwd-error").scrollIntoView({ block: "nearest" }); box.scrollIntoView({ block: "nearest" }); };
+    see(); requestAnimationFrame(see);     // again once the page is laid out (a scroll still under way from the Tab key, in Firefox)
+  }
   $("pwd-form").addEventListener("submit", (e) => {
     e.preventDefault();
     if (!unlocked) return;
-    if (!C.checkPassword($("p-old").value, load(KEY.auth))) { $("pwd-error").textContent = "The current password is incorrect."; $("p-old").value = ""; $("p-old").focus(); return; }
+    if (!C.checkPassword($("p-old").value, load(KEY.auth))) { $("p-old").value = ""; pwdError($("p-old"), "The current password is incorrect."); return; }
     const problem = C.passwordProblem($("p-new").value, $("p-new2").value);
-    if (problem) { $("pwd-error").textContent = problem; $("p-new").value = ""; $("p-new2").value = ""; $("p-new").focus(); return; }
+    if (problem) { $("p-new").value = ""; $("p-new2").value = ""; pwdError($("p-new"), problem); return; }
     save(KEY.auth, C.makeAuth($("p-new").value, newSalt(), nowISO()));
     $("pwd").close();
     renderAdmin();
@@ -1461,7 +1553,12 @@
         homeNote = newer ? "A newer donation was finished in another window. The total that was on this screen is no longer kept." : "The donation was erased in another window.";
         renderHome();
       }
-    } else if (current === "admin") { said(""); renderAdmin(); }   // what the line said (“click Undo below”) may no longer hold
+    } else if (current === "admin" || current === "guide") {
+      // what the line said (“click Undo below”) may no longer hold; an Undo that was offered here and is gone is said
+      const hadUndo = !$("list-undo-row").hidden;
+      said(""); renderAdmin();
+      if (hadUndo && $("list-undo-row").hidden) said("The price list was changed in another window, so “Undo” is no longer offered here.");
+    }
     // A question asked on the donation screen goes with what it was about, answered "No": one about the chosen product
     // ("Is 30 correct?", "Finish without …?", "Leave without …?") when that product is no longer chosen, and any of them
     // ("Erase all entries?", "End this donation?") when this window is no longer on the donation. The screen says why.

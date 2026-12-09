@@ -600,3 +600,91 @@ test("what the closing round's mock shift found: two typed words that are one wo
   const list = add(["Snack Cakes 6 ct", "cupcakes, hostess"], ["Bug Spray 6 oz", "insect repellent, mosquito spray"]);
   for (const [q, name] of [["cup cakes", "Snack Cakes 6 ct"], ["cup cake", "Snack Cakes 6 ct"], ["hostess cup cakes", "Snack Cakes 6 ct"], ["mosquito spray", "Bug Spray 6 oz"]]) assert.ok(sure(C.search(list, q)).includes(name), q);
 });
+
+test("the last check of the closing round: words run together, cream soups, dishwasher liquid, “apple juce”, “2% milk”", () => {
+  const fixes = (r) => r.fixes.map((f) => f.text);
+  // one word that is two or three words of the list run together: offered apart ("Did you mean"), never assumed
+  for (const [q, text, want] of [["handsoap", "hand soap", "Hand (Liquid) Soap"], ["macncheese", "mac n cheese", "Macaroni and Cheese 7.25 oz box"],
+    ["porkandbeans", "pork and beans", "Pork and Beans 15 oz can"], ["laundrydetergent", "laundry detergent", "Clothes Detergent"]]) {
+    const r = find(q);
+    assert.deepEqual(sure(r), [], q + ": not a match");
+    assert.deepEqual(fixes(r), [text], q);
+    assert.ok(sure(find(text)).includes(want), text + ": accepted, it finds the product");
+  }
+  // words run together that already found their product are unchanged
+  for (const q of ["toiletpaper", "hotdog", "bodywash", "peanutbutter", "greenbeans"]) { const r = find(q); assert.ok(sure(r).length > 0 && !r.fixes.length, q); }
+  // "cream of" a vegetable, as the can says it, is a cream soup; "cream of wheat" is a cereal, never a soup
+  for (const q of ["cream of potato", "cream of broccoli", "cream of onion"]) assert.deepEqual(sure(find(q)), ["Soup - Cream - 10.75 oz can", "Soup - (Cream-based) 10.75 oz can"], q);
+  assert.deepEqual(offered(find("cream of wheat")), []);
+  assert.ok(sure(find("potatoes")).includes("Potatoes 5 lb bag"));
+  // dishwasher liquid and gel; a word of an other name still counts only once it is whole
+  for (const q of ["dishwasher liquid", "dishwasher gel", "dish washer gel", "dish washer liquid"]) assert.deepEqual(sure(find(q)), ["Dishwasher Detergent"], q);
+  assert.deepEqual(sure(find("dishwasher liq")), []);
+  assert.equal(offered(find("dish liquid"))[0], "Dish Soap");
+  // a corrected word of the item's own name is not a correction to a brand: "apple juice" comes first
+  assert.equal(fixes(find("apple juce"))[0], "apple juice");
+  assert.equal(offered(find("apple juce"))[0], "Juice 64 oz");
+  // "2% milk": the kind of milk, not a count; nothing is said about the number
+  for (const q of ["2% milk", "1% milk", "2 % milk", "2%milk"]) { const r = find(q); assert.equal(r.count, "", q); assert.deepEqual(sure(r), ["Milk 1/2 gallon", "Milk Gallon"], q); }
+  assert.equal(find("2 milk").count, "2");
+});
+
+test("the last check: an added can named by the soup's two words is found by them at every letter; a product known not to be on the list, typed without its space, is said to be not on it", () => {
+  const add = (...more) => items.concat(more.map((m, i) => ({ id: 900 + i, name: m[0], cents: 100, store: "", also: m[1] || "" })));
+  const cans = add(["Progresso Chicken Noodle 19 oz"], ["Campbell's Chicken Noodle 10.75 oz can", "campbells"]), bowl = add(["Homestyle Chicken Noodle Bowl"]);
+  for (const [list, want] of [[cans, ["Campbell's Chicken Noodle 10.75 oz can", "Progresso Chicken Noodle 19 oz"]], [bowl, ["Homestyle Chicken Noodle Bowl"]]]) {
+    for (const typed of ["chicken noodle", "Chicken Noodle", "chicken noodles", "Chicken-Noodle"]) {
+      for (let i = "chicken n".length; i <= typed.length; i++) {
+        const r = C.search(list, typed.slice(0, i));
+        for (const w of want) assert.ok(sure(r).includes(w), JSON.stringify(typed.slice(0, i)) + ": " + w);
+        assert.deepEqual(r.closest, [], JSON.stringify(typed.slice(0, i)) + ": never under “No product matches all the words”");
+      }
+    }
+  }
+  assert.deepEqual(sure(C.search(cans, "chicken noodle 10.75")), ["Campbell's Chicken Noodle 10.75 oz can"]);
+  // the words standing apart in a name stay on the soup path decided before
+  const ramen = add(["Ramen Noodles - chicken flavor 3 oz"]);
+  assert.ok(!sure(C.search(ramen, "chicken noodle")).includes("Ramen Noodles - chicken flavor 3 oz"));
+  // typed without its space, a product known not to be on the list is said to be, never led to a look-alike
+  for (const q of ["sourcream", "creamcheese", "icecream"]) { const r = find(q); assert.deepEqual(offered(r), [], q); assert.equal(r.allOther, true, q); }
+  for (const q of ["sourcrea", "buttermil"]) assert.ok(!find(q).fixes.some((f) => /soupcream|buttermed/.test(f.text)), q);
+  // two typed words still find a pair across " - ", and a word typed in one piece is still put right in one piece
+  assert.deepEqual(find("chicken cann").fixes.map((f) => f.text), ["chicken can"]);
+  assert.deepEqual(find("papertowl").fixes.map((f) => f.text), ["papertowel"]);
+});
+
+test("the final review of the last check: a glued product an administrator added is found apart; only the chicken noodle soup is named by the soup's two words; “chickennoodlesoup”", () => {
+  const add = (...more) => items.concat(more.map((m, i) => ({ id: 900 + i, name: m[0], cents: 100, store: "", also: m[1] || "" })));
+  const fixes = (r) => r.fixes.map((f) => [f.text, names(f.items)]);
+  // typed without its space, a product the list has is offered apart, never said to be not on the list
+  const dairy = add(["Cheese - Cream 8 oz"], ["Dairy - misc", "sour cream, cream cheese"], ["Ice Creme Bars 6 ct"]);
+  for (const [q, text, want] of [["creamcheese", "cream cheese", "Cheese - Cream 8 oz"], ["sourcream", "sour cream", "Dairy - misc"], ["icecream", "ice cream", "Ice Creme Bars 6 ct"]]) {
+    const r = C.search(dairy, q);
+    assert.equal(r.allOther, false, q);
+    assert.deepEqual(r.unlisted, [], q);
+    assert.equal(fixes(r).length, 1, q);
+    assert.equal(fixes(r)[0][0], text, q);
+    assert.ok(fixes(r)[0][1].includes(want), q + ": " + want);
+  }
+  // on the starting list they are still not on it
+  for (const q of ["sourcream", "creamcheese", "icecream"]) assert.equal(find(q).allOther, true, q);
+  // a baby food, a kit or a meal that has the two words after what it is: "chicken noodle" still offers the soups
+  for (const name of ["Baby Food - Chicken Noodle Dinner 4 oz", "Hormel Compleats Chicken & Noodles 10 oz", "Dinner Kit - Chicken Noodle", "Frozen Meal - Chicken Noodle Bake"]) {
+    const list = add([name]);
+    for (const q of ["chicken noodle", "chicken noodles", "chicken noodle s"]) {
+      const r = C.search(list, q), all = offered(r);
+      assert.ok(all.includes("Soup - (Chicken/-or-Tomato) Large"), name + ", " + q + ": the soups are offered");
+      assert.notDeepEqual(sure(r), [name], name + ", " + q + ": not the only product");
+    }
+  }
+  // the soup under its label's words is still named, at every letter
+  for (const name of ["Progresso Chicken Noodle 19 oz", "Homestyle Chicken Noodle Bowl", "Soup - Chicken Noodle"]) {
+    const list = add([name]);
+    for (const q of ["chicken noodl", "chicken noodle", "chicken noodles"]) assert.ok(sure(C.search(list, q)).includes(name), name + ", " + q);
+  }
+  // the soup's three words run together are the soup
+  for (const q of ["chickennoodlesoup", "ChickenNoodleSoup"]) {
+    assert.ok(offered(find(q)).includes("Soup - (Chicken/-or-Tomato) Large"), q);
+    assert.deepEqual(offered(find(q)), offered(find("chicken noodle soup")), q + ": as with the spaces");
+  }
+});

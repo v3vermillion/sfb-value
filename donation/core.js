@@ -132,7 +132,11 @@
     if (had && had.of === it.name + "\n" + (it.also || "")) return had;
     const name = words(it.name), joined = [];
     for (const c of norm(it.name).replace(/['’]/g, "").match(/[a-z]+(?:-[a-z]+)+/g) || []) joined.push({ w: c.replace(/-/g, ""), at: c.indexOf("-") });   // Beef-a-Roni -> beefaroni
-    for (let i = 0; i + 1 < name.length; i++) if (/^[a-z]+$/.test(name[i] + name[i + 1])) joined.push({ w: name[i] + name[i + 1], at: name[i].length, two: true });    // Paper Towel -> papertowel
+    // Paper Towel -> papertowel. Two words a " - " or "/" stands between ("Soup - Cream", "Peanut Butter - med") are joined only
+    // for two typed words ("chicken cann": "chicken can"); one typed word is never put right to them ("sourcream" is not "soupcream").
+    const inside = new Set();
+    for (const part of String(it.name).split(/\s+-|-\s+|\//)) { const pw = words(part); for (let i = 0; i + 1 < pw.length; i++) inside.add(pw[i] + pw[i + 1]); }
+    for (let i = 0; i + 1 < name.length; i++) if (/^[a-z]+$/.test(name[i] + name[i + 1])) joined.push({ w: name[i] + name[i + 1], at: name[i].length, two: true, apart: !inside.has(name[i] + name[i + 1]) });
     const whole = String(it.also || "").split(",").map((p) => words(p)).filter((p) => p.length);     // each other name, every word of it
     const phrases = whole.map((p) => p.filter((w) => !STOP.has(w))).filter((p) => p.length);
     const ranges = [];
@@ -176,7 +180,7 @@
         const d = near(t, x, !pair);
         if (d && (!best.c || d < best.d)) best = { c: 1, w: x, d };
       }
-      for (const x of ix.joined) { const d = near(t, x.w, false, pair ? 1 : 2); if (d && (!best.c || d < best.d)) best = { c: 1, w: x.w, d, at: x.two ? x.at : 0 }; }
+      for (const x of ix.joined) { if (x.apart && !pair) continue; const d = near(t, x.w, false, pair ? 1 : 2); if (d && (!best.c || d < best.d)) best = { c: 1, w: x.w, d, at: x.two ? x.at : 0 }; }
     }
     return best;
   }
@@ -236,9 +240,10 @@
     const st = toks.map((t) => (stem(t) === "creme" ? "cream" : stem(t))), keep = st.map(() => false), named = st.map(() => false), names = [];
     for (let i = 0; i < st.length; i++) {
       const many = otherMany.filter((p) => i + p.length <= st.length && p.every((w, j) => st[i + j] === w)).sort((x, y) => y.length - x.length)[0];
-      const n = many ? many.length : otherOne.has(st[i]) ? 1 : 0;
+      const glued = !many && otherMany.some((p) => p.join("") === st[i]);      // typed without its space: "sourcream" is sour cream
+      const n = many ? many.length : glued || otherOne.has(st[i]) ? 1 : 0;
       if (!n) continue;
-      const said = !!many || otherSaid.has(toks[i]) || !vocab.has(toks[i]);
+      const said = !!many || glued || otherSaid.has(toks[i]) || !vocab.has(toks[i]);
       for (let j = 0; j < n; j++) { keep[i + j] = true; named[i + j] = said; }
       if (said) names.push(toks.slice(i, i + n).join(" "));
       i += n - 1;
@@ -275,7 +280,8 @@
    */
   function impliedSoup(typed, listed) {
     // the words as typed, and what stands between them: "Chicken-Noodle" and "chicken/noodle" are the two words as well
-    const parts = String(typed == null ? "" : typed).trim().split(/([^A-Za-z0-9'’]+)/), at = [];
+    // ("chickennoodle" run together is the two words too)
+    const parts = String(typed == null ? "" : typed).trim().replace(/\b(chicken)(noodles?)(soups?)?\b/gi, (m, a, b, c) => a + " " + b + (c ? " " + c : "")).split(/([^A-Za-z0-9'’]+)/), at = [];
     parts.forEach((p, j) => { if (j % 2 === 0 && p) at.push(j); });
     const ws = at.map((j) => loose(parts[j]));
     // also one slip of the hand ("chiken noodle", "chicken nodle"); a word the price list has is that word, not a slip ("chickpea")
@@ -300,8 +306,44 @@
     return null;
   }
 
+  /**
+   * One typed word of 6 letters or more that is two (else three) words of the list run together ("handsoap",
+   * "macncheese", "porkandbeans"): the entry with those words apart, or null. The words are those of the names and
+   * other names, with "and", "n" and "of".
+   */
+  function runApart(items, entry) {
+    const vocab = new Set(["and", "n", "of"]);
+    for (const it of items) { const ix = index(it); for (const w of ix.name.concat([].concat.apply([], ix.whole))) if (/^[a-z]{2,}$/.test(w)) { vocab.add(w); vocab.add(stem(w)); } }
+    const ok = (w) => vocab.has(w) || vocab.has(stem(w));
+    const cut = (t, n) => {
+      if (n === 1) return ok(t) ? [t] : null;
+      for (let i = 1; i <= t.length - 2; i++) { const a = t.slice(0, i); if (!vocab.has(a)) continue; const b = cut(t.slice(i), n - 1); if (b) return [a].concat(b); }
+      return null;
+    };
+    let changed = false;
+    const out = String(entry == null ? "" : entry).trim().split(/\s+/).map((raw) => {
+      const t = norm(raw);
+      if (!/^[a-z]{6,}$/.test(t) || ok(t)) return raw;
+      const parts = cut(t, 2) || cut(t, 3);
+      if (!parts) return raw;
+      changed = true;
+      return parts.join(" ");
+    });
+    return changed ? out.join(" ") : null;
+  }
   function search(items, entry) {
     const r = look(items, entry);
+    // Nothing at all is found, and a word is words of the list run together: they are offered apart ("Did you mean:
+    // hand soap"), only when that finds products for certain. Never assumed: the volunteer accepts it.
+    // A product known not to be on the list typed without its space ("creamcheese") is that only when the words apart
+    // find nothing: an item an administrator added for them ("Cheese - Cream 8 oz", other name "cream cheese") is offered.
+    if (!r.starts.length && !r.others.length && !r.fixes.length && !r.closest.length) {
+      const text = runApart(items, entry);
+      if (text) {
+        const s = look(items, text), got = s.starts.concat(s.others);
+        if (got.length) { r.fixes = [{ text, items: got }]; r.allOther = false; r.unlisted = []; }
+      }
+    }
     if (!r.fixes.length) return r;
     // A correction that would itself be corrected once it is accepted ("crem of mushroo": "crem of mushroom", and then
     // "cream of mushroom") is offered in one step: every correction on the screen finds products when it is accepted.
@@ -341,9 +383,21 @@
     // on it): it is that product, not the soup. The same with a slip in the two words put right ("chiken and noodles").
     // A product that only has the two words somewhere in its name ("Ramen Noodles - chicken flavor") is not named by them:
     // the entry names a product when a name begins with it, or when what a found product IS (or an other name of it) is all in it.
+    // A name that has the two words side by side, in that order ("Progresso Chicken Noodle 19 oz", "Campbell's Chicken Noodle 10.75 oz can")
+    // is the soup itself under its label's words, and is named by them as well.
+    // Only when what the item IS says so: what it is ends with the two words ("Homestyle Chicken Noodle Bowl": a bowl, cup,
+    // can or soup may follow), or it is a soup that has them side by side ("Soup - Chicken Noodle"). Not a baby food, a kit
+    // or a meal that has them after its kind ("Baby Food - Chicken Noodle Dinner"), nor "Chicken & Noodles", a dish of its own.
+    const pair = (ix) => {
+      const n = ix.name.filter((w) => !STOP.has(w)), side = n.some((x, i) => i + 1 < n.length && same(x, "chicken") && n[i + 1] === "noodle");
+      return side && ix.heads.some((h) => {
+        const k = h.filter((w) => !/^(soups?|bowls?|cups?|can)$/.test(w));
+        return h.some((w) => /^soups?$/.test(w)) || (k.length >= 2 && same(k[k.length - 2], "chicken") && k[k.length - 1] === "noodle");
+      });
+    };
     const named = (r, text) => {
       const tw = words(text).filter((w) => !STOP.has(w)), has = (p) => p.every((x) => tw.some((w) => same(x, w)));
-      return r.starts.length > 0 || r.others.some((it) => { const ix = index(it); return ix.heads.some(has) || ix.phrases.some(has); });
+      return r.starts.length > 0 || r.others.some((it) => { const ix = index(it); return ix.heads.some(has) || ix.phrases.some(has) || pair(ix); });
     };
     let r = match(items, entry, entry, true);
     if (named(r, entry)) return r;
@@ -377,7 +431,10 @@
     // A count typed first ("12 cans of tuna", "6 rolls of toilet paper") is how many, not a size: it is left out, unless a
     // unit follows it ("12 oz tuna", "6 pack toilet paper") or it is a word of an "also found by" name ("409 cleaner").
     if (all.length > 1 && /^\d+$/.test(all[0].w) && /^[a-z]{3,}$/.test(all[1].w) && !UNITS.some((u) => u.startsWith(all[1].w)) &&
-        !items.some((it) => index(it).phrases.some((p) => p.includes(all[0].w)))) out.count = all.shift().w;
+        !items.some((it) => index(it).phrases.some((p) => p.includes(all[0].w)))) {
+      const n = all.shift().w;
+      if (!/^\d+\s*%/.test(String(typed).trim())) out.count = n;      // "2% milk": the kind of milk, not how many; left out, and nothing is said
+    }
     const kept = all.filter((t) => !STOP.has(t.w)), used = kept.length ? kept : all, toks = used.map((t) => t.w);   // "or" alone is still a word
     const rest = [];
     for (const it of sorted) {
@@ -429,7 +486,9 @@
         let k = 0;                                     // the entry as typed, with only the misspelled words replaced
         const said = all.map((t) => (kept.length && STOP.has(t.w) ? t.w : fits[k].c === 1 ? fits[k++].w : toks[k++]));
         const text = said.filter((w, j) => w !== said[j - 1]).join(" "), d = fits.reduce((sum, f) => sum + (f.d || 0), 0);
-        const brand = fits.some((f) => f.c === 1 && f.also) ? 1 : 0;      // a correction to a word of a name comes before one to a brand
+        // a correction to a word of a name comes before one to a brand; a word of the item's own name is never a brand
+        // ("apple juce": "juice" is a word of Juice 64 oz, although it was put right through the other name "apple juice")
+        const brand = fits.some((f) => f.c === 1 && f.also && !ix.name.includes(f.w)) ? 1 : 0;
         if (!fixes.has(text)) fixes.set(text, { text, d, brand, items: [] });
         const f = fixes.get(text);
         f.brand = Math.min(f.brand, brand);

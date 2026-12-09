@@ -278,12 +278,12 @@
     <h2>Change the administrator password</h2>
     <label for="p-old">Current password</label>
     <input id="p-old" type="password" autocomplete="off" maxlength="100">
+    <p id="pwd-error" class="error" role="alert"></p>
     <label for="p-new">New password</label>
     <input id="p-new" type="password" autocomplete="off" maxlength="100" aria-describedby="p-hint">
     <p id="p-hint" class="quiet">Use at least 4 characters.</p>
     <label for="p-new2">Type the new password again</label>
     <input id="p-new2" type="password" autocomplete="off" maxlength="100">
-    <p id="pwd-error" class="error" role="alert"></p>
     <div class="row end foot">
       <button type="button" id="pwd-cancel" class="secondary big">Cancel</button>
       <button type="submit" class="primary big">Change password</button>

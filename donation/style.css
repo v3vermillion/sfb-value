@@ -75,14 +75,14 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 .bar #finish-btn { margin-left: auto; }
 /* A narrow window (a zoomed page): the total and Finish stay on one line, so the bar does not take a third of the window
    as soon as the total has three digits. The words beside the amount give way (they take two lines), the amount never does. */
-@media (max-width: 700px) {
+@media (max-width: 800px) {
   .bar { flex-wrap: nowrap; gap: .4rem .6rem; }
   .total-label, .total-count { line-height: 1.15; }
   .total-amount { white-space: nowrap; }
   .bar #finish-btn { flex: none; }
 }
 /* Narrower still (300%): "Running total" stands above the amount, the count beside them, Finish at the right, all a little smaller. */
-@media (max-width: 600px) {
+@media (max-width: 639.9px) {
   .bar { display: grid; grid-template-columns: auto auto minmax(min-content, 1fr); gap: 0 .6rem; padding: .3rem .6rem; }
   .total-label { grid-column: 1; grid-row: 1; font-size: 1rem; }
   .total-amount { grid-column: 1; grid-row: 2; font-size: 1.8rem; }
@@ -90,7 +90,7 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
   .bar #finish-btn { grid-column: 3; grid-row: 1 / 3; justify-self: end; font-size: 1.1rem; padding: .5rem .8rem; }
 }
 /* The narrowest windows: the count goes under the amount, so nothing sticks out sideways. */
-@media (max-width: 420px) {
+@media (max-width: 452px) {
   .bar { grid-template-columns: auto minmax(min-content, 1fr); }
   .total-count { grid-column: 1; grid-row: 3; width: auto; }
   .bar #finish-btn { grid-column: 2; grid-row: 1 / 4; }
@@ -103,7 +103,8 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 #pick { padding-bottom: .5rem; }
 @media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 /* A window this short (a page zoomed to 300%) would be more than half total bar: there the bar scrolls with the page. */
-@media (max-height: 240px) { .bar { position: static; } }
+/* There (400%) the line under the box ("press ↓ ...") also gives way once a product is highlighted: the product is in view. */
+@media (max-height: 240px) { .bar { position: static; } #find.keyed #q-help { display: none; } }
 
 #results { overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: .5rem; }
 #results:empty { display: none; }
@@ -142,7 +143,8 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 .line-math { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .line-row [data-act=remove] { margin-left: auto; }
 
-.finish-total { font-size: 4rem; font-weight: 800; margin: 0; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--green-dark); }
+/* One line, whatever the zoom: it is the number copied into the log ($1,041.11 never breaks before its last digit). */
+.finish-total { white-space: nowrap; font-size: min(4rem, 16vw, calc((100vw - 3rem) / (var(--n, 9) * .56))); font-weight: 800; margin: 0; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--green-dark); }
 #s-finish .lead { margin: .2rem 0; }
 
 .table { width: 100%; border-collapse: collapse; margin: .7rem 0; }
@@ -168,6 +170,20 @@ dialog .stack { max-width: none; }
 dialog h2 { margin-bottom: .3rem; }
 /* The buttons of a dialog stay in view however short the window is. */
 .foot { position: sticky; bottom: 0; background: #fff; margin: 0; padding: .6rem 0 1.1rem; }
+/* A short or narrow window (a zoomed page): the two answers side by side and the words a little smaller, so the question
+   and what it says stay in view above the buttons. */
+@media (max-height: 330px), (max-width: 560px) {
+  dialog { padding: .7rem .9rem 0; }
+  /* a form: a box the keyboard goes to is not left under the answers, and a message that appears does not move it (Firefox) */
+  #pwd, #edit { scroll-padding-bottom: 5.5rem; overflow-anchor: none; }
+  dialog h2 { font-size: 1.2rem; }
+  dialog p { font-size: 1rem; }
+  .foot { flex-wrap: nowrap; padding: .4rem 0 .7rem; }
+  .foot .big { flex: 1 1 0; min-width: min-content; font-size: 1rem; padding: .45rem .5rem; }   /* a word is never broken ("Change password" at 400%) */
+}
+/* A window so short (400%) that the two answers would cover the question in every scroll position: they come after it,
+   reached with the wheel; the keyboard is on an answer as before. */
+@media (max-height: 180px) { dialog .foot { position: static; } }
 
 #print-area { display: none; }
 @media print {
@@ -195,3 +211,7 @@ dialog h2 { margin-bottom: .3rem; }
   .plist { column-count: 2; column-gap: 28pt; }
   .prow { display: flex; justify-content: space-between; gap: 10pt; padding: 2.5pt 0; border-bottom: .5pt solid #888; font-size: 12pt; break-inside: avoid; }
 }
+/* Two corrections in a narrow window (a zoomed page): side by side, each word over its hint, so both are in view at once. */
+@media (max-width: 650px) { .fix:nth-last-child(n+2), .fix:nth-last-child(n+2) ~ .fix { flex-basis: 7rem; flex-direction: column; align-items: flex-start; gap: 0; } }
+/* The password form in a window 240 px tall or less (300%): its answers come after it, so the box and what is wrong with it are in view. */
+@media (max-height: 240px) { #pwd { scroll-padding-bottom: 0; } #pwd .foot { position: static; } }

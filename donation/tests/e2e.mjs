@@ -2095,7 +2095,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.click("#finish-back");
     await page.click("#lines li:first-child [data-act=plus]");   // a slip, and put back
     await page.click("#lines li:first-child [data-act=minus]");
-    assert.equal(await text(page, "#don-note"), "This donation was finished today at " + at + ". Its total is " + money(first) + " again. Click “Finish” when you are done.");
+    assert.equal(await text(page, "#don-note"), "This donation was finished today at " + at + ". Its total was " + money(first) + ". If you change it, click “Finish” again for the new total.", "the total it was finished with: it is that finished donation again");
     await page.click("#finish-btn");
     assert.equal(await text(page, "#finish-title"), "Last donation", "the same total: not a new one to record");
     assert.equal(await text(page, "#finish-record"), EARLIER);
@@ -2570,8 +2570,8 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.click("#lines li:first-child [data-act=plus]");   // a slip, and put back
     await page.click("#lines li:first-child [data-act=minus]");
     let d = await stored(page, KEYD);
-    assert.equal(d.finished, null);
-    assert.deepEqual(d.was, { cents: corrected.lines.reduce((s, l) => s + l.cents * l.qty, 0), finished: corrected.finished, before: corrected.was });
+    assert.equal(d.finished, corrected.finished, "back at the corrected total: it is the corrected donation again");
+    assert.deepEqual(d.was, corrected.was);
     await page.click("#finish-btn");
     assert.equal(await text(page, "#finish-title"), "Last donation", "the same total: not a new one to record");
     assert.equal(await text(page, "#finish-total"), second);
@@ -3178,28 +3178,39 @@ for (const [w, h, zoom, button, words, first, later] of [[1093, 504, "125%", "#p
   });
 }
 
-await check("a finished donation changed and changed back with + and −: the line says its total is the same again, and “Finish” shows no new total", async () => {
+await check("a finished donation changed and changed back with + and −: it is the finished donation again, on Home, after a reload and at “Start Donation”", async () => {
   const { ctx, page } = await fresh();
   await page.click("#start-btn");
   await add(page, "bagels", 2);
   await add(page, "tuna", 3);
   const sum = await total(page);
   await page.click("#finish-btn");
+  const at = /^Finished today at (\d+:\d\d [AP]M)/.exec(await text(page, "#finish-list"))[1];
   await page.click("#finish-back");
-  assert.match(await text(page, "#don-note"), /Its total was .*\. If you change it, click “Finish” again for the new total\.$/);
+  const WAS = "This donation was finished today at " + at + ". Its total was " + sum + ". If you change it, click “Finish” again for the new total.";
+  const LAST = "Last donation: " + sum + ", finished today at " + at + ".";
+  assert.equal(await text(page, "#don-note"), WAS);
   await page.click("#lines li:first-child [data-act=plus]");
   assert.match(await text(page, "#don-note"), /and changed afterward\. Click “Finish” for the new total\.$/);
   await page.rest();
   await page.click("#lines li:first-child [data-act=minus]");
   assert.equal(await total(page), sum);
-  assert.match(await text(page, "#don-note"), new RegExp("^This donation was finished today at \\d+:\\d\\d [AP]M\\. Its total is \\" + sum + " again\\. Click “Finish” when you are done\\.$"));
-  await page.reload();                                           // the window closed and opened again: the same line
-  await page.click("#resume-btn");
-  assert.match(await text(page, "#don-note"), new RegExp("Its total is \\" + sum + " again\\. Click “Finish” when you are done\\.$"));
-  await page.click("#finish-btn");
+  assert.equal(await text(page, "#don-note"), WAS, "the total it was finished with: it is that finished donation again");
+  await page.click("#home-btn");
+  assert.equal(await visible(page, "#resume-btn"), false, "not a donation in progress");
+  assert.equal(await text(page, "#home-last-text"), LAST);
+  await page.reload();                                           // the window closed and opened again: the same
+  assert.equal(await visible(page, "#resume-btn"), false);
+  assert.equal(await text(page, "#home-last-text"), LAST);
+  await page.click("#home-last-show");
   assert.equal(await text(page, "#finish-title"), "Last donation");
   assert.equal(await text(page, "#finish-total"), sum);
   assert.match(await text(page, "#finish-record"), /^This donation was finished earlier\./);
+  await page.click("#home-btn");
+  await page.click("#start-btn");                                // nothing is erased, so nothing is asked
+  assert.equal(await visible(page, "#ask"), false);
+  assert.equal(await visible(page, "#s-donation"), true);
+  assert.equal(await text(page, "#don-last-text"), LAST, "it is kept as the last donation");
   await ctx.close();
 });
 
@@ -3264,6 +3275,493 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
   await ctx.close();
 });
 
+// =====================================================================================================================
+// 11. The last check of the closing round (docs/DECISIONS.md 2026-12-09, "the last check")
+// =====================================================================================================================
+{
+  // The last check's administrator-recovery shift: two windows of the price list, and a donation that cannot be saved.
+  const breakDonation = (page) => page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    window.putBack = () => { Storage.prototype.setItem = set; };
+    Storage.prototype.setItem = function (k, v) { if (k === "sfbdi.donation.v2") throw new Error("full"); return set.call(this, k, v); };
+  });
+  await check("two windows of the price list: a backup copy loaded in one, an item saved in the other; the first says that “Undo” is no longer offered there", async () => {
+    const { ctx, page: a } = await fresh();
+    const b = person(await ctx.newPage());
+    watch(b);
+    await b.goto(file.href);
+    const editBread = async (page, price) => {
+      await page.fill("#admin-q", "bread");
+      await page.click("#admin-table tbody tr:first-child [data-act=edit]");
+      await page.fill("#e-price", price);
+      await page.click("#edit button[type=submit]");
+    };
+    await signIn(a);
+    await editBread(a, "1.75");
+    const copy = await download(a, () => a.click("#list-backup"));
+    await editBread(a, "1.80");                                   // a change that is not in the backup copy
+    await signIn(b);
+    await loadBackup(a, { name: copy.name, buffer: readFileSync(copy.path) });
+    await yes(a);
+    assert.match(await text(a, "#admin-status"), /click “Undo” below\.$/);
+    assert.equal(await visible(a, "#list-undo-row"), true);
+    await editBread(b, "1.66");
+    assert.match(await text(b, "#admin-status"), /^Saved “Bread” at \$1\.66\./);
+    await a.waitForFunction(() => document.getElementById("list-undo-row").hidden);
+    assert.equal(await text(a, "#admin-status"), "The price list was changed in another window, so “Undo” is no longer offered here.");
+    await editBread(b, "1.70");                                   // a later change, with no Undo offered: nothing more is said
+    await a.waitForFunction(() => document.querySelector("#admin-table").textContent.includes("$1.70"));
+    assert.equal(await text(a, "#admin-status"), "");
+    await ctx.close();
+  });
+  await check("a donation that could not be saved: an older copy of it does not come back as the donation in progress; a finished one stays", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "tuna 5", 2);
+    const before = await total(page);
+    await breakDonation(page);                                    // the browser's storage is full from here on
+    await add(page, "milk gallon", 1);
+    assert.match(await text(page, "#warning"), /could not save the donation\. It will be lost when this window is closed\./);
+    assert.notEqual(await total(page), before);
+    assert.equal(await stored(page, "sfbdi.donation.v2"), null, "the copy with two products is not left on the disk");
+    await page.reload();
+    assert.equal(await visible(page, "#resume-btn"), false, "no donation in progress is offered");
+    // a finished donation, opened again and changed while it cannot be saved: the finished one stays
+    await page.click("#start-btn");
+    await add(page, "corn", 3);
+    const done = await total(page);
+    await page.click("#finish-btn");
+    await page.click("#finish-back");
+    await breakDonation(page);
+    await page.locator("#lines li:first-child [data-act=plus]").click();
+    assert.match(await text(page, "#warning"), /could not save the donation/);
+    assert.equal((await stored(page, "sfbdi.donation.v2")).finished !== null, true, "the finished donation is still on the disk");
+    await page.reload();
+    assert.equal(await visible(page, "#resume-btn"), false);
+    assert.ok((await text(page, "#home-last-text")).startsWith("Last donation: " + done + ", finished today at "), "the finished donation is offered: " + (await text(page, "#home-last-text")));
+    await ctx.close();
+  });
+}
+{
+  const box = (page, sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height }; }, sel);
+  for (const [w, h, zoom] of [[455, 210, "300%"], [512, 288, "200% in a 1024 x 576 window"]]) {
+    await check(zoom + ": a question shows its heading and what it says above its buttons, and opens at its heading", async () => {
+      const { ctx, page } = await fresh({ viewport: { width: w, height: h } });
+      await page.click("#start-btn");
+      await add(page, "bread", 2);
+      await choose(page, "corn");
+      await page.keyboard.type("40");
+      await page.keyboard.press("Enter");
+      await page.waitForSelector("#ask[open]");
+      assert.equal(await text(page, "#ask-title"), "Is 40 correct?");
+      const foot = await box(page, "#ask .foot"), title = await box(page, "#ask-title"), said = await box(page, "#ask-text");
+      assert.ok(title.top >= 0 && title.bottom <= foot.top + 0.5, "the heading is above the buttons: " + JSON.stringify({ title, foot }));
+      assert.ok(said.bottom <= foot.top + 0.5, "the whole sentence is above the buttons: " + JSON.stringify({ said, foot }));
+      const yesB = await box(page, "#ask-yes"), noB = await box(page, "#ask-no");
+      assert.ok(Math.abs(yesB.top - noB.top) < 1, "the two answers side by side");
+      await page.mouse.move(w / 2, (title.top + foot.top) / 2);
+      await page.mouse.wheel(0, 300);                               // rolled down, then answered
+      await page.waitForTimeout(200);
+      await page.keyboard.press("Enter");                           // "No, change it"
+      await page.keyboard.press("Enter");                           // the same quantity again: the question again
+      await page.waitForSelector("#ask[open]");
+      assert.equal(await page.evaluate(() => document.getElementById("ask").scrollTop), 0, "the question opens at its heading");
+      await ctx.close();
+    });
+  }
+  await check("200% in a 1024 x 576 window: a misspelling shows its correction in the window", async () => {
+    const { ctx, page } = await fresh({ viewport: { width: 512, height: 288 } });
+    await page.click("#start-btn");
+    await page.click("#q");
+    await page.keyboard.type("peanut buter", { delay: 20 });
+    await page.waitForSelector("#results .fix");
+    const fix = await box(page, "#results .fix"), bar = await box(page, "#total-bar");
+    assert.ok(fix.top >= bar.bottom - 0.5 && fix.bottom <= 288 + 0.5, "the correction is whole in the window: " + JSON.stringify({ fix, bar }));
+    await page.keyboard.press("Enter");                             // "Press Enter or click"
+    assert.equal(await page.inputValue("#q"), "peanut butter");
+    await ctx.close();
+  });
+  await check("300%: a total of $1,000 or more is on one line on the total screen", async () => {
+    const { ctx, page } = await fresh({ viewport: { width: 455, height: 210 } });
+    await page.click("#start-btn");
+    await add(page, "chicken thighs", 59);
+    await yes(page);
+    await add(page, "tuna 12", 1);
+    await page.click("#finish-btn");
+    const sum = 59 * cents("Chicken Thighs 6/1lb") + cents("Tuna 12 oz can");
+    assert.equal(await text(page, "#finish-total"), money(sum));
+    const tops = await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("finish-total")); return new Set(Array.from(r.getClientRects()).map((x) => Math.round(x.top))).size; });
+    assert.equal(tops, 1, "one line");
+    assert.ok((await box(page, "#finish-total")).right <= 455, "inside the window");
+    await ctx.close();
+  });
+  await check("400%: the product the arrow keys highlight is in the window", async () => {
+    const { ctx, page } = await fresh({ viewport: { width: 341, height: 158 } });
+    await page.click("#start-btn");
+    await page.click("#q");
+    await page.keyboard.type("cer", { delay: 20 });
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press("ArrowDown");
+      const a = await box(page, "#results .result.active"), q = await box(page, "#q");
+      assert.ok(a.top < 158 - 20 && a.bottom > 20, "press " + (i + 1) + ": the highlighted product is in view: " + JSON.stringify(a));
+      assert.ok(q.top >= 0 && q.bottom <= 158, "the box is whole");
+    }
+    const name = await activeRow(page);
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#pick-name"), name, "Enter chose the highlighted product");
+    await ctx.close();
+  });
+  await check("a total of $12,000 or more: the bar keeps Finish inside it and the window, on one line from 640 px up", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "chicken thighs", 705);
+    await yes(page);
+    assert.equal(await total(page), money(705 * cents("Chicken Thighs 6/1lb")));
+    const bad = [];
+    for (const width of [425, 430, 445, 452, 605, 610, 620, 639, 650, 705, 720, 740, 760, 786, 800]) {
+      await page.setViewportSize({ width, height: 600 });
+      await page.waitForTimeout(50);
+      const m = await page.evaluate(() => {
+        const r = (id) => document.getElementById(id).getBoundingClientRect(), b = r("total-bar"), f = r("finish-btn"), a = r("running-total");
+        return { finishIn: f.right <= b.right + 0.5, barIn: b.right <= document.documentElement.clientWidth + 0.5, sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth + 0.5, oneLine: f.top < a.bottom && f.bottom > a.top, h: Math.round(b.height) };
+      });
+      if (!m.finishIn || !m.barIn || m.sideways || (width >= 640 && !m.oneLine)) bad.push(width + ": " + JSON.stringify(m));
+    }
+    assert.deepEqual(bad, []);
+    await ctx.close();
+  });
+}
+{
+  // The last check's saving review: the browser's storage full, or one value that cannot be written.
+  const stub = (page, keys) => page.evaluate((keys) => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (keys.includes(k)) throw new DOMException("full", "QuotaExceededError"); return set.call(this, k, v); };
+  }, keys);
+  /** Full from here on: nothing more fits than is stored now (a value may be replaced by one no longer). `never`: never written at all. */
+  const full = (page, never) => page.evaluate((never) => {
+    const set = Storage.prototype.setItem, size = () => { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + localStorage.getItem(k).length; } return n; };
+    const limit = size();
+    Storage.prototype.setItem = function (k, v) {
+      const had = this.getItem(k);
+      if (never.includes(k) || size() - (had == null ? 0 : k.length + had.length) + k.length + String(v).length > limit) throw new DOMException("full", "QuotaExceededError");
+      return set.call(this, k, v);
+    };
+  }, never || []);
+  await check("a donation shown again while it cannot be saved, then erased: it does not come back as the last donation", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "corn", 3);
+    await page.click("#finish-btn");
+    await page.click("#again-btn");
+    await page.click("#home-btn");                                // the empty new donation is not kept
+    assert.equal(await stored(page, "sfbdi.donation.v2"), null);
+    await stub(page, ["sfbdi.donation.v2"]);
+    await page.click("#home-last-show");
+    assert.match(await text(page, "#warning"), /could not save the donation/);
+    await page.click("#finish-back");                             // ← Change this donation
+    await page.click("#cancel-btn");
+    await yes(page);
+    assert.match(await text(page, "#home-note"), /^All entries for that donation were erased\./);
+    assert.equal(await stored(page, "sfbdi.last.v1"), null, "its copy as the last donation went too");
+    await page.reload();
+    assert.equal(await visible(page, "#home-last"), false, "it is not offered again");
+    await ctx.close();
+  });
+  await check("Start Donation while the last donation cannot be saved: the donation before it is not named as the last one later", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "corn", 3);
+    await page.click("#finish-btn");
+    await page.click("#again-btn");
+    await add(page, "tuna 5", 1); await add(page, "bread", 2);
+    await page.click("#finish-btn");
+    await page.click("#home-btn");
+    await stub(page, ["sfbdi.last.v1"]);
+    await page.click("#start-btn");
+    assert.match(await text(page, "#warning"), /could not save the donation/);
+    assert.equal(await stored(page, "sfbdi.last.v1"), null, "the donation before it is not left as the last one");
+    await page.reload();
+    assert.equal(await visible(page, "#home-last"), false, "no older donation is offered as the last one");
+    await ctx.close();
+  });
+  await check("a backup copy loaded while nothing more can be saved: the earlier Undo stays with the list on the disk", async () => {
+    const { ctx, page } = await fresh();
+    await signIn(page);
+    const addItem = async (name) => { await page.click("#item-add"); await page.fill("#e-name", name); await page.fill("#e-price", "1"); await page.click("#edit button[type=submit]"); };
+    await addItem("Zebra Cakes box");
+    const a = await download(page, () => page.click("#list-backup"));          // 121 items
+    await addItem("Yak Milk 1 qt");
+    const b = await download(page, () => page.click("#list-backup"));          // 122 items
+    for (const q of ["Zebra Cakes", "Yak Milk", "Bagels"]) { await page.fill("#admin-q", q); await page.click("#admin-table [data-act=delete]"); await yes(page); }
+    await page.fill("#admin-q", "");
+    assert.equal((await stored(page, "sfbdi.list.v1")).items.length, 119);
+    await loadBackup(page, { name: a.name, buffer: readFileSync(a.path) });
+    await yes(page);
+    assert.equal((await stored(page, "sfbdi.list.before")).items.length, 119);
+    await full(page, ["sfbdi.list.v1"]);                          // full, and the list itself cannot be written either
+    await loadBackup(page, { name: b.name, buffer: readFileSync(b.path) });
+    await yes(page);
+    assert.match(await text(page, "#admin-status"), /could not save the loaded list/);
+    assert.equal((await stored(page, "sfbdi.list.v1")).items.length, 121, "the list on the disk is still the first copy");
+    assert.equal((await stored(page, "sfbdi.list.before")).items.length, 119, "and its Undo copy is still there");
+    await page.reload();
+    await signIn(page);
+    assert.equal(await visible(page, "#list-undo-row"), true, "Undo is offered for the list on the disk");
+    await ctx.close();
+  });
+}
+// =====================================================================================================================
+// 12. What the final review of the last check found (docs/DECISIONS.md 2026-12-09, "the last check")
+// =====================================================================================================================
+{
+  /** One value (or several) that this window cannot write from here on; putBack() writes again. Another window is not affected. */
+  const stub = (page, keys) => page.evaluate((keys) => {
+    const set = window.realSet || (window.realSet = Storage.prototype.setItem);
+    window.putBack = () => { Storage.prototype.setItem = set; };
+    Storage.prototype.setItem = function (k, v) { if (keys.includes(k)) throw new DOMException("full", "QuotaExceededError"); return set.call(this, k, v); };
+  }, keys);
+  const putBack = (page) => page.evaluate(() => window.putBack());
+  const second = async (ctx) => { const b = person(await ctx.newPage()); watch(b); await b.goto(file.href); return b; };
+  const editBread = async (page, price) => {
+    await page.fill("#admin-q", "bread");
+    await page.click("#admin-table tbody tr:first-child [data-act=edit]");
+    await page.fill("#e-price", price);
+    await page.click("#edit button[type=submit]");
+  };
+  await check("two windows, storage full: a donation that cannot be saved in one window never erases the donation the other window started", async () => {
+    const { ctx, page: a } = await fresh();
+    const b = await second(ctx);
+    await a.bringToFront();
+    await a.click("#start-btn");
+    await add(a, "corn", 3);
+    await stub(a, ["sfbdi.donation.v2"]);
+    await add(a, "tuna 5", 1);
+    assert.match(await text(a, "#warning"), /could not save the donation/);
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    await b.click("#start-btn");
+    await add(b, "bread", 2);
+    const kept = await total(b);
+    assert.deepEqual((await stored(b, "sfbdi.donation.v2")).lines.length, 1);
+    await a.bringToFront();
+    await add(a, "milk gallon", 1);                               // cannot be saved again in the first window
+    const d = await stored(a, "sfbdi.donation.v2");
+    assert.ok(d && d.lines.length === 1, "the other window's donation is still on the disk: " + JSON.stringify(d));
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    assert.equal(await visible(b, "#s-donation"), true, "the other window is still on its donation");
+    assert.equal(await total(b), kept);
+    await ctx.close();
+  });
+  await check("a Finish that cannot be saved: a window opened later names no earlier donation as the last one; an add that cannot be saved leaves it", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "corn", 3);
+    await page.click("#finish-btn");
+    await page.click("#again-btn");
+    await add(page, "tuna 5", 4);
+    await stub(page, ["sfbdi.donation.v2"]);
+    await add(page, "bread", 1);                                  // not finished: the donation before it is still the last one
+    assert.ok(await stored(page, "sfbdi.last.v1"), "an add that cannot be saved leaves the last donation");
+    await page.click("#finish-btn");
+    assert.match(await text(page, "#warning"), /could not save the donation/);
+    assert.equal(await stored(page, "sfbdi.last.v1"), null, "the donation before the finished one is not left as the last one");
+    await page.reload();
+    assert.equal(await visible(page, "#home-last"), false, "no earlier donation is offered as the last one");
+    assert.equal(await visible(page, "#resume-btn"), false, "no donation in progress is offered");
+    await ctx.close();
+  });
+  await check("two windows of the price list: “Save a backup copy” in one leaves the other window’s Undo", async () => {
+    const { ctx, page: a } = await fresh();
+    const b = await second(ctx);
+    await a.bringToFront();
+    await signIn(a);
+    const addItem = async (name) => { await a.click("#item-add"); await a.fill("#e-name", name); await a.fill("#e-price", "1"); await a.click("#edit button[type=submit]"); };
+    await addItem("Zebra Cakes box");
+    const x = await download(a, () => a.click("#list-backup"));                // 121 items
+    await addItem("Yak Milk 1 qt");
+    const y = await download(a, () => a.click("#list-backup"));                // 122 items
+    await stub(a, ["sfbdi.list.before"]);                         // this window's Undo copy cannot be written
+    await loadBackup(a, { name: x.name, buffer: readFileSync(x.path) });
+    await yes(a);
+    await putBack(a);
+    await b.bringToFront();
+    await signIn(b);
+    await loadBackup(b, { name: y.name, buffer: readFileSync(y.path) });
+    await yes(b);
+    assert.equal(await visible(b, "#list-undo-row"), true);
+    await a.bringToFront();
+    await download(a, () => a.click("#list-backup"));            // writes the list as it is
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    assert.equal(await visible(b, "#list-undo-row"), true, "the other window still offers Undo");
+    assert.doesNotMatch(await text(b, "#admin-status"), /changed in another window/);
+    assert.equal((await stored(b, "sfbdi.list.before")).items.length, 121, "its Undo copy is still on the disk");
+    await ctx.close();
+  });
+  await check("a donation shown again while it cannot be saved, changed, then erased by “Start Donation”: it does not come back as the last donation", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "corn", 3);
+    await page.click("#finish-btn");
+    await page.click("#again-btn");
+    await page.click("#home-btn");                                // the empty new donation is not kept
+    await stub(page, ["sfbdi.donation.v2"]);
+    await page.click("#home-last-show");
+    await page.click("#finish-back");                             // ← Change this donation
+    await page.locator("#lines li:first-child [data-act=plus]").click();
+    await page.click("#home-btn");
+    await page.click("#start-btn");
+    await page.waitForSelector("#ask[open]");
+    assert.match(await text(page, "#ask-text"), /will be erased\./);
+    await yes(page);
+    assert.equal(await stored(page, "sfbdi.last.v1"), null, "its copy as the last donation went too");
+    await page.reload();
+    assert.equal(await visible(page, "#home-last"), false, "it is not offered again");
+    await ctx.close();
+  });
+  await check("a backup copy whose list cannot be saved while its Undo copy can: the list on the disk keeps its own Undo, and this window’s Undo is the list it showed", async () => {
+    const { ctx, page } = await fresh();
+    await signIn(page);
+    const addItem = async (name) => { await page.click("#item-add"); await page.fill("#e-name", name); await page.fill("#e-price", "1"); await page.click("#edit button[type=submit]"); };
+    await addItem("Zebra Cakes box");
+    const a = await download(page, () => page.click("#list-backup"));          // 121 items
+    await addItem("Yak Milk 1 qt");
+    const b = await download(page, () => page.click("#list-backup"));          // 122 items
+    for (const q of ["Zebra Cakes", "Yak Milk", "Bagels"]) { await page.fill("#admin-q", q); await page.click("#admin-table [data-act=delete]"); await yes(page); }
+    await page.fill("#admin-q", "");
+    await loadBackup(page, { name: a.name, buffer: readFileSync(a.path) });
+    await yes(page);
+    assert.equal((await stored(page, "sfbdi.list.before")).items.length, 119);
+    await stub(page, ["sfbdi.list.v1"]);                          // the list cannot be written; its Undo copy can
+    await loadBackup(page, { name: b.name, buffer: readFileSync(b.path) });
+    await yes(page);
+    assert.match(await text(page, "#admin-status"), /could not save the loaded list/);
+    assert.equal((await stored(page, "sfbdi.list.v1")).items.length, 121);
+    assert.equal((await stored(page, "sfbdi.list.before")).items.length, 119, "the list on the disk keeps its own Undo copy");
+    await page.click("#list-undo");
+    await page.waitForSelector("#ask[open]");
+    assert.match(await text(page, "#ask-text"), /Previous list: 121 items/, "this window’s Undo puts back the list it showed");
+    await no(page);
+    await page.reload();
+    await signIn(page);
+    await page.click("#list-undo");
+    await page.waitForSelector("#ask[open]");
+    assert.match(await text(page, "#ask-text"), /Current list: 121 items[^]*Previous list: 119 items/, "after a reopen Undo puts back the list before");
+    await no(page);
+    await ctx.close();
+  });
+  await check("Instructions open while another window changes the price list: back on it, it says that “Undo” is no longer offered", async () => {
+    const { ctx, page: a } = await fresh();
+    const b = await second(ctx);
+    await a.bringToFront();
+    await signIn(a);
+    await editBread(a, "1.75");
+    const copy = await download(a, () => a.click("#list-backup"));
+    await editBread(a, "1.80");
+    await loadBackup(a, { name: copy.name, buffer: readFileSync(copy.path) });
+    await yes(a);
+    assert.match(await text(a, "#admin-status"), /click “Undo” below\.$/);
+    await a.click("#guide-btn");
+    await b.bringToFront();
+    await signIn(b);
+    await editBread(b, "1.66");
+    await a.bringToFront();
+    await a.waitForTimeout(300);
+    await a.click("#guide-back");
+    assert.equal(await visible(a, "#list-undo-row"), false);
+    assert.equal(await text(a, "#admin-status"), "The price list was changed in another window, so “Undo” is no longer offered here.");
+    await ctx.close();
+  });
+}
+{
+  const box = (page, sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }, sel);
+  await check("a total of $100,000 or more on the total screen: one line, whole in the window at 200% in a small window, 300% and 400%", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "chicken thighs", 9999);
+    await yes(page);
+    await page.click("#finish-btn");
+    assert.equal(await text(page, "#finish-total"), money(9999 * cents("Chicken Thighs 6/1lb")));
+    for (const [w, h] of [[512, 288], [455, 210], [341, 158]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(100);
+      const r = await box(page, "#finish-total");
+      const tops = await page.evaluate(() => { const g = document.createRange(); g.selectNodeContents(document.getElementById("finish-total")); return new Set(Array.from(g.getClientRects()).map((x) => Math.round(x.top))).size; });
+      assert.equal(tops, 1, w + " x " + h + ": one line");
+      const edge = await page.evaluate(() => document.documentElement.clientWidth);   // not under the page's scrollbar either
+      assert.ok(r.left >= 0 && r.right <= edge + 0.5, w + " x " + h + ": inside the window: " + JSON.stringify(r) + ", window " + edge);
+    }
+    await ctx.close();
+  });
+  await check("a correction at 300%, then the window back to 100% and to 300% again: the line under the box follows at once", async () => {
+    const { ctx, page } = await fresh({ viewport: { width: 455, height: 210 } });
+    await page.click("#start-btn");
+    await page.click("#q");
+    await page.keyboard.type("ceral", { delay: 20 });
+    await page.waitForSelector("#results .fix");
+    assert.equal(await text(page, "#q-help"), "", "300%: the correction says “Press Enter or click” itself");
+    await page.setViewportSize(SIZE);
+    await page.waitForTimeout(150);
+    assert.equal(await text(page, "#q-help"), "Click the product, or press ↓ to highlight it, then Enter.", "100%: the line is back");
+    await page.setViewportSize({ width: 455, height: 210 });
+    await page.waitForTimeout(150);
+    assert.equal(await text(page, "#q-help"), "", "300% again: it gives way to the correction");
+    const f = await box(page, "#results .fix");
+    assert.ok(f.top >= 0 && f.bottom <= 210 + 0.5, "the correction is whole in the window: " + JSON.stringify(f));
+    await ctx.close();
+  });
+  await check("400%: a question opens at its heading; Enter answers “No”", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "bread", 2);
+    await page.setViewportSize({ width: 341, height: 158 });
+    await page.waitForTimeout(100);
+    await page.click("#cancel-btn");
+    await page.waitForSelector("#ask[open]");
+    const t = await box(page, "#ask-title");
+    assert.ok(t.top >= 0 && t.bottom <= 158, "the heading is in the window: " + JSON.stringify(t));
+    const covered = await page.evaluate(() => { const t = document.getElementById("ask-title").getBoundingClientRect(), f = document.querySelector("#ask .foot").getBoundingClientRect(); return t.bottom > f.top && t.top < f.bottom; });
+    assert.equal(covered, false, "the answers do not cover it");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await lines(page), ["Bread x2"], "nothing was erased");
+    await ctx.close();
+  });
+  for (const [w, h, zoom] of [[455, 210, "300%"], [512, 288, "200% in a 1024 x 576 window"]]) {
+    await check(zoom + ": two corrections (“soop”: soup or soap) are both in the window", async () => {
+      const { ctx, page } = await fresh({ viewport: { width: w, height: h } });
+      await page.click("#start-btn");
+      await page.click("#q");
+      await page.keyboard.type("soop", { delay: 20 });
+      await page.waitForFunction(() => document.querySelectorAll("#results .fix").length === 2);
+      const words = await page.evaluate(() => Array.from(document.querySelectorAll("#results .fix .fix-text")).map((s) => { const r = s.getBoundingClientRect(); return { text: s.textContent, top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }));
+      assert.deepEqual(words.map((x) => x.text).sort(), ["soap", "soup"]);
+      for (const x of words) assert.ok(x.top >= 0 && x.bottom <= h + 0.5 && x.left >= 0 && x.right <= w, "“" + x.text + "” is whole in the window: " + JSON.stringify(x));
+      await ctx.close();
+    });
+  }
+  await check("300%: “Change password” with the current password typed wrong: the reason and the box the keyboard is in are in view", async () => {
+    const { ctx, page } = await fresh();
+    await signIn(page);
+    await page.setViewportSize({ width: 455, height: 210 });
+    await page.waitForTimeout(100);
+    await page.click("#pw-change");
+    await page.waitForSelector("#pwd[open]");
+    assert.equal(await focusId(page), "p-old");
+    await page.keyboard.type("wrong-one");
+    await page.keyboard.press("Tab"); await page.keyboard.type("new-pass-1");
+    await page.keyboard.press("Tab"); await page.keyboard.type("new-pass-1");
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#pwd-error"), "The current password is incorrect.");
+    await page.waitForTimeout(150);
+    assert.equal(await focusId(page), "p-old");
+    const e = await box(page, "#pwd-error"), o = await box(page, "#p-old");
+    for (const [n, r] of [["the reason", e], ["the box", o]]) assert.ok(r.top >= 0 && r.bottom <= 210 + 0.5, n + " is in the window: " + JSON.stringify(r));
+    const covered = await page.evaluate(() => { const f = document.querySelector("#pwd .foot").getBoundingClientRect(); return ["pwd-error", "p-old"].some((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.bottom > f.top + 0.5 && r.top < f.bottom; }); });
+    assert.equal(covered, false, "the answers cover neither");
+    await ctx.close();
+  });
+}
 await check("the page is closed to the outside: its own rules allow no network, images or forms; nothing was requested; no errors", async () => {
   const html = readFileSync(file, "utf8");
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)[1];
