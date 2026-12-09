@@ -33,6 +33,7 @@ async function fresh(opts = {}) {
   const profile = mkdtempSync(path.join(tmpdir(), "sfbdi-"));
   const launch = { viewport: opts.viewport || SIZE, acceptDownloads: true };
   if (BROWSER === "firefox") launch.firefoxUserPrefs = { "security.fileuri.strict_origin_policy": true };
+  if (opts.launch) Object.assign(launch, opts.launch);
   const ctx = await engine.launchPersistentContext(profile, launch);
   open.push(ctx);
   const page = person(ctx.pages()[0] || (await ctx.newPage()));
@@ -137,7 +138,7 @@ const smallText = (page) => page.evaluate(() => {
   for (const f of document.querySelectorAll("input:not([type=file]),textarea")) see(f, f.value || "(field)");
   return bad;
 });
-const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const sideways = (page) => page.evaluate(() => Math.round(document.documentElement.scrollWidth - document.documentElement.getBoundingClientRect().width));
 const inWindow = (page, sel) => page.evaluate((s) => {
   const r = document.querySelector(s).getBoundingClientRect();
   return r.width > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight + 0.5 && r.right <= window.innerWidth + 0.5;
@@ -1864,7 +1865,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     assert.equal(await text(page, "#warning"), "This browser could not save the donation. It will be lost when this window is closed. Write down its total, then tell an administrator.");
     assert.equal((await lines(page)).length, 3, "the donation goes on in this window");
     await page.click("#home-btn"); await page.click("#help-btn");       // Help says the same, not "Nothing is kept"
-    assert.match(await text(page, "#help-computer"), /Saving on this computer: not working for the donation\. It will be lost when this window is closed\. Saving the price list is working\./);
+    assert.match(await text(page, "#help-computer"), /Saving on this computer: not working for the donation\. It will be lost when this window is closed\. No change to the price list has failed to save\.\n/);
     await page.click("#help-back"); await page.click("#resume-btn");
     await page.evaluate(() => window.putBack());
     await add(page, "milk", 1);
@@ -1883,7 +1884,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     assert.match(await text(page, "#admin-status"), /^Changed “Bread” to \$1\.75 in this window only\. This browser could not save it\./);
     assert.equal(await page.getAttribute("#admin-status", "class"), "error");
     await page.click("#guide-btn");
-    assert.match(await text(page, "#guide-computer"), /Saving on this computer: not working for the last change to the price list or its password\. It will be lost when this window is closed\. Saving donations is working\./);
+    assert.match(await text(page, "#guide-computer"), /Saving on this computer: not working for the last change to the price list or its password\. It will be lost when this window is closed\. No donation has failed to save\.\n/);
     await page.click("#guide-back");
     await page.evaluate(() => window.putBack());
     await page.click("#admin-table tbody tr:first-child [data-act=edit]");
@@ -2094,7 +2095,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.click("#finish-back");
     await page.click("#lines li:first-child [data-act=plus]");   // a slip, and put back
     await page.click("#lines li:first-child [data-act=minus]");
-    assert.match(await text(page, "#don-note"), /changed afterward/);
+    assert.equal(await text(page, "#don-note"), "This donation was finished today at " + at + ". Its total is " + money(first) + " again. Click “Finish” when you are done.");
     await page.click("#finish-btn");
     assert.equal(await text(page, "#finish-title"), "Last donation", "the same total: not a new one to record");
     assert.equal(await text(page, "#finish-record"), EARLIER);
@@ -2536,7 +2537,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await price("1.80");                                        // the list is saved after all: only the donation is still failing
     assert.equal(await text(page, "#warning"), "This browser could not save the donation. It will be lost when this window is closed. Write down its total, then tell an administrator.");
     await page.click("#guide-btn");
-    assert.match(await text(page, "#guide-computer"), /Saving on this computer: not working for the donation\. It will be lost when this window is closed\. Saving the price list is working\./);
+    assert.match(await text(page, "#guide-computer"), /Saving on this computer: not working for the donation\. It will be lost when this window is closed\. No change to the price list has failed to save\.\n/);
     await page.click("#guide-back");
     await page.evaluate(() => window.putBack());
     await leave();
@@ -2789,6 +2790,479 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
   });
   await ctx.close();
 }
+
+// =====================================================================================================================
+// 10. What the reviewers of the closing round found (docs/DECISIONS.md 2026-12-09)
+// =====================================================================================================================
+{
+  // The browser draws its scrollbars here, as Edge and Chrome on Windows do (every other run hides them).
+  const { ctx, page } = await fresh({ launch: BROWSER === "chromium" ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {} });
+  const frame = () => page.evaluate(() => ({ wide: document.documentElement.getBoundingClientRect().width, tall: Math.max(0, document.documentElement.scrollHeight - window.innerHeight), finish: document.getElementById("finish-btn").getBoundingClientRect().left, y: window.scrollY }));
+  await check("100% with the scrollbars drawn: the page is no longer than the window while names are typed, and nothing shifts sideways", async () => {
+    await page.click("#start-btn");
+    const first = await frame();
+    assert.equal(first.tall, 0, "the whole list beside an empty box: the page ends with the window");
+    for (const typed of ["c", "ce", "cer", "ceral", "tu", "soop"]) {
+      await page.fill("#q", typed);
+      const f = await frame();
+      assert.equal(f.wide, first.wide, typed + ": the page keeps its width");
+      assert.equal(f.finish, first.finish, typed + ": Finish stays where it is");
+      await page.keyboard.press("Escape");
+      assert.deepEqual(await frame(), first, typed + ", then Escape");
+    }
+    for (const name of ["corn", "tuna", "rice", "bagels", "milk", "bread", "ramen", "carrots", "cereal", "soup", "peanut", "pasta"]) await add(page, name, 1);
+    const long = await frame();
+    assert.ok(long.tall > 0, "twelve lines: the page itself scrolls now");
+    assert.equal(long.wide, first.wide, "its scrollbar came, and nothing moved sideways");
+    assert.equal(long.finish, first.finish);
+  });
+  await ctx.close();
+}
+/** After ↓ or ↑: where the page is, whether the product box is in the window, and how much of the highlighted product is. */
+const arrowLook = (page) => page.evaluate(() => {
+  const q = document.getElementById("q").getBoundingClientRect(), bar = document.getElementById("total-bar");
+  const cover = getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().bottom : 0;
+  const el = document.querySelector("#results .active"), a = el.getBoundingClientRect(), box = document.getElementById("results").getBoundingClientRect();
+  const from = Math.max(box.top, cover) - 0.6, to = Math.min(box.bottom, window.innerHeight) + 0.6;
+  return { y: Math.round(window.scrollY), i: Number(el.getAttribute("data-i")), box: q.top >= cover - 0.5 && q.bottom <= window.innerHeight + 0.5,
+    begins: a.top >= from && a.top < window.innerHeight, whole: a.top >= from && a.bottom <= to, rows: document.querySelectorAll("#results .result").length };
+});
+for (const [w, h, zoom, typed] of [[683, 315, "200%", "c"], [683, 315, "200%", "chili with beans"], [911, 420, "150%", "ceeal"], [1093, 504, "125%", "s"]]) {
+  await check(zoom + ", “" + typed + "”: the ↓ key reaches every product of the list, each whole in the window, and the page stays where it is", async () => {
+    const { ctx, page } = await fresh({ viewport: { width: w, height: h } });
+    await page.click("#start-btn");
+    await page.keyboard.type(typed);
+    const at = await page.evaluate(() => Math.round(window.scrollY));
+    const rows = await page.locator("#results .result").count();
+    assert.ok(rows > 0);
+    for (let i = 1; i <= rows + 2; i++) {                        // to the last product, then round to the first two again
+      await page.keyboard.press("ArrowDown");
+      const s = await arrowLook(page);
+      assert.equal(s.i, (i - 1) % rows, "↓ " + i);
+      assert.equal(s.y, at, "↓ " + i + ": the page stays where it is");
+      assert.equal(s.box, true, "↓ " + i + ": the product box is in the window");
+      assert.equal(s.whole, true, "↓ " + i + ": the highlighted product is whole in the window");
+    }
+    for (let i = 1; i <= 3; i++) {                               // ↑ from there: round to the last product
+      await page.keyboard.press("ArrowUp");
+      const s = await arrowLook(page);
+      assert.equal(s.y, at, "↑ " + i + ": the page stays where it is");
+      assert.equal(s.whole, true, "↑ " + i + ": the highlighted product is whole in the window");
+    }
+    const chosen = await page.locator("#results .active").innerText();
+    await page.keyboard.press("Enter");                          // and it is that product that Enter chooses
+    assert.equal(await visible(page, "#pick"), true);
+    assert.ok(chosen.includes(await text(page, "#pick-name")), chosen);
+    await ctx.close();
+  });
+}
+await check("300%: the ↓ key keeps the product box in the window, and every highlighted product begins in it", async () => {
+  const { ctx, page } = await fresh({ viewport: { width: 455, height: 210 } });
+  await page.click("#start-btn");
+  await page.keyboard.type("c");
+  const at = await page.evaluate(() => Math.round(window.scrollY));
+  const rows = await page.locator("#results .result").count();
+  for (let i = 1; i <= rows + 1; i++) {
+    await page.keyboard.press("ArrowDown");
+    const s = await arrowLook(page);
+    assert.equal(s.box, true, "↓ " + i + ": the product box is in the window");
+    assert.equal(s.begins, true, "↓ " + i + ": the highlighted product begins in the window");
+    assert.ok(s.y - at <= 40, "↓ " + i + ": the page moved no further than the box allows (" + (s.y - at) + " px)");
+  }
+  await page.keyboard.type("h");                                 // the next letter: the page is where a typed name has it
+  assert.equal(await page.evaluate(() => Math.round(window.scrollY)), at);
+  await ctx.close();
+});
+await check("a finished donation opened again in a window 30 px shorter: the ↓ key reaches the last product, whole, and the page stays", async () => {
+  const { ctx, page } = await fresh({ viewport: { width: 1280, height: 600 } });
+  await page.click("#start-btn");
+  for (const name of ["corn", "tuna", "rice"]) await add(page, name, 1);
+  await page.click("#finish-btn");
+  await page.waitForTimeout(900);
+  await page.click("#finish-back");
+  await page.keyboard.type("s");
+  const at = await page.evaluate(() => Math.round(window.scrollY));
+  const rows = await page.locator("#results .result").count();
+  const past = await page.evaluate(() => document.getElementById("results").getBoundingClientRect().bottom - window.innerHeight);
+  assert.ok(past > 0, "the list goes on under the window’s edge here (" + past + " px): what the check is about");
+  for (let i = 1; i <= rows; i++) {
+    await page.keyboard.press("ArrowDown");
+    const s = await arrowLook(page);
+    assert.equal(s.y, at, "↓ " + i + ": the page stays where it is");
+    assert.equal(s.whole, true, "↓ " + i + ": the highlighted product is whole in the window");
+  }
+  await page.keyboard.type("o");                                 // the next letter gives the list its height back
+  assert.ok(await page.evaluate(() => parseFloat(document.getElementById("results").style.maxHeight)) >= 220);
+  await ctx.close();
+});
+await check("125%: at the end of the list the mouse wheel moves the page on, so its last products can be read", async () => {
+  const { ctx, page } = await fresh({ viewport: { width: 1093, height: 504 } });
+  await page.click("#start-btn");
+  const box = await page.locator("#results").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + 40);
+  // to the list's end, then on: a browser hands the wheel to the page only after a pause (Firefox: a second and a half)
+  for (let i = 0; i < 70; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(15); }
+  for (let round = 0; round < 2; round++) { await page.waitForTimeout(1700); for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(15); } }
+  const end = await page.evaluate(() => { const r = document.querySelector("#results .result:last-child").getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), view: window.innerHeight }; });
+  assert.ok(end.top >= 0 && end.bottom <= end.view, "the last product is in the window: " + JSON.stringify(end));
+  await ctx.close();
+});
+await check("100%: under a note of two corrections the first two products are whole, never cut off at the list’s edge", async () => {
+  const { ctx, page } = await fresh();
+  await page.click("#start-btn");
+  for (const typed of ["celanser", "bisquits", "soop", "fist", "ceral"]) {
+    await page.fill("#q", typed);
+    const whole = await page.evaluate(() => {
+      const box = document.getElementById("results").getBoundingClientRect(), edge = Math.min(window.innerHeight, box.bottom), bar = document.getElementById("total-bar").getBoundingClientRect().bottom;
+      return Array.from(document.querySelectorAll("#results .result")).slice(0, 2).map((r) => r.getBoundingClientRect()).map((r) => r.top >= bar - 0.5 && r.bottom <= edge + 0.5);
+    });
+    assert.ok(whole.length >= 1 && whole.every(Boolean), typed + ": " + JSON.stringify(whole));
+    await page.keyboard.press("Escape");
+  }
+  await ctx.close();
+});
+// two windows: the checks of the second reviewer of the closing round
+{
+  const { ctx, page: a } = await fresh();
+  const b = person(await ctx.newPage());
+  watch(b);
+  await b.goto(file.href);
+  const backSays = (p, t) => p.waitForFunction((x) => document.getElementById("finish-back").textContent === x && !document.getElementById("s-finish").hidden, t);
+  const settled = (p) => p.evaluate(() => new Promise((done) => setTimeout(done, 150)));
+  const key = (p) => p.evaluate(() => { const d = JSON.parse(localStorage.getItem("sfbdi.donation.v2")); return d ? d.started : null; });
+  await check("two windows: the product that was not added is still named while the other window starts the next donation, adds to it and takes it back", async () => {
+    const NOT_ADDED = "This donation was finished in another window. “Tuna 5 oz can” was chosen here but not added to it.";
+    const named = async (why) => assert.equal(await visible(a, "#finish-note") && (await text(a, "#finish-note")), NOT_ADDED, why);
+    await a.click("#start-btn");
+    await add(a, "corn", 2);
+    await choose(a, "tuna");
+    await a.keyboard.type("3");
+    await b.waitForFunction(() => !document.getElementById("resume-btn").hidden);
+    await b.click("#resume-btn");
+    await b.click("#finish-btn");
+    await a.waitForSelector("#s-finish:not([hidden])");
+    const mine = await key(a);
+    await named("after Finish in the other window");
+    await b.click("#again-btn");                                // b: the next donation, nothing in it
+    await a.waitForFunction((k) => { const d = JSON.parse(localStorage.getItem("sfbdi.donation.v2")); return d && d.started !== k; }, mine);
+    await settled(a);
+    assert.equal(await text(a, "#finish-back"), "← Change this donation");
+    assert.equal(await visible(a, "#again-btn"), true);
+    await named("the other window started the next donation: this one can still be changed here");
+    await add(b, "milk", 1);                                    // it has a product: this one is only shown
+    await backSays(a, "← Back to the donation in progress");
+    assert.equal(await visible(a, "#finish-only"), true);
+    await named("the other window's donation has a product");
+    await b.click("#undo-btn");
+    await backSays(a, "← Change this donation");
+    await named("the product was taken back");
+    await b.click("#don-last-show");                            // b closes its empty donation: this one is the current one again
+    await a.waitForFunction((k) => { const d = JSON.parse(localStorage.getItem("sfbdi.donation.v2")); return d && d.started === k; }, mine);
+    await settled(a);
+    await named("the other window closed its empty donation");
+    await a.click("#finish-back");                              // what the line is for: the product is added after all
+    await add(a, "tuna", 3);
+    await a.click("#finish-btn");
+    assert.equal(await text(a, "#finish-total"), money(2 * cents("Corn - 15 oz can") + 3 * cents("Tuna 5 oz can")));
+    assert.equal(await visible(a, "#finish-note"), false, "the line went with the screen it was on");
+  });
+  await ctx.close();
+}
+{
+  const { ctx, page: a } = await fresh();
+  const b = person(await ctx.newPage());
+  watch(b);
+  await b.goto(file.href);
+  const backSays = (p, t) => p.waitForFunction((x) => document.getElementById("finish-back").textContent === x && !document.getElementById("s-finish").hidden, t);
+  await check("two windows: a question on the donation screen is closed when the other window closes or finishes that donation", async () => {
+    // a: the next donation, empty, a product chosen; b: the last total, which can still be changed there
+    await a.click("#start-btn");
+    await add(a, "corn", 2);
+    await a.click("#finish-btn");
+    await b.waitForFunction(() => !document.getElementById("home-last").hidden);
+    await b.click("#home-last-show");
+    await a.click("#again-btn");
+    await b.waitForFunction(() => document.getElementById("finish-back").textContent === "← Change this donation" && !document.getElementById("again-btn").hidden);
+    const closes = async (ask, title) => {
+      await ask();
+      assert.equal(await text(a, "#ask-title"), title);
+      await b.click("#finish-back");                            // b: “← Change this donation” closes a's empty donation
+      await a.waitForSelector("#s-home:not([hidden])");
+      assert.equal(await text(a, "#home-note"), "The donation was closed in another window.");
+      assert.equal(await visible(a, "#ask"), false, title + " is not left over the Home screen");
+      await b.click("#finish-btn");                             // nothing changed there: its total again
+      await a.click("#start-btn");                              // and the next donation again
+      assert.deepEqual(await lines(a), []);
+      await b.waitForFunction(() => document.getElementById("finish-back").textContent === "← Change this donation" && !document.getElementById("s-finish").hidden);
+    };
+    await closes(async () => { await choose(a, "tuna"); await a.click("#finish-btn"); }, "Finish without “Tuna 5 oz can”?");
+    await closes(async () => { await choose(a, "tuna"); await a.click("#home-btn"); }, "Leave without “Tuna 5 oz can”?");
+    await closes(async () => { await a.click("#finish-btn"); }, "End this donation?");
+    // the donation the question is about is finished in the other window: the total says what was not added, and the keyboard is on it
+    await add(a, "corn", 1);
+    await backSays(b, "← Back to the donation in progress");
+    await b.click("#finish-back");
+    await choose(a, "tuna");
+    await a.click("#finish-btn");
+    assert.equal(await text(a, "#ask-title"), "Finish without “Tuna 5 oz can”?");
+    await b.click("#finish-btn");
+    await a.waitForSelector("#s-finish:not([hidden])");
+    assert.equal(await visible(a, "#ask"), false, "the question went with the donation screen");
+    assert.equal(await text(a, "#finish-note"), "This donation was finished in another window. “Tuna 5 oz can” was chosen here but not added to it.");
+    assert.equal(await focusId(a), "finish-title");
+    // “Erase all entries?” the same; one that the other window only changed stays and erases nothing (as before)
+    await a.click("#finish-back");
+    await b.click("#finish-back");
+    await a.click("#cancel-btn");
+    assert.equal(await text(a, "#ask-title"), "Erase all entries?");
+    await b.click("#lines li:first-child [data-act=plus]");
+    await a.waitForFunction(() => document.querySelector("#lines li:first-child .line-qty").textContent === "2");
+    assert.equal(await visible(a, "#ask"), true, "changed there: the donation is still on this screen, and the question with it");
+    await b.click("#finish-btn");
+    await a.waitForSelector("#s-finish:not([hidden])");
+    assert.equal(await visible(a, "#ask"), false);
+    assert.equal(await focusId(a), "finish-title");
+  });
+  await check("two windows: a question about the chosen product is closed when that product is deleted; “Erase all entries?” is not", async () => {
+    await a.click("#finish-back");
+    await choose(a, "wipes");
+    await a.click("#finish-btn");
+    assert.equal(await text(a, "#ask-title"), "Finish without “Wipes”?");
+    await b.click("#home-btn");
+    await signIn(b);
+    await b.fill("#admin-q", "wipes");
+    await b.click("#admin-table tbody tr:first-child [data-act=delete]");
+    await yes(b);
+    await a.waitForFunction(() => /deleted from the price list/.test(document.getElementById("added").textContent));
+    assert.equal(await visible(a, "#ask"), false, "the product it asked about is no longer chosen");
+    assert.equal(await visible(a, "#s-donation"), true, "nothing was finished");
+    assert.equal(await focusId(a), "q");
+    await choose(a, "tuna");
+    await a.click("#cancel-btn");
+    assert.equal(await text(a, "#ask-title"), "Erase all entries?");
+    await b.fill("#admin-q", "tuna 5");
+    await b.click("#admin-table tbody tr:first-child [data-act=delete]");
+    await yes(b);
+    await a.waitForFunction(() => /^“Tuna 5 oz can” was deleted from the price list/.test(document.getElementById("added").textContent));
+    assert.equal(await visible(a, "#ask"), true, "it is about the donation, which is as it was");
+    await yes(a);
+    assert.equal(await visible(a, "#s-home"), true);
+    assert.match(await text(a, "#home-note"), /^All entries for that donation were erased\./);
+  });
+  await ctx.close();
+}
+{
+  const breakSaving = (page, keys) => page.evaluate((ks) => {
+    const set = Storage.prototype.setItem;
+    window.putBack = () => { Storage.prototype.setItem = set; };
+    Storage.prototype.setItem = function (k, v) { if (ks.includes(k)) throw new Error("full"); return set.call(this, k, v); };
+  }, keys);
+  const editBread = async (page, price) => {
+    await page.fill("#admin-q", "bread");
+    await page.click("#admin-table tbody tr:first-child [data-act=edit]");
+    await page.fill("#e-price", price);
+    await page.click("#edit button[type=submit]");
+  };
+  await check("a browser that saved nothing at the start and then saves again: the line says “Saved”, and the warning goes", async () => {
+    const { ctx, page } = await fresh();
+    await signIn(page);                                          // a password, saved
+    await ctx.addInitScript(() => { const set = Storage.prototype.setItem; window.putBack = () => { Storage.prototype.setItem = set; }; Storage.prototype.setItem = function () { throw new Error("full"); }; });
+    await page.reload();                                         // opened with storage full
+    assert.match(await text(page, "#warning"), /^This browser is not saving anything\./);
+    await page.evaluate(() => window.putBack());                 // there is room again
+    await signIn(page);
+    await editBread(page, "1.75");
+    assert.match(await text(page, "#admin-status"), /^Saved “Bread” at \$1\.75\./);
+    assert.equal(await page.getAttribute("#admin-status", "class"), "added");
+    assert.equal((await stored(page, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, 175);
+    assert.equal(await visible(page, "#warning"), false, "a value was written: the browser is saving again");
+    await page.click("#guide-btn");
+    assert.match(await text(page, "#guide-computer"), /Saving on this computer: working\./);
+    await ctx.close();
+  });
+  const { ctx, page } = await fresh();
+  await check("a password that could not be saved: the line says which password applies once the window is closed", async () => {
+    await breakSaving(page, ["sfbdi.auth.v1"]);
+    await signIn(page);                                          // the first password, in this window only
+    const change = async (old, next) => {
+      await page.click("#pw-change");
+      await page.fill("#p-old", old); await page.fill("#p-new", next); await page.fill("#p-new2", next);
+      await page.click("#pwd-form button[type=submit]");
+    };
+    await change(PASSWORD, "second-2026");
+    assert.equal(await text(page, "#admin-status"), "The password was changed in this window only. This browser could not save it. After this window is closed, no password is set. The next person who opens the price list chooses one.");
+    await page.evaluate(() => window.putBack());
+    await change("second-2026", "third-2026");
+    assert.equal(await text(page, "#admin-status"), "The password was changed.");
+    assert.equal(await visible(page, "#warning"), false);
+    await breakSaving(page, ["sfbdi.auth.v1"]);
+    await change("third-2026", PASSWORD);
+    assert.equal(await text(page, "#admin-status"), "The password was changed in this window only. This browser could not save it. After this window is closed, the earlier password applies.");
+    await page.evaluate(() => window.putBack());
+    await change(PASSWORD, PASSWORD + "!");
+    await change(PASSWORD + "!", PASSWORD);
+    assert.equal(await visible(page, "#warning"), false);
+  });
+  await check("only the list kept for “Undo” could not be saved: the line and the warning say that, not that the change is lost", async () => {
+    await editBread(page, "1.75");
+    const copy = await download(page, () => page.click("#list-backup"));
+    await editBread(page, "1.80");
+    await loadBackup(page, { name: copy.name, buffer: readFileSync(copy.path) });        // once with saving working: the list before it is kept on the disk
+    await yes(page);
+    await page.waitForFunction(() => /^Loaded the backup copy/.test(document.getElementById("admin-status").textContent));
+    assert.ok(await page.evaluate(() => localStorage.getItem("sfbdi.list.before")));
+    await breakSaving(page, ["sfbdi.list.before"]);
+    await loadBackup(page, { name: copy.name, buffer: readFileSync(copy.path) });
+    await yes(page);
+    await page.waitForFunction(() => /only until this window is closed/.test(document.getElementById("admin-status").textContent));
+    assert.equal(await page.evaluate(() => localStorage.getItem("sfbdi.list.before")), null, "the copy from the load before does not stand in for it");
+    assert.equal(await visible(page, "#list-undo"), true, "in this window Undo is still offered");
+    assert.match(await text(page, "#admin-status"), /click “Undo” below\. This browser could not save the previous list, so “Undo” works only until this window is closed\.$/);
+    assert.equal(await page.getAttribute("#admin-status", "class"), "error");
+    assert.equal(await text(page, "#warning"), "This browser could not save the previous list. “Undo” works only until this window is closed. The price list itself is saved.");
+    assert.equal((await stored(page, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, 175, "the loaded list itself is saved");
+    await page.click("#guide-btn");
+    assert.match(await text(page, "#guide-computer"), /Saving on this computer: not working for the previous list\. “Undo” works only until this window is closed\.\n/);
+    await page.click("#guide-back");
+    await page.evaluate(() => window.putBack());
+    await editBread(page, "1.85");                               // an edit ends the one Undo: nothing is left unsaved
+    assert.equal(await visible(page, "#warning"), false);
+    assert.match(await text(page, "#admin-status"), /^Saved “Bread” at \$1\.85\./);
+  });
+  await check("“Show it again” while the donation cannot be saved does not remove the saved last donation", async () => {
+    await page.click("#admin-lock");
+    if (await visible(page, "#ask")) await no(page);
+    await page.click("#start-btn");
+    await add(page, "bagels", 2);
+    await page.click("#finish-btn");
+    const sum = await text(page, "#finish-total");
+    await page.click("#again-btn");                              // the next donation, left empty
+    await page.click("#home-btn");
+    await breakSaving(page, ["sfbdi.donation.v2"]);
+    await page.click("#home-last-show");
+    assert.equal(await text(page, "#finish-total"), sum);
+    assert.match(await text(page, "#warning"), /^This browser could not save the donation\./);
+    assert.ok(await page.evaluate(() => localStorage.getItem("sfbdi.last.v1")), "the last donation is still on the disk");
+    await page.reload();                                         // the window closed and opened again
+    assert.equal(await visible(page, "#home-last-show"), true, "and still offered");
+    await page.click("#home-last-show");
+    assert.equal(await text(page, "#finish-total"), sum);
+  });
+  await ctx.close();
+}
+for (const [w, h, zoom, button, words, first, later] of [[1093, 504, "125%", "#pw-change", "Change password", "p-old", "#p-new"], [911, 420, "150%", "#item-add", "Add an item", "e-name", "#e-price"]]) {
+  await check(zoom + ": a double-click on “" + words + "” leaves the keyboard in the first box of what it opens", async () => {
+    const { ctx, page } = await fresh({ viewport: { width: w, height: h } });
+    await signIn(page);
+    await page.locator(button).scrollIntoViewIfNeeded();
+    const b = await page.locator(button).boundingBox();
+    await page.click(button);
+    const o = await page.locator(later).boundingBox();           // a later box of the window that opens, where the button was
+    await page.keyboard.press("Escape");
+    const x = Math.max(b.x, o.x) + 6, y = Math.max(b.y, o.y) + 6;
+    assert.ok(x < Math.min(b.x + b.width, o.x + o.width) && y < Math.min(b.y + b.height, o.y + o.height), "the button lies over that box: " + JSON.stringify([b, o]));
+    await page.rest();
+    await page.mouse.dblclick(x, y);
+    assert.equal(await focusId(page), first);
+    await page.keyboard.type("ab");
+    assert.equal(await page.inputValue("#" + first), "ab", "what is typed goes into the first box");
+    assert.equal(await page.inputValue(later), "");
+    await page.mouse.click(x, y, { clickCount: 3 });             // a third press right away is not taken either
+    assert.equal(await focusId(page), first);
+    await page.keyboard.type("c");
+    assert.equal(await page.inputValue("#" + first), "abc");
+    await page.rest();                                           // a later click in that other box is an order again
+    await page.mouse.click(x, y);
+    assert.equal("#" + (await focusId(page)), later);
+    await ctx.close();
+  });
+}
+
+await check("a finished donation changed and changed back with + and −: the line says its total is the same again, and “Finish” shows no new total", async () => {
+  const { ctx, page } = await fresh();
+  await page.click("#start-btn");
+  await add(page, "bagels", 2);
+  await add(page, "tuna", 3);
+  const sum = await total(page);
+  await page.click("#finish-btn");
+  await page.click("#finish-back");
+  assert.match(await text(page, "#don-note"), /Its total was .*\. If you change it, click “Finish” again for the new total\.$/);
+  await page.click("#lines li:first-child [data-act=plus]");
+  assert.match(await text(page, "#don-note"), /and changed afterward\. Click “Finish” for the new total\.$/);
+  await page.rest();
+  await page.click("#lines li:first-child [data-act=minus]");
+  assert.equal(await total(page), sum);
+  assert.match(await text(page, "#don-note"), new RegExp("^This donation was finished today at \\d+:\\d\\d [AP]M\\. Its total is \\" + sum + " again\\. Click “Finish” when you are done\\.$"));
+  await page.reload();                                           // the window closed and opened again: the same line
+  await page.click("#resume-btn");
+  assert.match(await text(page, "#don-note"), new RegExp("Its total is \\" + sum + " again\\. Click “Finish” when you are done\\.$"));
+  await page.click("#finish-btn");
+  assert.equal(await text(page, "#finish-title"), "Last donation");
+  assert.equal(await text(page, "#finish-total"), sum);
+  assert.match(await text(page, "#finish-record"), /^This donation was finished earlier\./);
+  await ctx.close();
+});
+
+for (const [w, h, zoom, adds] of [[683, 315, "200%", [["peanut", 25], ["tuna", 25], ["cereal", 25], ["milk", 25], ["rice", 13]]], [512, 288, "200% in a 1024 x 576 window", [["peanut", 4], ["tuna", 6], ["cereal", 3]]], [455, 210, "300%", [["peanut", 4], ["tuna", 6], ["cereal", 3]]]]) {
+  await check(zoom + ": the total and Finish stay on one line, and the first product is in the window while a name is typed", async () => {
+    const { ctx, page } = await fresh({ viewport: { width: w, height: h } });
+    await page.click("#start-btn");
+    for (const [name, qty] of adds) { await add(page, name, qty); if (qty > 25) await yes(page); }
+    await page.fill("#q", "");
+    const bar = () => page.evaluate(() => {
+      const r = (id) => document.getElementById(id).getBoundingClientRect(), b = r("total-bar"), a = r("running-total"), f = r("finish-btn");
+      return { height: Math.round(b.height), oneLine: f.top < a.bottom && f.bottom > a.top, inside: f.right <= b.right + 0.5 && a.left >= b.left - 0.5 };
+    });
+    let m = await bar();
+    assert.ok(m.oneLine && m.inside && m.height <= 80, "the bar with " + (await total(page)) + ", " + (await text(page, "#running-count")) + ": " + JSON.stringify(m));
+    assert.equal(await sideways(page), 0, "nothing sticks out sideways");
+    for (const ch of "pea") await page.keyboard.type(ch);
+    const look = () => page.evaluate(() => {
+      const bar = document.getElementById("total-bar"), cover = getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().bottom : 0;
+      const q = document.getElementById("q").getBoundingClientRect(), row = document.querySelector("#results .result"), r = row.getBoundingClientRect(), pad = parseFloat(getComputedStyle(row).paddingBottom);
+      return { y: Math.round(window.scrollY), box: q.top >= cover - 0.5 && q.bottom <= window.innerHeight, text: r.top >= q.bottom && r.bottom - pad <= window.innerHeight + 0.5, row: [Math.round(r.top), Math.round(r.bottom)], view: window.innerHeight };
+    });
+    m = await look();
+    assert.ok(m.box, "the box is in the window, not under the total bar: " + JSON.stringify(m));
+    assert.ok(m.text, "the first product’s name and price are in the window: " + JSON.stringify(m));
+    const at = m.y;
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
+    m = await look();
+    assert.ok(m.box, "after ↓: the box is still in the window: " + JSON.stringify(m));
+    if (w > 500) assert.equal(m.y, at, "and the page stays where the typing put it");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(() => Math.round(window.scrollY)) <= at, true);
+    await ctx.close();
+  });
+}
+
+await check("125%: a double-click on a row’s “Change” leaves the keyboard in “Description”, also where another box of the form comes up under the pointer", async () => {
+  const { ctx, page } = await fresh({ viewport: { width: 1093, height: 504 } });
+  await signIn(page);
+  let tried = 0;
+  for (let n = 1; n <= 12 && tried < 3; n++) {
+    const sel = "#admin-table tbody tr:nth-child(" + n + ") [data-act=edit]";
+    await page.locator(sel).scrollIntoViewIfNeeded();
+    const b = await page.locator(sel).boundingBox();
+    await page.click(sel);
+    const boxes = [];
+    for (const id of ["#e-price", "#e-store", "#e-also"]) boxes.push(await page.locator(id).boundingBox());
+    await page.keyboard.press("Escape");
+    await page.rest();
+    const o = boxes.find((o) => o && Math.max(b.x, o.x) + 6 < Math.min(b.x + b.width, o.x + o.width) && Math.max(b.y, o.y) + 6 < Math.min(b.y + b.height, o.y + o.height));
+    if (!o) continue;
+    tried++;
+    const name = await page.locator("#admin-table tbody tr:nth-child(" + n + ") td:first-child").innerText();
+    await page.mouse.dblclick(Math.max(b.x, o.x) + 6, Math.max(b.y, o.y) + 6);
+    assert.equal(await focusId(page), "e-name", "row " + n);
+    await page.keyboard.press("Escape");
+    assert.equal(await visible(page, "#edit"), false);
+    assert.equal(await page.locator("#admin-table tbody tr:nth-child(" + n + ") td:first-child").innerText(), name, "nothing was changed");
+    await page.rest();
+  }
+  assert.ok(tried > 0, "a row whose “Change” lies over a later box of the form was found");
+  await ctx.close();
+});
 
 await check("the page is closed to the outside: its own rules allow no network, images or forms; nothing was requested; no errors", async () => {
   const html = readFileSync(file, "utf8");

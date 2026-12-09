@@ -4,7 +4,8 @@
 }
 * { box-sizing: border-box; }
 /* Nothing on a screen is smaller than this: 1rem is the smallest text size used anywhere below. */
-html { font-size: 20px; }
+/* The page keeps its width whether or not it has a scrollbar: nothing shifts sideways when one comes or goes. */
+html { font-size: 20px; scrollbar-gutter: stable; }
 body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.35; overflow-wrap: break-word; }
 h1 { font-size: 1.9rem; margin: 0 0 .4rem; }
 h2 { font-size: 1.35rem; margin: 0 0 .5rem; }
@@ -19,6 +20,7 @@ p { margin: .45rem 0; }
 .warning { margin: 0; padding: .5rem 1rem; background: var(--amber); border-bottom: 2px solid var(--amber-line); font-weight: 600; }
 .warning span { display: block; }
 
+/* Little under the page's last panel: the product list reaches down to it (fitResults in ui.js), and every pixel here is one less of list. */
 main { max-width: 1500px; margin: 0 auto; padding: .6rem 1rem 1.2rem; }
 .screen.center { max-width: 820px; margin: 0 auto; text-align: center; padding-top: .8rem; }
 .lead { font-size: 1.15rem; }
@@ -71,8 +73,34 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 .total-label { font-weight: 700; font-size: 1.1rem; }
 .total-amount { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .bar #finish-btn { margin-left: auto; }
+/* A narrow window (a zoomed page): the total and Finish stay on one line, so the bar does not take a third of the window
+   as soon as the total has three digits. The words beside the amount give way (they take two lines), the amount never does. */
+@media (max-width: 700px) {
+  .bar { flex-wrap: nowrap; gap: .4rem .6rem; }
+  .total-label, .total-count { line-height: 1.15; }
+  .total-amount { white-space: nowrap; }
+  .bar #finish-btn { flex: none; }
+}
+/* Narrower still (300%): "Running total" stands above the amount, the count beside them, Finish at the right, all a little smaller. */
+@media (max-width: 600px) {
+  .bar { display: grid; grid-template-columns: auto auto minmax(min-content, 1fr); gap: 0 .6rem; padding: .3rem .6rem; }
+  .total-label { grid-column: 1; grid-row: 1; font-size: 1rem; }
+  .total-amount { grid-column: 1; grid-row: 2; font-size: 1.8rem; }
+  .total-count { grid-column: 2; grid-row: 1 / 3; width: min-content; }
+  .bar #finish-btn { grid-column: 3; grid-row: 1 / 3; justify-self: end; font-size: 1.1rem; padding: .5rem .8rem; }
+}
+/* The narrowest windows: the count goes under the amount, so nothing sticks out sideways. */
+@media (max-width: 420px) {
+  .bar { grid-template-columns: auto minmax(min-content, 1fr); }
+  .total-count { grid-column: 1; grid-row: 3; width: auto; }
+  .bar #finish-btn { grid-column: 2; grid-row: 1 / 4; }
+}
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .col { background: var(--card); border: 1px solid var(--line); border-radius: .8rem; padding: .8rem; min-width: 0; }
+/* Little lies under the list of products (14 px to the window's edge): the list keeps its height, and the page is no longer than the window. */
+#s-donation { margin-bottom: -.85rem; }
+.col.lookup { padding-bottom: .3rem; }
+#pick { padding-bottom: .5rem; }
 @media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 /* A window this short (a page zoomed to 300%) would be more than half total bar: there the bar scrolls with the page. */
 @media (max-height: 240px) { .bar { position: static; } }

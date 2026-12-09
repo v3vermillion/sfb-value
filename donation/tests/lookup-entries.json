@@ -503,5 +503,15 @@
  {"set": "review4", "kind": "dictation", "typed": "Chicken/Noodle", "expected": ["Soup - (Chicken/-or-Tomato) Large"]},
  {"set": "review4", "kind": "misspelling", "typed": "chiken-noodle", "expected": ["Soup - (Chicken/-or-Tomato) Large"]},
  {"set": "review4", "kind": "synonym", "typed": "chickpea noodles", "expected": ["Pasta 16 oz", "Pasta 32 oz", "Beans - misc - 15 oz"]},
- {"set": "review4", "kind": "synonym", "typed": "chickpea noodle soup", "expected": ["Beans - misc - 15 oz", "Soup - (Broth-based) 32 oz carton"]}
+ {"set": "review4", "kind": "synonym", "typed": "chickpea noodle soup", "expected": ["Beans - misc - 15 oz", "Soup - (Broth-based) 32 oz carton"]},
+ {"set": "review5", "kind": "misspelling", "typed": "crem of mushroom", "expected": ["Soup - Cream - 10.75 oz can", "Soup - (Cream-based) 10.75 oz can"]},
+ {"set": "review5", "kind": "misspelling", "typed": "crem of chicken", "expected": ["Soup - Cream - 10.75 oz can", "Soup - (Cream-based) 10.75 oz can"]},
+ {"set": "review5", "kind": "misspelling", "typed": "crem of celery", "expected": ["Soup - Cream - 10.75 oz can", "Soup - (Cream-based) 10.75 oz can"]},
+ {"set": "review5", "kind": "misspelling", "typed": "crem of mushroo", "expected": ["Soup - Cream - 10.75 oz can", "Soup - (Cream-based) 10.75 oz can"]},
+ {"set": "review5", "kind": "misspelling", "typed": "shave crem", "expected": ["Shaving Cream"]},
+ {"set": "review5", "kind": "misspelling", "typed": "crem shave", "expected": ["Shaving Cream"]},
+ {"set": "review5", "kind": "synonym", "typed": "snacks extra large", "expected": ["Snacks Xlarge"]},
+ {"set": "shift5", "kind": "synonym", "typed": "dish washer soap", "expected": ["Dishwasher Detergent"]},
+ {"set": "shift5", "kind": "synonym", "typed": "dish-washer soap", "expected": ["Dishwasher Detergent"]},
+ {"set": "shift5", "kind": "synonym", "typed": "dish washer pods", "expected": ["Dishwasher Detergent"]}
 ]

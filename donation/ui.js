@@ -35,9 +35,14 @@
   let seen = null;             // what storage held when this window last read or wrote it (see reread)
   const failed = new Set();    // what could not be saved: a key, or "all" when the browser saves nothing
   /** key: the value that could not be written; none when nothing can be. The warning says which. */
-  /** "donation" or "list" when only that part could not be saved, otherwise "all". */
+  /**
+   * "donation" or "list" when only that part could not be saved, "undo" when only the list kept for the one Undo of a
+   * replaced list could not be (the list itself is saved), otherwise "all". Beside another part the Undo copy is the
+   * lesser loss: the warning names the other part.
+   */
   function failedPart() {
-    const kinds = new Set(Array.from(failed, (k) => (k === "all" ? "all" : /donation|last/.test(k) ? "donation" : "list")));
+    const kinds = new Set(Array.from(failed, (k) => (k === "all" ? "all" : /donation|last/.test(k) ? "donation" : k === KEY.before ? "undo" : "list")));
+    if (kinds.size > 1) kinds.delete("undo");
     return kinds.size === 1 ? Array.from(kinds)[0] : "all";
   }
   function storageFailed(key) {
@@ -49,10 +54,19 @@
     const part = failedPart();
     warn("storage", part === "donation" ? "This browser could not save the donation. It will be lost when this window is closed. Write down its total, then tell an administrator."
       : part === "list" ? "This browser could not save the last change to the price list or its password. It will be lost when this window is closed. Save a backup copy, then tell an administrator."
+      : part === "undo" ? "This browser could not save the previous list. “Undo” works only until this window is closed. The price list itself is saved."
       : "This browser is not saving anything. The donation and any changes to the price list will be lost when this window is closed. Tell an administrator.");
   }
-  /** The value was written after all: its part of the warning no longer holds. */
-  function storageWorked(key) { if (!failed.delete(key)) return; if (failed.size) warnStorage(); else { storageOk = true; unwarn("storage"); } }
+  /**
+   * The value was written (wrote) or removed after all: its part of the warning no longer holds. A value that was
+   * written also shows that the browser is saving again, where at the start it saved nothing: from then on the warning
+   * names only what could not be written since.
+   */
+  function storageWorked(key, wrote) {
+    const one = failed.delete(key), all = wrote && failed.delete("all");
+    if (!one && !all) return;
+    if (failed.size) warnStorage(); else { storageOk = true; unwarn("storage"); }
+  }
   function rawGet(key) {
     if (!unsaved.has(key)) { try { return localStorage.getItem(key); } catch (e) { storageFailed(); } }
     return key in memory ? memory[key] : null;
@@ -64,13 +78,13 @@
   }
   function save(key, value) {
     const text = JSON.stringify(value);
-    try { localStorage.setItem(key, text); unsaved.delete(key); delete memory[key]; storageWorked(key); mirror(key, text); }
+    try { localStorage.setItem(key, text); unsaved.delete(key); delete memory[key]; storageWorked(key, true); mirror(key, text); }
     catch (e) { memory[key] = text; unsaved.add(key); storageFailed(key); }
     if (key === KEY.list) unwarn("damaged");        // a list was written: the message about the unreadable one no longer holds
     remember();
   }
   function drop(key) {
-    try { localStorage.removeItem(key); unsaved.delete(key); delete memory[key]; storageWorked(key); mirror(key, null); }
+    try { localStorage.removeItem(key); unsaved.delete(key); delete memory[key]; storageWorked(key, false); mirror(key, null); }
     catch (e) { delete memory[key]; unsaved.add(key); storageFailed(key); }
     remember();
   }
@@ -221,6 +235,7 @@
   let homeNote = "";
   let moved = "";              // said on the donation screen until the volunteer acts: another window started a new donation
   const CHANGED = "This donation was changed in another window. Its total is no longer on this screen.";
+  const STARTED = "A new donation was started in another window.";
   let current = "home";
 
   // Under way: it has products, or it was finished, opened again and emptied (its first total may be in the log).
@@ -236,7 +251,12 @@
   /** An edit of the list (add, change, delete). The one-step "Undo" of a replaced list ends here. */
   function saveList() { list.changed = today(); list.stamp = nowISO(); list.dirty = true; save(KEY.list, list); listStored = true; drop(KEY.before); }
   /** The whole list is about to be replaced (a backup copy loaded, the starting list put back): what it was is kept for one Undo. */
-  function keepBefore(how) { save(KEY.before, { items: list.items, changed: list.changed, stamp: list.stamp, nextId: list.nextId, backup: list.backup, dirty: list.dirty, how, at: nowISO() }); }
+  function keepBefore(how) {
+    save(KEY.before, { items: list.items, changed: list.changed, stamp: list.stamp, nextId: list.nextId, backup: list.backup, dirty: list.dirty, how, at: nowISO() });
+    // Not written (it stays in this window for the one Undo): a copy kept from an earlier replacement must not stand in
+    // for it once this window is closed, as an Undo that would put back an older list.
+    if (unsaved.has(KEY.before)) { try { localStorage.removeItem(KEY.before); mirror(KEY.before, null); } catch (e) { /* nothing can be removed either */ } }
+  }
   const readBefore = () => C.readList(load(KEY.before), original.items);
 
   // ---- screens ----
@@ -297,12 +317,16 @@
       const b = e.target.closest("button,label"), was = lastClick;
       const step = b && b.matches('[data-act="plus"],[data-act="minus"]') ? b.getAttribute("data-act") + b.getAttribute("data-key") : "";
       const near = was && e.timeStamp - was.t < 800 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15;
-      if (b && (e.detail >= 2 || near) && !(step && was && was.step === step)) {
+      const box = e.target.closest("input,textarea,select");
+      // A box that the first click, on a button, put under the pointer: its press was not taken (mousedown below), and
+      // it is not a new click either, so a third press is not taken as well.
+      if (!b && box && (e.detail >= 2 || near) && was && was.order && was.box !== box) { /* nothing */ }
+      else if (b && (e.detail >= 2 || near) && !(step && was && was.step === step)) {
         e.preventDefault(); e.stopPropagation();
         // the row or the line's button came up under the pointer: Enter must not choose it or press it
         if (current === "donation" && (b.classList.contains("result") || b.closest("#lines"))) focusBox();
       }
-      else lastClick = { t: e.timeStamp, x: e.clientX, y: e.clientY, step };
+      else lastClick = { t: e.timeStamp, x: e.clientX, y: e.clientY, step, order: Boolean(b), box };
     }
     // a click beside the controls takes the cursor out of the box: the keys the screen asks for would go nowhere
     if (current === "donation" && !document.querySelector("dialog[open]") && !e.target.closest("input,button,label")) focusBox();
@@ -310,11 +334,13 @@
   // The press itself (mousedown) of such a second click would still take the keyboard: to the button that came up under
   // the pointer (Enter would then press it), or to nothing at all where a box has just opened or a question has just
   // closed (what is typed next would be lost), and it would select the word under it. In a text box it is left alone:
-  // there a double-click selects a word.
+  // there a double-click selects a word. Not so in a box that the first click, on a button, has only just put under the
+  // pointer ("Change password" on a zoomed page): the keyboard stays in the box the button gave it to.
   document.addEventListener("mousedown", (e) => {
-    if (e.button !== 0 || !e.target.closest || e.target.closest("input,textarea,select")) return;
-    const was = lastClick;
-    if (e.detail >= 2 || (was && e.timeStamp - was.t < 800 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15)) e.preventDefault();
+    if (e.button !== 0 || !e.target.closest) return;
+    const was = lastClick, box = e.target.closest("input,textarea,select");
+    const second = e.detail >= 2 || (was && e.timeStamp - was.t < 800 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15);
+    if (second && !(box && was && (was.box === box || !was.order))) e.preventDefault();
   }, true);
   // A key held down repeats; a repeated Enter is never an order either.
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.repeat) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -383,7 +409,7 @@
     // A donation that was started and left empty is not one, on the Home screen or on its own: it is closed.
     if (inProgress()) { viewLast = true; shownAgain = true; show("finish"); return; }
     don = last; last = null;                                   // nothing is under way: the last one is the current one again
-    saveDon(); drop(KEY.last);                                 // in this order: at no moment is it in neither place (another window, a power cut)
+    saveDon(); if (!unsaved.has(KEY.donation)) drop(KEY.last); // in this order, and only once it is written: at no moment is it in neither place (another window, a power cut, a browser that cannot save)
     undo = null; say("");                                      // an Undo left from the donation that was on screen is not this one's
     viewLast = false; shownAgain = true;
     show("finish");
@@ -416,10 +442,26 @@
   }
   const narrow = window.matchMedia("(max-width: 1000px)");       // the two columns become one (style.css)
   let heldAt = 0;                    // where the page is kept while a name is typed (hold); 0: at its top
-  function fitResults() {            // the list ends at the bottom of the window, so the page itself does not have to scroll to read it
+  let shortened = false;             // the list was cut at the window's edge for the arrow keys (moveActive)
+  /** What lies under the list: the bottom of its column, and of the page under the donation screen. */
+  function underList() {
+    const sec = $("s-donation"), col = getComputedStyle($("results").closest(".col"));
+    const under = parseFloat(col.paddingBottom) + parseFloat(col.borderBottomWidth) + parseFloat(getComputedStyle(sec).marginBottom) + parseFloat(getComputedStyle(sec.parentNode).paddingBottom);
+    return under > 0 ? Math.ceil(under) : 14;
+  }
+  /**
+   * The list, with what lies under it, ends at the bottom of the window: the page itself does not have to scroll to
+   * read it, and the list alone never makes the page longer than the window (a scrollbar of the page would come and
+   * go with every name typed). A window too short for 220 px of list (a zoomed page) lets the list go on under its
+   * edge: there the wheel, at the list's end, moves the page on.
+   */
+  function fitResults() {
     const box = $("results");
     if ($("s-donation").hidden || $("find").hidden) return;
-    box.style.maxHeight = Math.max(220, window.innerHeight - (box.getBoundingClientRect().top + window.scrollY - heldAt) - 14) + "px";
+    const room = window.innerHeight - (box.getBoundingClientRect().top + window.scrollY - heldAt) - underList();
+    box.style.maxHeight = Math.max(220, room) + "px";
+    box.style.overscrollBehavior = room < 220 ? "auto" : "";
+    shortened = false;
   }
   function renderResults() {
     const box = $("results"), typed = $("q").value, said = typed.trim().replace(/\s+/g, " ");
@@ -476,8 +518,36 @@
     if (!shown.length) return;
     active = active < 0 ? (step > 0 ? 0 : shown.length - 1) : (active + step + shown.length) % shown.length;
     markActive();
-    const a = $("results").querySelector(".active");
-    if (a && a.scrollIntoView) a.scrollIntoView({ block: "nearest" });
+    // The list scrolls, not the page: the box that has the keyboard stays where it is. The highlighted product is
+    // brought into the part of the list that is in the window (a zoomed page shows only a part of it).
+    const box = $("results"), a = box.querySelector(".active");
+    if (!a) return;
+    const view = window.innerHeight, row = a.getBoundingClientRect().height, room = () => view - box.getBoundingClientRect().top;
+    // Only a window that holds less of the list than the highlighted product (a zoomed page) moves the page on: as far
+    // as a typed name does, or as that product needs, and never further than the box that has the keyboard can go and
+    // still be whole under the total bar.
+    if (room() < row) {
+      const y = window.scrollY, most = y + Math.floor($("q").getBoundingClientRect().top - barCover() - 6);
+      const to = Math.min(most, Math.max(y + Math.ceil(row - room()), $("q-label").getBoundingClientRect().top + y - barCover() - 6));
+      if (to > y + 1) { hold(to); scrollPage(to); }
+    }
+    // A list that goes on under the window's edge ends at that edge from here on, so that its last products can be
+    // scrolled into the window too. The next letter typed gives it its height back (fitResults).
+    if (shortened || box.getBoundingClientRect().bottom > view + 0.5) {
+      fitResults();
+      if (box.getBoundingClientRect().bottom > view + 0.5 && room() >= row / 2) { box.style.maxHeight = Math.floor(room()) + "px"; shortened = true; }
+    }
+    if (active === 0) box.scrollTop = 0;                       // back at the first product: with what is said above it
+    const b = box.getBoundingClientRect(), top = Math.max(b.top, barCover()), bottom = Math.min(b.bottom, view);
+    let r = a.getBoundingClientRect();
+    // by whole pixels (a list scrolls by whole pixels in some browsers): the row never ends half a pixel under the edge
+    if (bottom - top >= 1) {
+      if (r.top < top) box.scrollTop -= Math.ceil(top - r.top);
+      else if (r.bottom > bottom) box.scrollTop += Math.max(0, Math.min(Math.ceil(r.bottom - bottom), Math.floor(r.top - top)));    // a row taller than that part: its top is shown
+      r = a.getBoundingClientRect();
+    }
+    // a page the volunteer scrolled until the list's first products lie under the total bar: it moves back for them
+    if (r.top < barCover() - 0.5) window.scrollBy(0, -Math.ceil(barCover() - r.top));
   }
   function showHave() {
     const have = picked && don ? C.findLine(don.lines, picked) : null;
@@ -556,13 +626,22 @@
    */
   function seeList() {
     if (!$("q").value) { seeBox(); return; }      // emptied (Backspace): as after Escape, also where the whole list is beside the box
-    const y = window.scrollY, rows = $("results").querySelectorAll(".result");
-    const roomy = rows.length > 0 && $("results").getBoundingClientRect().top + y + 3 * rows[0].getBoundingClientRect().height <= window.innerHeight;
+    const y = window.scrollY, rows = $("results").querySelectorAll(".result"), top = $("results").getBoundingClientRect().top + y;
+    const roomy = rows.length > 0 && top + 3 * rows[0].getBoundingClientRect().height <= window.innerHeight;
     const mark = rows[Math.min(roomy ? 1 : 2, rows.length - 1)] || $("results").lastElementChild;
     const under = $("q-label").getBoundingClientRect().top + y - barCover() - 6;
-    if (mark && mark.getBoundingClientRect().bottom + y > window.innerHeight) { hold(under); scrollPage(under); return; }
+    // In view from the top of the page: above the window's edge, and above the list's own (the list scrolls inside it).
+    const edge = Math.min(window.innerHeight, top + Math.max(220, window.innerHeight - top - underList()));
+    // The furthest the page goes for an entry: the box itself under the total bar (its label gives way). It goes there
+    // only where not even the first product would otherwise be whole in the window (300%, or 200% in a small window).
+    const most = $("q").getBoundingClientRect().top + y - barCover() - 6, held = y > under + 1 && y <= most + 1;
+    if (mark && mark.getBoundingClientRect().bottom + y > edge + 0.5) {
+      const to = rows.length > 0 && rows[0].getBoundingClientRect().bottom + y - under > window.innerHeight + 0.5 ? most : under;
+      if (!(held && to < y)) { hold(to); scrollPage(to); }     // for the same entry the page does not go back up as the list changes
+      return;
+    }
     // They fit from the top of the page. A page already moved for this entry stays where it is: it does not jump back as the list gets shorter.
-    if ($("q").value && y > 0 && y <= under + 1) return;
+    if ($("q").value && y > 0 && y <= most + 1) return;
     seeBox();
   }
   function useFix(text) {
@@ -581,7 +660,7 @@
       if (e.repeat) return;
       if (active >= 0 && shown[active]) pick(shown[active]);
       else if (onlyFix) useFix(onlyFix);       // a correction is put in the box; it never chooses an item by itself
-      else if (shown.length) { $("q-help").classList.add("nudge"); fitResults(); }   // several products: Enter does not choose for the volunteer
+      else if (shown.length) { $("q-help").classList.add("nudge"); fitResults(); seeList(); }   // several products: Enter does not choose for the volunteer (the line under the box grows, the list lies lower)
     }
     else if (e.key === "Escape" && $("q").value) { e.preventDefault(); backToSearch(false); }
   });
@@ -625,6 +704,8 @@
   /** The line under the total bar while the donation on screen is one that was finished (and perhaps changed since). */
   function renderOpened() {
     const box = $("don-note"), text = !don ? "" : don.finished ? "This donation was finished " + when(don.finished) + ". Its total was " + C.formatMoney(C.donationTotal(don.lines)) + ". If you change it, click “Finish” again for the new total."
+      // changed and changed back (a + and a −): the total is the recorded one again, and "Finish" shows no new total
+      : don.was && don.was.cents === C.donationTotal(don.lines) ? "This donation was finished " + when(don.was.finished) + ". Its total is " + C.formatMoney(don.was.cents) + " again. Click “Finish” when you are done."
       : don.was ? "This donation was finished " + when(don.was.finished) + " with a total of " + C.formatMoney(don.was.cents) + " and changed afterward. Click “Finish” for the new total." : "";
     box.hidden = !text;
     box.textContent = text;
@@ -741,11 +822,15 @@
   });
   $("lines").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); seeBox(); focusBox(); } });
   /** An item was chosen but never added: leaving the step is asked about. True when it is fine to go on. */
-  function pendingOk(verb) {
-    if (!picked || current !== "donation") return Promise.resolve(true);
+  let pending = false;               // "Finish without …?" or "Leave without …?" is open
+  async function pendingOk(verb) {
+    if (!picked || current !== "donation") return true;
     const typed = $("qty").value.trim();
-    return ask({ title: verb + " without “" + picked.name + "”?", text: "This product was chosen but not added to the donation. " + (typed ? "The quantity “" + typed + "” was typed, but “Add” was not clicked." : "No quantity was typed."),
+    pending = true;
+    const ok = await ask({ title: verb + " without “" + picked.name + "”?", text: "This product was chosen but not added to the donation. " + (typed ? "The quantity “" + typed + "” was typed, but “Add” was not clicked." : "No quantity was typed."),
       yes: "Yes, " + verb.toLowerCase() + " without it", no: "No, go back to it" });
+    pending = false;
+    return ok;
   }
   $("cancel-btn").addEventListener("click", async (e) => {
     if (!don) { show("home"); return; }
@@ -814,7 +899,7 @@
     // The last donation with nothing under way (a donation another window started and left empty is not): it can still be
     // changed, as "Show it again" would offer it. The screen is the one that follows "Finish".
     const open = viewLast && !inProgress() && !(don && don.finished);
-    $("finish-note").hidden = !finishNote || open;
+    $("finish-note").hidden = !finishNote || (open && finishNote === STARTED);    // a product chosen here and not added is still said
     $("finish-note").textContent = finishNote;
     $("finish-total").textContent = C.formatMoney(C.donationTotal(d.lines));
     $("finish-count").textContent = items(C.donationCount(d.lines));
@@ -837,7 +922,7 @@
     if (viewLast) {
       if (inProgress() || (don && don.finished) || !last) { viewLast = false; show(inProgress() ? "donation" : "home"); return; }
       don = last; last = null;                                 // nothing is under way: the last one is the current one again (as in showLast)
-      saveDon(); drop(KEY.last);
+      saveDon(); if (!unsaved.has(KEY.donation)) drop(KEY.last);
       viewLast = false;
     }
     if (!don) { show("home"); return; }
@@ -891,8 +976,9 @@
     const lines = [
       "Browser: " + browser + ".",
       // the same parts as the warning at the top: an administrator reads here whether the price changes have to be entered again
-      "Saving on this computer: " + (storageOk ? "working." : failedPart() === "donation" ? "not working for the donation. It will be lost when this window is closed. Saving the price list is working."
-        : failedPart() === "list" ? "not working for the last change to the price list or its password. It will be lost when this window is closed. Saving donations is working."
+      "Saving on this computer: " + (storageOk ? "working." : failedPart() === "donation" ? "not working for the donation. It will be lost when this window is closed. No change to the price list has failed to save."
+        : failedPart() === "list" ? "not working for the last change to the price list or its password. It will be lost when this window is closed. No donation has failed to save."
+        : failedPart() === "undo" ? "not working for the previous list. “Undo” works only until this window is closed."
         : "not working. Nothing is kept when this window is closed."),
       "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the starting list. No changes to it are saved on this computer."),
       "Last backup copy: " + (list.backup ? new Date(list.backup).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) + (list.dirty ? ". The list has changed since then." : ".") : "never."),
@@ -1008,7 +1094,8 @@
   /** The line above the list. bad: something could not be done. */
   function said(text, bad) { const box = $("admin-status"); box.textContent = text; box.className = bad ? "error" : "added"; }
   /** The browser could not write that value just now (the red warning at the top says so): the line here never says "Saved". */
-  const notSaved = (key) => failed.has(key) || failed.has("all");
+  const NO_UNDO = " This browser could not save the previous list, so “Undo” works only until this window is closed.";
+  const notSaved = (key) => unsaved.has(key);
   const ONLY_HERE = " in this window only. This browser could not save it.";
   $("admin-q").addEventListener("input", renderAdmin);
 
@@ -1178,7 +1265,7 @@
       $("admin-q").value = "";
       renderAdmin();
       said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + "." + (safety ? " A backup copy of the previous list is in the Downloads folder." : "") + " If this is the wrong copy, click “Undo” below."
-        + (notSaved(KEY.list) ? " This browser could not save the loaded list. It is in this window only." : ""), notSaved(KEY.list));
+        + (notSaved(KEY.list) ? " This browser could not save the loaded list. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
       $("admin-q").focus({ preventScroll: true });           // as after Undo and the starting list: the next thing typed looks an item up
     };
     reader.onerror = () => said("That file could not be read.", true);
@@ -1201,7 +1288,7 @@
     save(KEY.list, list); listStored = true;
     $("admin-q").value = "";
     renderAdmin();
-    said("The starting list is back. A backup copy of the previous list is in the Downloads folder." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : ""), notSaved(KEY.list));
+    said("The starting list is back. A backup copy of the previous list is in the Downloads folder." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
     window.scrollTo(0, 0);                                     // the link is under the last row: show the line above and the Undo beside it
     $("admin-q").focus({ preventScroll: true });
   });
@@ -1273,7 +1360,11 @@
     save(KEY.auth, C.makeAuth($("p-new").value, newSalt(), nowISO()));
     $("pwd").close();
     renderAdmin();
-    if (notSaved(KEY.auth)) said("The password was changed in this window only. This browser could not save it. After this window is closed, the earlier password applies.", true);
+    if (notSaved(KEY.auth)) {
+      let kept = null;                                          // what the browser holds: the password that applies once this window is closed
+      try { kept = localStorage.getItem(KEY.auth); } catch (err) { /* nothing is held */ }
+      said("The password was changed in this window only. This browser could not save it. After this window is closed, " + (kept ? "the earlier password applies." : "no password is set. The next person who opens the price list chooses one."), true);
+    }
     else said("The password was changed.");
   });
 
@@ -1303,6 +1394,7 @@
   function reread() {
     const now = stored();
     if (now === seen) return;
+    const from = current;
     const looking = current === "donation" && don && (don.finished || don.was) ? don.started : "";   // a finished donation, opened here for changes (and perhaps changed)
     const lookedAt = looking ? don.finished || don.was.finished : "";                   // when it was finished, as this window knows it
     const mine = don && (!don.finished || looking) ? don.started : "";                  // the donation this window was working on
@@ -1352,12 +1444,12 @@
       if (onShow && idOf(don) === onShow) {
         // it is the current donation (again): finished, its total stays; changed in another window, it is in progress
         viewLast = false;
-        if (don.finished) { if (wasLast) finishNote = ""; renderFinish(); }
+        if (don.finished) { if (wasLast && finishNote === STARTED) finishNote = ""; renderFinish(); }
         else { show("donation"); moved = CHANGED; say(moved); }
       }
       else if (onShow && idOf(last) === onShow) {
         // it is the last donation (now): the total stays, for whoever is copying it into the log
-        if (!wasLast) finishNote = "A new donation was started in another window.";
+        if (!wasLast && !finishNote) finishNote = STARTED;     // never in place of the note about a product that was not added
         viewLast = true;
         renderFinish();
       }
@@ -1370,8 +1462,17 @@
         renderHome();
       }
     } else if (current === "admin") { said(""); renderAdmin(); }   // what the line said (“click Undo below”) may no longer hold
-    if (adding && (!picked || current !== "donation")) answer(false);   // "Is 30 correct?" for a product that is no longer chosen
-    else if (current === "login") { if (!!load(KEY.auth) === !$("pw2-wrap").hidden) renderLogin(); }
+    // A question asked on the donation screen goes with what it was about, answered "No": one about the chosen product
+    // ("Is 30 correct?", "Finish without …?", "Leave without …?") when that product is no longer chosen, and any of them
+    // ("Erase all entries?", "End this donation?") when this window is no longer on the donation. The screen says why.
+    if ($("ask").open && from === "donation" && (current !== "donation" || ((adding || pending) && !picked))) {
+      answer(false);
+      // The question had the keyboard: it goes where the screen puts it. Twice: with the other window in front, Firefox
+      // only takes the keyboard out of the closed question at the first call.
+      const to = current === "finish" ? $("finish-title") : current === "donation" ? $(picked ? "qty" : "q") : null;
+      if (to) { to.focus({ preventScroll: true }); if (document.activeElement !== to) to.focus({ preventScroll: true }); }
+    }
+    if (current === "login") { if (!!load(KEY.auth) === !$("pw2-wrap").hidden) renderLogin(); }
     if (unlocked && !load(KEY.auth)) {                  // the password is gone under an open price list: it does not stay open
       closeDialogs();
       show("home");
