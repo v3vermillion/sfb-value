@@ -2,7 +2,7 @@
 # .github/workflows/donation.yml fills ./dist (index.html = ../SEFB-Donation-Inventory.html, plus sw.js and _headers
 # from this folder) and deploys it when a change to donation/ reaches main. dist/ is never committed.
 name = "sfb-value"
-compatibility_date = "2026-12-01"
+compatibility_date = "2026-11-01"
 
 [assets]
 directory = "./dist"

@@ -4,21 +4,31 @@ Built to the food bank's specification of 12/04/26 ("Donation Inventory APP") an
 look up the standard price of each donated product and keep a running total for the donation log.
 One file, `SEFB-Donation-Inventory.html`. It runs on the food bank's one PC by double-clicking it: no install, no internet.
 The same file is also served at https://sfb-value.forgetraining.workers.dev ("What to know" says what that changes).
-The Home screen shows its version (for example `Version 2.9a6cf6`); two different files never show the same one.
+The sign-in screen and the Home screen show its version (for example `Version 3.1ab269`); two different files never
+show the same one.
 
 ## Setting up the PC (once)
 1. Download `SEFB-Donation-Inventory.html` (on GitHub, open the file and click **Download raw file**), put it on the PC
    (Desktop or Documents) and keep it in that one place.
 2. Double-click it. It opens in the PC's browser (Edge or Chrome; Firefox works too). Always use the same browser
    and the same Windows sign-in: the price list is kept by that browser.
-3. The Home screen says "Setup is not finished on this computer". Click **Price list (administrators)** and
-   choose the administrator password. The notice is then gone for good; if it ever comes back, the saved list
+3. Sign in with the volunteers' username and password (the owner has them). The Home screen says "Setup is not
+   finished on this computer". Click **Price list (administrators)** and choose the administrator password. The notice is then gone for good; if it ever comes back, the saved list
    is missing (see "What to know").
 4. In the price list click **Instructions** and print them for the office: backup, forgotten password, a new version.
 5. Check that the list survives: close the browser, restart the PC, open the file. The Home screen must not show
    the setup notice. (A PC that wipes browsing data at shutdown cannot keep the list.)
 
-## Using it (volunteers, no password)
+## Signing in (everyone)
+The app opens on a sign-in screen: one username and password shared by all the volunteers (the specification: "All
+donation people will share one login/password"); administrators sign in with them too. Capitals and spaces do not
+matter in the username; capitals do in the password. Signing in lasts until the browser is closed or **Sign out** on
+the Home screen is clicked; a donation in progress is kept and offered again after the next sign-in. A new window asks
+again. Neither the username nor the password is in this repository (it is public): the file holds only a salted,
+repeated SHA-256 of the two (`SIGN_IN` in `core.js`), so another username or password needs a new version of the file
+(`makeSignIn`, with a new salt). The sign-in is a lock on a shared PC, like the administrator password.
+
+## Using it (volunteers)
 Start Donation → type the product name → choose the product → type the quantity → Add. The running total and
 Finish stay at the top. Finish shows the total to write in the donation log; Start Donation begins the next one.
 
@@ -49,7 +59,7 @@ Finish stay at the top. Finish shows the total to write in the donation log; Sta
   after the red warning at the top appeared or went away and moved the page) is not acted on, so it never presses what
   the first click put under the pointer. Only − and + can be clicked again and again.
 
-## The price list (administrators, password)
+## The price list (administrators: the sign-in, then the administrator password)
 Add, change or delete items; give an item other names ("Other names"); print the list (description and price);
 save a backup copy; load a backup copy; make an Excel copy (for reading); change the password.
 The screen locks itself after 10 minutes without use.
@@ -71,11 +81,12 @@ The screen locks itself after 10 minutes without use.
   two on the PC. Help shows which one is open ("Opened from: a file on this computer." or "a web address."). To switch,
   finish the donation in progress, click **Save a backup copy**, open the other one, click **Price list
   (administrators)**, type the password (or choose one if it asks) and click **Load a backup copy**; then remove the one
-  no longer used from the PC (the file, or the link's bookmark). The link always has the latest version: a change
-  merged into the repository reaches it once its checks pass, and the list and donations kept for the link stay.
+  no longer used from the PC (the file, or the link's bookmark). A change merged into the repository reaches the
+  link once its checks pass (if a check fails, the link keeps its version), and the list and donations kept for the
+  link stay.
 - The password keeps volunteers out of the price list. It is a lock on a shared PC, not protection against someone
   technical.
-- **If the password is forgotten:** open the file, click **Price list (administrators)**, type `#reset-password` in the
+- **If the password is forgotten:** open the file, sign in, click **Price list (administrators)**, type `#reset-password` in the
   Password box and press Enter. Click **Yes, clear it**, then choose a new password. The list is kept. The same words
   work in the browser's address bar: click in it (the whole address turns blue), press the End key or the right-arrow
   key once, type `#reset-password`, press Enter; if a search page opens instead, click the browser's Back arrow and try
@@ -100,6 +111,6 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts and the reviews found (209 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
+  shifts and the reviews found, and the volunteers' sign-in (217 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; the `donation` workflow runs it in both)

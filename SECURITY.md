@@ -5,15 +5,20 @@ owner through their GitHub profile; you will get a reply with a private channel.
 before a fix is out.
 
 **What is public.** This repository holds code and documentation only. The deploy's credentials are GitHub Actions
-secrets, never in the repository. The `data-store` branch, copied with the barcode app in October 2026, holds product
-listings and prices from a public retail API, nothing personal.
+secrets, never in the repository. The volunteers' username and password are not in it either: the file holds only a
+salted, repeated SHA-256 of the two.
 
 **What the Donation Inventory stores.** The Donation Inventory (`donation/`) keeps the price list, the donations and a
 salted, repeated SHA-256 of the administrator password in the browser's own storage on the food bank's PC. It sends
 nothing entered in it anywhere: once open, the page makes no network request (its code has none, and its content security
 policy, `default-src 'none'`, would block one), whether it is opened from the file or from
 https://sfb-value.forgetraining.workers.dev. Opened from the link, the browser fetches the page itself from Cloudflare.
-The password keeps volunteers out of the price list on a shared PC; it is not protection against someone technical.
+The volunteers' sign-in keeps others out of the app, and the administrator password keeps volunteers out of the price
+list, on a shared PC; neither is protection against someone technical (the whole app is in the one file).
 
-**The deploy.** The `donation` workflow deploys to the link only from `main`, after every check has passed; pull requests
-get a dry run without credentials.
+**The deploy.** As written, the `donation` workflow deploys to the link only from `main`, after every check has
+passed; pull requests get a dry run without credentials. The two Cloudflare secrets are repository secrets, though:
+a branch pushed to this repository whose own copy of the workflow were changed could use them (pull requests from
+forks never get them). Keep write access to the owner. Limiting the secrets to `main` takes a GitHub environment
+(Settings → Environments, deployment branch `main`, the two secrets moved into it, the workflow's deploy job given
+`environment:`), which only the owner can set up.

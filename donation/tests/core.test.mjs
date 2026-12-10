@@ -1,5 +1,5 @@
 // The rules other than the lookup (tests/lookup.test.mjs): the starting list, money, quantities, the donation,
-// the list editing, files and the password.
+// the list editing, files, the password and the volunteers' sign-in.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -228,6 +228,29 @@ test("password: SHA-256 is the standard one; only the right password opens", () 
   assert.equal(C.passwordProblem("abcd", "abcd"), "");
   assert.ok(C.passwordProblem("#reset-password", "#reset-password"), "the words that clear a forgotten password cannot be the password");
   assert.ok(C.passwordProblem("Reset Password", "Reset Password"));
+});
+
+test("volunteers' sign-in: one username (capitals and spaces do not matter) and one password (exact); only a hash is kept", () => {
+  assert.equal(C.normUser("  Test   VOLUNTEERS "), "test volunteers");
+  assert.equal(C.normUser(null), "");
+  const rec = C.makeSignIn("Test Volunteers", "Pass word 1!", "00112233445566778899aabbccddeeff");
+  assert.deepEqual(Object.keys(rec).sort(), ["hash", "rounds", "salt"]);
+  assert.ok(!JSON.stringify(rec).toLowerCase().includes("test volunteers") && !JSON.stringify(rec).includes("Pass word 1!"));
+  assert.equal(C.checkSignIn("Test Volunteers", "Pass word 1!", rec), true);
+  assert.equal(C.checkSignIn(" test  VOLUNTEERS", "Pass word 1!", rec), true, "the username's capitals and spaces do not matter");
+  assert.equal(C.checkSignIn("Test Volunteers", "pass word 1!", rec), false, "the password's capitals do");
+  assert.equal(C.checkSignIn("Test Volunteers", "Pass word 1! ", rec), false, "nor is a space added to it");
+  assert.equal(C.checkSignIn("Test Volunteer", "Pass word 1!", rec), false);
+  assert.equal(C.checkSignIn("Test VolunteersPass word 1!", "", rec), false, "the username and password cannot run together");
+  assert.equal(C.checkSignIn("", "", rec), false);
+  assert.equal(C.checkSignIn(null, undefined, rec), false);
+  assert.equal(C.checkSignIn("Test Volunteers", "Pass word 1!", null), false);
+  assert.notEqual(C.makeSignIn("Test Volunteers", "Pass word 1!", "ffeeddccbbaa99887766554433221100").hash, rec.hash, "another salt, another hash");
+  // the food bank's own: in the repository only as this record (the repository is public)
+  assert.match(C.SIGN_IN.salt, /^[0-9a-f]{32}$/);
+  assert.match(C.SIGN_IN.hash, /^[0-9a-f]{64}$/);
+  assert.equal(C.SIGN_IN.rounds, 2000);
+  for (const [u, p] of [["", ""], ["admin", "admin"], ["Test Volunteers", "Pass word 1!"], ["volunteer", "password"]]) assert.equal(C.checkSignIn(u, p, C.SIGN_IN), false, u + " / " + p);
 });
 
 test("the forgotten-password address works however it is typed", () => {

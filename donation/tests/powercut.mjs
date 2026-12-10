@@ -5,7 +5,8 @@
 // "0 ms" is 0 ms after the app's second copy (IndexedDB) holds the change: the app cannot keep a change through a cut
 // that comes before it has written it, and a kill at once after the screen changed sometimes came first.
 //   BROWSER=firefox node donation/tests/powercut.mjs
-// Not part of CI: it starts and kills real browsers.
+// The donation workflow runs it in Chromium and Firefox. Each browser starts signed in (the volunteers' sign-in, kept
+// in sessionStorage for the window, as after "Sign in"): the sign-in itself is checked in e2e.mjs.
 import { createRequire } from "node:module";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,6 +19,7 @@ const engine = pw[BROWSER];
 const file = new URL("../SEFB-Donation-Inventory.html", import.meta.url);
 const launch = BROWSER === "firefox" ? { firefoxUserPrefs: { "security.fileuri.strict_origin_policy": true } } : {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const SIGNED_IN = () => { try { sessionStorage.setItem("sfbdi.signedIn", "1"); } catch (e) { /* storage blocked */ } };
 let failed = 0;
 /** The app's IndexedDB copy of the donation holds the product (what: "add") or its erasure ("erase"). */
 const secondCopy = (page, what) => page.evaluate((what) => new Promise((done) => {
@@ -42,6 +44,7 @@ async function once(gap, what) {
   let ctx = null;
   try {
     ctx = await engine.launchPersistentContext(profile, launch);
+    await ctx.addInitScript(SIGNED_IN);
     let page = ctx.pages()[0] || (await ctx.newPage());
     await page.goto(file.href);
     await page.click("#start-btn");
@@ -63,6 +66,7 @@ async function once(gap, what) {
     await sleep(1500);
     try { await ctx.close(); } catch (e) { /* it is dead */ }
     ctx = await engine.launchPersistentContext(profile, launch);
+    await ctx.addInitScript(SIGNED_IN);
     page = ctx.pages()[0] || (await ctx.newPage());
     await page.goto(file.href);
     await sleep(1000);

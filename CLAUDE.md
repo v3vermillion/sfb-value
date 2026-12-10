@@ -12,14 +12,21 @@ Work on the barcode app belongs in sfb-barcode.
 ## Rules
 - Changes go through pull requests that the owner merges. Merging a change to donation/ deploys it to the link.
 - Proposed first, never done unilaterally: anything touching secrets or the Cloudflare account (that includes what the
-  deploy uploads or where: donation/deploy/ and the deploy job), and work outside the Donation Inventory.
+  deploy uploads or where: donation/deploy/ and the deploy job), and work outside the Donation Inventory. A pushed
+  branch's own copy of the workflow runs with the repository's Cloudflare secrets (SECURITY.md, "The deploy"), so a
+  change to the deploy job is proposed before it is pushed.
 - docs/DECISIONS.md is the source of truth; append a dated entry for every new decision, under "## Donation Inventory".
 - Never commit secrets. The deploy's `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are GitHub Actions secrets.
 - The owner works from a phone. Anything that must run goes through GitHub Actions or Cloudflare.
 - Never put names of the food bank's staff or volunteers in the repository or the app.
+- Never write the volunteers' username or password in the repository (it is public): `core.js` `SIGN_IN` holds only a
+  salted hash of the two (`makeSignIn`, new salt), and the tests use a stand-in record (docs/DECISIONS.md 2026-12-10,
+  "the volunteers' sign-in").
 
 ## The Donation Inventory
-- donation/: the food bank's own fixed price list and donation total, one file that runs on its one PC from disk;
+- donation/: the food bank's own fixed price list and donation total, one file that runs on its one PC from disk,
+  behind the volunteers' shared sign-in (sessionStorage, until the browser closes or "Sign out"; the price list also
+  needs the administrator password);
   lookup with corrections and other names (`core.js`; expectations in `tests/lookup-entries.json`), screens `ui.js`,
   `page.html`, `style.css`, starting list `items.json`, README screenshots `screens/`.
 - `node donation/build.mjs` after any source change, and commit the rebuilt `SEFB-Donation-Inventory.html` with it
@@ -43,5 +50,4 @@ Work on the barcode app belongs in sfb-barcode.
 - donation/ — sources, `build.mjs`, the built `SEFB-Donation-Inventory.html`, `tests/`, `screens/`, `deploy/`, README.md
 - .github/workflows/donation.yml — checks (unit, `--check`), browser checks (Chromium and Firefox), dry run on pull
   requests, deploy and live comparison on main
-- docs/DECISIONS.md — every decision; the barcode app's before 2026-12-05, the Donation Inventory's under "## Donation Inventory"
-- `data-store` branch — the barcode app's price data, copied in October 2026; nothing uses it
+- docs/DECISIONS.md — every decision of the Donation Inventory (the barcode app's are in sfb-barcode)

@@ -242,7 +242,7 @@ dialog h2 { margin-bottom: .3rem; }
 @media (max-width: 540px) { #finish-lines { width: calc(100% + 1rem); margin-left: 0; margin-right: -1rem; } }
 </style>
 </head>
-<body data-version="2.2ecb0a">
+<body data-version="3.1ab269">
 <header class="top no-print">
   <div class="brand">Strongsville Emergency Food Bank <span>Donation Inventory</span></div>
   <button type="button" id="home-btn" class="link" hidden>Home</button>
@@ -251,6 +251,22 @@ dialog h2 { margin-bottom: .3rem; }
 <p id="warning" class="warning no-print" role="alert" hidden></p>
 
 <main class="no-print">
+  <!-- Volunteers: sign in (every screen is behind it) -->
+  <section id="s-signin" class="screen center" hidden>
+    <h1>Donation Inventory</h1>
+    <p class="lead">Sign in with the volunteers’ username and password.</p>
+    <form id="signin-form" class="stack" novalidate>
+      <label for="si-user">Username</label>
+      <input id="si-user" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60">
+      <label for="si-pw">Password</label>
+      <input id="si-pw" type="password" autocomplete="off" maxlength="100">
+      <p id="signin-error" class="error" role="alert"></p>
+      <button type="submit" class="primary big" id="signin-submit">Sign in</button>
+    </form>
+    <p class="quiet">The administrators have the username and password.</p>
+    <p class="quiet" id="signin-version"></p>
+  </section>
+
   <!-- Home -->
   <section id="s-home" class="screen center" hidden>
     <h1>Donation Inventory</h1>
@@ -261,7 +277,7 @@ dialog h2 { margin-bottom: .3rem; }
     <button type="button" id="start-btn" class="primary huge">Start Donation</button>
     <p id="home-last" hidden><span id="home-last-text"></span> <button type="button" id="home-last-show" class="link">Show it again</button></p>
     <p class="quiet" id="home-list-info"></p>
-    <p><button type="button" id="admin-btn" class="link">Price list (administrators)</button> <button type="button" id="help-btn" class="link">Help</button></p>
+    <p><button type="button" id="admin-btn" class="link">Price list (administrators)</button> <button type="button" id="help-btn" class="link">Help</button> <button type="button" id="signout-btn" class="link">Sign out</button></p>
     <p class="quiet" id="home-version"></p>
   </section>
 
@@ -395,6 +411,8 @@ dialog h2 { margin-bottom: .3rem; }
       <h2>Where the price list is kept</h2>
       <p>The price list and every change to it are kept by the web browser on this computer only. They are not on the internet and not in the app file.</p>
       <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer breaks. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the starting list and says so on the Home screen.</p>
+      <h2>The volunteers’ sign-in</h2>
+      <p>Everyone, administrators included, first signs in with the volunteers’ username and password (not printed here). Signing in lasts until the browser is closed or someone clicks <b>Sign out</b>. If the browser offers to save the password, click <b>Never</b>. Another username or password needs a new version of the app.</p>
       <h2>Save a backup copy after every change</h2>
       <ol>
         <li>On the Price list screen, click <b>Save a backup copy</b>. The file is saved in the Downloads folder.</li>
@@ -416,7 +434,7 @@ dialog h2 { margin-bottom: .3rem; }
       <p>An item that comes in several sizes needs the same names on every size. When you add a size, copy the names from another size. Words without commas between them are read as one name, and all of them must be typed to find the item. After you click <b>Save</b>, the app shows the names as it read them.</p>
       <h2>If the password is forgotten</h2>
       <ol>
-        <li>Open the app and click <b>Price list (administrators)</b>.</li>
+        <li>Open the app, sign in, and click <b>Price list (administrators)</b>.</li>
         <li>In the Password box, type <b>#reset-password</b> and press Enter. The box shows dots, not the letters you type.</li>
         <li>Click <b>Yes, clear it</b>. The price list is kept. The next person to open the price list chooses a new password.</li>
       </ol>
@@ -460,6 +478,8 @@ dialog h2 { margin-bottom: .3rem; }
       <p>To correct a finished donation, click <b>← Change this donation</b> on its total screen. From the Home screen, click <b>Show it again</b> first. Make the correction, click <b>Finish</b>, and correct the total in the donation log. After a product is added to the next donation, the earlier donation can be corrected only in the donation log.</p>
       <p>Closing the window does not lose a donation. Open the app again and click <b>Continue the donation in progress</b>.</p>
       <p>If a product is not on the price list, ask an administrator what to do.</p>
+      <h2>Signing in</h2>
+      <p>The app asks for the volunteers’ username and password once each time the browser is opened. Capitals do not matter in the username; they do in the password. When you leave the computer, click <b>Sign out</b> on the Home screen. A donation in progress is kept.</p>
       <h2>This computer</h2>
       <p id="help-computer"></p>
     </div>
@@ -1469,6 +1489,18 @@ dialog h2 { margin-bottom: .3rem; }
     return diff === 0;
   }
 
+  // ---- the volunteers' sign-in: one username and password shared by everyone who totals donations ----
+  /** The username as it is compared: capitals and extra spaces do not matter. The password is compared exactly. */
+  function normUser(user) { return String(user == null ? "" : user).trim().replace(/\s+/g, " ").toLowerCase(); }
+  /** What is kept of a sign-in: a salted, repeated SHA-256 of the username and the password together, never either of them. */
+  function makeSignIn(user, password, salt) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(normUser(user) + "\n" + password, salt, PW_ROUNDS) }; }
+  function checkSignIn(user, password, rec) { return checkPassword(normUser(user) + "\n" + String(password == null ? "" : password), rec); }
+  /**
+   * The food bank's sign-in (the owner's of 2026-12-10). The repository is public, so only this is in it: a different
+   * username or password is a new record made with makeSignIn (a new salt), and a new version of the file.
+   */
+  const SIGN_IN = { salt: "a3d4d0eb831a826980f919fa2638b42c", rounds: PW_ROUNDS, hash: "f78cb163079fb03c80d335f38ca5b493c513382b4627b3b8971180c986f326a1" };
+
   function passwordProblem(pw, again) {
     if (String(pw).length < PW_MIN) return "Use at least " + PW_MIN + " characters.";
     if (isResetText(pw)) return "Those words are used to clear a forgotten password. Choose a different password.";
@@ -1492,6 +1524,7 @@ dialog h2 { margin-bottom: .3rem; }
     findLine, addLine, canAdd, setLineQty, removeLine, lineTotal, donationTotal, donationCount, readDonation,
     cleanAlso, validateItem, nextId, readList, toCSV, makeBackup, parseBackup, listDiff, isOlder,
     sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash, isResetText,
+    normUser, makeSignIn, checkSignIn, SIGN_IN,
   };
 });
 </script>
@@ -1778,6 +1811,9 @@ dialog h2 { margin-bottom: .3rem; }
   }
   let last = readLast();
   if (!last && don && rawGet(KEY.last) != null && C.readDonation(load(KEY.last))) drop(KEY.last);   // the window was closed, or the power went, in that moment
+  const SIGNED = "sfbdi.signedIn";      // in sessionStorage: this window has signed in (the volunteers' sign-in)
+  let signedIn = false;
+  try { signedIn = sessionStorage.getItem(SIGNED) === "1"; } catch (e) { /* not kept: sign in again */ }
   let unlocked = false;        // the administrator area; never kept past this window
   let picked = null;           // the item chosen, waiting for its quantity
   let shown = [];              // the items listed under the search box, in order
@@ -1851,11 +1887,15 @@ dialog h2 { margin-bottom: .3rem; }
   const readBefore = () => C.readList(load(KEY.before), original.items);
 
   // ---- screens ----
-  const screens = ["home", "donation", "finish", "login", "admin", "guide", "help"];
+  const screens = ["signin", "home", "donation", "finish", "login", "admin", "guide", "help"];
   function show(name) {
+    if (!signedIn) {                    // every screen is behind the volunteers' sign-in, whatever asked for it
+      if (current === "signin") return;  // already there: what is being typed stays
+      name = "signin";
+    }
     current = name;
     for (const s of screens) $("s-" + s).hidden = s !== name;
-    $("home-btn").hidden = name === "home";
+    $("home-btn").hidden = name === "home" || name === "signin";
     if (name !== "admin" && name !== "guide") unlocked = false;
     if (name !== "home") homeNote = "";
     if (name !== "donation") moved = "";
@@ -1864,6 +1904,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (name === "home") renderHome();
     if (name === "donation") { renderLines(); renderOpened(); backToSearch(false); }
     if (name === "finish") { renderFinish(); $("finish-title").focus(); }    // never a button: a stray Enter or Space must do nothing here
+    if (name === "signin") renderSignin();
     if (name === "login") renderLogin();
     if (name === "admin") { renderAdmin(); $("admin-q").focus(); }
     if (name === "guide") { facts($("guide-computer")); $("guide-back").focus(); }
@@ -1946,6 +1987,44 @@ dialog h2 { margin-bottom: .3rem; }
     const t = e.target, tag = t && t.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if (e.key === "Backspace" || (e.key.length === 1 && !(e.key === " " && tag === "BUTTON"))) focusBox();
+  });
+
+  // ---- volunteers: sign in ----
+  // One username and password shared by everyone who totals donations (the specification: "All donation people will
+  // share one login/password"); only a salted hash of them is in the file (core.js, SIGN_IN). Signing in lasts until
+  // the browser is closed (sessionStorage: each window signs in once) or "Sign out" is clicked. The price list still
+  // needs the administrator password as well.
+  function renderSignin() {
+    $("si-user").value = ""; $("si-pw").value = ""; $("signin-error").textContent = "";
+    $("signin-version").textContent = VERSION ? "Version " + VERSION : "";
+    $("si-user").focus();
+  }
+  $("signin-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (signedIn) return;
+    const user = $("si-user").value, pw = $("si-pw").value;
+    if (!user.trim() || !pw) {
+      $("signin-error").textContent = "Type the username and the password.";
+      $(user.trim() ? "si-pw" : "si-user").focus();
+      return;
+    }
+    if (!C.checkSignIn(user, pw, C.SIGN_IN)) {
+      $("signin-error").textContent = "The username or password is incorrect. Try again.";
+      $("si-pw").value = ""; $("si-pw").focus();
+      return;
+    }
+    signedIn = true;
+    try { sessionStorage.setItem(SIGNED, "1"); } catch (err) { /* this window stays signed in until it is closed */ }
+    $("si-user").value = ""; $("si-pw").value = ""; $("signin-error").textContent = "";
+    reread();
+    show("home");
+    resetAsked();                      // #reset-password at the end of the address waited for the sign-in
+  });
+  $("signout-btn").addEventListener("click", () => {
+    closeDialogs();
+    signedIn = false;
+    try { sessionStorage.removeItem(SIGNED); } catch (err) { /* nothing was kept */ }
+    show("signin");
   });
 
   // ---- home ----
@@ -2033,6 +2112,7 @@ dialog h2 { margin-bottom: .3rem; }
   $("home-last-show").addEventListener("click", showLast);
   $("don-last-show").addEventListener("click", async () => { if (await pendingOk("Leave")) showLast(); else $("qty").focus(); });
   $("home-btn").addEventListener("click", async () => {
+    if (!signedIn) return;
     if (current === "admin" || current === "guide") { leaveAdmin(); return; }
     if (current === "donation" && !(await pendingOk("Leave"))) { $("qty").focus(); return; }
     if (don && !don.finished && !don.lines.length && !don.was) { don = null; saveDon(); }   // a donation with nothing in it is not kept
@@ -3154,7 +3234,7 @@ dialog h2 { margin-bottom: .3rem; }
   // #reset-password typed in the password box, or at the end of the file's address, clears the password and keeps
   // the list (the steps are in the administrator instructions and in the README).
   function resetAsked() {
-    if (!C.isResetHash(location.hash)) return;
+    if (!C.isResetHash(location.hash) || !signedIn) return;      // before the sign-in, the words wait in the address
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }
     askReset();
   }

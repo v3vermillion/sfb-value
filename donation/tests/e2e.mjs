@@ -20,6 +20,11 @@ const money = (c) => "$" + (c / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,
 const shots = process.argv[2];
 const SIZE = { width: 1366, height: 630 };          // a 1366 x 768 screen, less the browser's own bars
 const PASSWORD = "pantry-2026";
+// Every screen is behind the volunteers' sign-in. The real username and password are not in the repository (only their
+// salted hash is, core.js SIGN_IN), so the sign-in screen is driven with these, put in place of SIGN_IN on the page.
+const TEST_USER = "Test Volunteers", TEST_PW = "Test-pass 2026!";
+/** This window has signed in, as after "Sign in" (sessionStorage); a browser that blocks storage signs in on the screen. */
+const SIGNED_IN = () => { try { sessionStorage.setItem("sfbdi.signedIn", "1"); } catch (e) { /* storage blocked */ } };
 
 const problems = [];
 function watch(p) {
@@ -42,7 +47,7 @@ function removeOnClose(ctx, profile) {
     finally { try { rmSync(profile, { recursive: true, force: true }); profiles.delete(profile); } catch (e) { /* at the end of the run */ } }
   };
 }
-/** A browser with nothing saved in it, on the app's first screen. */
+/** A browser with nothing saved in it, signed in (unless opts.signedOut), on the app's first screen. */
 async function fresh(opts = {}) {
   const profile = newProfile();
   const launch = { viewport: opts.viewport || SIZE, acceptDownloads: true };
@@ -51,6 +56,7 @@ async function fresh(opts = {}) {
   const ctx = await engine.launchPersistentContext(profile, launch);
   removeOnClose(ctx, profile);
   open.push(ctx);
+  if (!opts.signedOut) await ctx.addInitScript(SIGNED_IN);
   const page = person(ctx.pages()[0] || (await ctx.newPage()));
   watch(page);
   if (opts.clock) await page.clock.install();
@@ -120,6 +126,14 @@ async function add(page, typed, qty) {
   await page.keyboard.type(String(qty));
   await page.keyboard.press("Enter");
 }
+/** The volunteers' sign-in, typed on its screen with the stand-in username and password (TEST_USER, TEST_PW). */
+const useTestSignIn = (page) => page.evaluate(([u, p]) => { window.SFBCore.SIGN_IN = window.SFBCore.makeSignIn(u, p, "0123456789abcdef0123456789abcdef"); }, [TEST_USER, TEST_PW]);
+async function volunteerSignIn(page, user = TEST_USER, password = TEST_PW) {
+  await useTestSignIn(page);
+  await page.fill("#si-user", user);
+  await page.fill("#si-pw", password);
+  await page.click("#signin-submit");
+}
 async function signIn(page, password = PASSWORD) {
   await page.click("#admin-btn");
   await page.fill("#pw", password);
@@ -160,6 +174,122 @@ const inWindow = (page, sel) => page.evaluate((s) => {
 }, sel);
 
 // =====================================================================================================================
+// 0. The volunteers' sign-in (docs/DECISIONS.md 2026-12-10, "the volunteers' sign-in")
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh({ signedOut: true });
+  await check("sign-in: the app opens on the sign-in screen and shows nothing else", async () => {
+    assert.equal(await visible(page, "#s-signin"), true);
+    for (const s of ["home", "donation", "finish", "login", "admin", "guide", "help"]) assert.equal(await visible(page, "#s-" + s), false, s + " is hidden");
+    assert.equal(await visible(page, "#home-btn"), false, "no Home link");
+    assert.equal(await focusId(page), "si-user", "the cursor is in the Username box");
+    assert.match(await text(page, "#signin-version"), /^Version 3\.[0-9a-f]{6}$/);
+    assert.deepEqual(await smallText(page), [], "no text under 20 px");
+    assert.equal(await sideways(page), 0);
+    await shot(page, "00-signin");
+  });
+  await check("sign-in: the real username and password are only a salted hash in the file", async () => {
+    const rec = await page.evaluate(() => window.SFBCore.SIGN_IN);
+    assert.match(rec.salt, /^[0-9a-f]{32}$/);
+    assert.match(rec.hash, /^[0-9a-f]{64}$/);
+    assert.equal(rec.rounds, 2000);
+  });
+  await check("sign-in: empty boxes, a wrong password or a wrong username are refused, and nothing opens", async () => {
+    await page.click("#signin-submit");
+    assert.equal(await text(page, "#signin-error"), "Type the username and the password.");
+    assert.equal(await focusId(page), "si-user");
+    await useTestSignIn(page);
+    await page.fill("#si-user", TEST_USER);
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#signin-error"), "Type the username and the password.");
+    assert.equal(await focusId(page), "si-pw", "the empty box gets the cursor");
+    await page.keyboard.type(TEST_PW.toLowerCase());              // the password's capitals matter
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#signin-error"), "The username or password is incorrect. Try again.");
+    assert.equal(await page.inputValue("#si-pw"), "", "the password is typed again");
+    assert.equal(await page.inputValue("#si-user"), TEST_USER, "the username stays");
+    assert.equal(await focusId(page), "si-pw");
+    await page.fill("#si-user", "Test Volunteer");
+    await page.fill("#si-pw", TEST_PW);
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#signin-error"), "The username or password is incorrect. Try again.");
+    assert.equal(await visible(page, "#s-signin"), true);
+    assert.equal(await visible(page, "#s-home"), false);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("sfbdi.signedIn")), null);
+  });
+  await check("sign-in: the right username (capitals and spaces do not matter) and password open the Home screen", async () => {
+    await page.fill("#si-user", "  test   VOLUNTEERS ");
+    await page.fill("#si-pw", TEST_PW);
+    await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#s-home"), true);
+    assert.equal(await visible(page, "#s-signin"), false);
+    assert.match(await text(page, "#setup-notice"), /Setup is not finished on this computer/);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("sfbdi.signedIn")), "1");
+    const kept = await page.evaluate(() => JSON.stringify(Object.assign({}, localStorage, sessionStorage)));
+    assert.ok(!kept.includes(TEST_PW) && !kept.toLowerCase().includes("test volunteers"), "neither the username nor the password is kept");
+    assert.equal(await page.inputValue("#si-pw"), "", "the password box is emptied");
+  });
+  await check("sign-in: it lasts while the window is open (a reload); a new window asks again", async () => {
+    await page.click("#start-btn");
+    await add(page, "corn", 2);
+    await page.reload();
+    assert.equal(await visible(page, "#s-home"), true, "no sign-in after a reload");
+    assert.equal(await visible(page, "#resume-btn"), true);
+    const b = person(await ctx.newPage());
+    watch(b);
+    await b.goto(file.href);
+    assert.equal(await visible(b, "#s-signin"), true, "a new window asks for the sign-in");
+    assert.equal(await visible(b, "#s-home"), false);
+    await b.close();
+  });
+  await check("sign-out: back to the sign-in screen, also after a reload; the donation in progress is kept", async () => {
+    await page.click("#signout-btn");
+    assert.equal(await visible(page, "#s-signin"), true);
+    assert.equal(await visible(page, "#home-btn"), false);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("sfbdi.signedIn")), null);
+    assert.equal(await page.inputValue("#si-user"), "");
+    await page.reload();
+    assert.equal(await visible(page, "#s-signin"), true, "and after a reload");
+    await volunteerSignIn(page);
+    assert.equal(await visible(page, "#resume-btn"), true);
+    await page.click("#resume-btn");
+    assert.deepEqual(await lines(page), ["Corn - 15 oz can x2"]);
+  });
+  await check("sign-in: #reset-password in the address waits for the sign-in, then asks", async () => {
+    await page.click("#home-btn");
+    await signIn(page);                                            // the administrator password is chosen
+    await page.click("#admin-lock");
+    await page.click("#signout-btn");
+    await page.goto(file.href + "#reset-password");
+    await page.waitForTimeout(300);
+    assert.equal(await visible(page, "#s-signin"), true);
+    assert.equal(await page.locator("#ask[open]").count(), 0, "no question before the sign-in");
+    await volunteerSignIn(page);
+    await page.waitForSelector("#ask[open]");
+    assert.equal(await text(page, "#ask-title"), "Clear the administrator password?");
+    await no(page);
+    assert.equal(await visible(page, "#s-home"), true);
+    assert.ok(await stored(page, "sfbdi.auth.v1"), "the password is kept");
+  });
+  await check("sign-in: a change made in another window does not open anything here", async () => {
+    await page.click("#signout-btn");
+    const b = person(await ctx.newPage());
+    watch(b);
+    await b.goto(file.href);
+    await volunteerSignIn(b);
+    await b.click("#resume-btn");
+    await add(b, "tuna 5", 1);
+    await b.click("#finish-btn");
+    await b.close();
+    await page.bringToFront();
+    await page.waitForTimeout(500);
+    assert.equal(await visible(page, "#s-signin"), true);
+    for (const s of ["home", "donation", "finish"]) assert.equal(await visible(page, "#s-" + s), false, s + " stays hidden");
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
 // 1. The specification, start to finish
 // =====================================================================================================================
 {
@@ -168,7 +298,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(await page.locator("#no-start").count(), 0);
     assert.equal(await visible(page, "#warning"), false);
     assert.match(await text(page, "#home-list-info"), /^Price list: 120 items · last changed November 1, 2026$/);
-    assert.match(await text(page, "#home-version"), /^Version 2\.[0-9a-f]{6}$/);
+    assert.match(await text(page, "#home-version"), /^Version 3\.[0-9a-f]{6}$/);
     assert.match(await text(page, "#setup-notice"), /Setup is not finished on this computer.*starting list dated November 1, 2026/);
     assert.equal(await focusId(page), "", "nothing has the focus: a stray Enter does nothing");
     await shot(page, "01-home");
@@ -1206,7 +1336,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.match(f, /Price list: 120 items, last changed November 1, 2026\./);
     assert.match(f, /Administrator password: set \w+ \d+, \d{4} at \d+:\d\d [AP]M\./);
     assert.match(await text(p2, "#guide-text"), /If the app says “This browser is not saving anything”/);
-    assert.match(f, /Opened from: a file on this computer\. Version 2\.[0-9a-f]{6}\./);
+    assert.match(f, /Opened from: a file on this computer\. Version 3\.[0-9a-f]{6}\./);
     await p2.click("#guide-back");
     assert.equal(await visible(p2, "#s-admin"), true);
   });
@@ -1494,6 +1624,9 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   await page.goto(file.href);
   await check("a browser that saves nothing: said at the top, and a donation can still be totalled", async () => {
     assert.match(await text(page, "#warning"), /^This browser is not saving anything/);
+    assert.equal(await visible(page, "#s-signin"), true, "the sign-in is not kept either: it is asked for");
+    await volunteerSignIn(page);
+    assert.equal(await visible(page, "#s-home"), true, "signed in for as long as this window is open");
     await page.click("#start-btn");
     await add(page, "corn", 2); await add(page, "corn", 3);
     assert.deepEqual(await lines(page), ["Corn - 15 oz can x5"]);

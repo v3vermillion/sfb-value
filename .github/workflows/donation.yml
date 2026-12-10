@@ -116,11 +116,13 @@ jobs:
           want_page="$(sha256sum < dist/index.html | cut -c1-64)"; want_sw="$(sha256sum < dist/sw.js | cut -c1-64)"
           for i in $(seq 1 9); do
             [ "$i" -gt 1 ] && sleep 15
-            page="$(curl -fsS -H 'Cache-Control: no-cache' "$site/" | sha256sum | cut -c1-64)"
-            sw="$(curl -fsS -H 'Cache-Control: no-cache' "$site/sw.js" | sha256sum | cut -c1-64)"
-            if [ "$page" = "$want_page" ] && [ "$sw" = "$want_sw" ]; then
-              echo "The link serves this page and sw.js (check $i)" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+            page="$(curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "$site/" | sha256sum | cut -c1-64)"
+            sw="$(curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "$site/sw.js" | sha256sum | cut -c1-64)"
+            # sw.js must never be cached, or a phone could keep the barcode app's copy (deploy/_headers)
+            store="$(curl -fsS --max-time 20 -o /dev/null -D - -H 'Cache-Control: no-cache' "$site/sw.js" | tr -d '\r' | grep -ci '^cache-control:.*no-store' || true)"
+            if [ "$page" = "$want_page" ] && [ "$sw" = "$want_sw" ] && [ "$store" -ge 1 ]; then
+              echo "The link serves this page, and sw.js with Cache-Control: no-store (check $i)" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
             fi
-            echo "check $i: page ${page:0:12} (want ${want_page:0:12}), sw.js ${sw:0:12} (want ${want_sw:0:12})"
+            echo "check $i: page ${page:0:12} (want ${want_page:0:12}), sw.js ${sw:0:12} (want ${want_sw:0:12}), no-store: ${store}"
           done
           echo "::error::The link still serves something else two minutes after the deploy"; exit 1

@@ -939,6 +939,18 @@
     return diff === 0;
   }
 
+  // ---- the volunteers' sign-in: one username and password shared by everyone who totals donations ----
+  /** The username as it is compared: capitals and extra spaces do not matter. The password is compared exactly. */
+  function normUser(user) { return String(user == null ? "" : user).trim().replace(/\s+/g, " ").toLowerCase(); }
+  /** What is kept of a sign-in: a salted, repeated SHA-256 of the username and the password together, never either of them. */
+  function makeSignIn(user, password, salt) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(normUser(user) + "\n" + password, salt, PW_ROUNDS) }; }
+  function checkSignIn(user, password, rec) { return checkPassword(normUser(user) + "\n" + String(password == null ? "" : password), rec); }
+  /**
+   * The food bank's sign-in (the owner's of 2026-12-10). The repository is public, so only this is in it: a different
+   * username or password is a new record made with makeSignIn (a new salt), and a new version of the file.
+   */
+  const SIGN_IN = { salt: "a3d4d0eb831a826980f919fa2638b42c", rounds: PW_ROUNDS, hash: "f78cb163079fb03c80d335f38ca5b493c513382b4627b3b8971180c986f326a1" };
+
   function passwordProblem(pw, again) {
     if (String(pw).length < PW_MIN) return "Use at least " + PW_MIN + " characters.";
     if (isResetText(pw)) return "Those words are used to clear a forgotten password. Choose a different password.";
@@ -962,5 +974,6 @@
     findLine, addLine, canAdd, setLineQty, removeLine, lineTotal, donationTotal, donationCount, readDonation,
     cleanAlso, validateItem, nextId, readList, toCSV, makeBackup, parseBackup, listDiff, isOlder,
     sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash, isResetText,
+    normUser, makeSignIn, checkSignIn, SIGN_IN,
   };
 });

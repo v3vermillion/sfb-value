@@ -17,6 +17,22 @@
 <p id="warning" class="warning no-print" role="alert" hidden></p>
 
 <main class="no-print">
+  <!-- Volunteers: sign in (every screen is behind it) -->
+  <section id="s-signin" class="screen center" hidden>
+    <h1>Donation Inventory</h1>
+    <p class="lead">Sign in with the volunteers’ username and password.</p>
+    <form id="signin-form" class="stack" novalidate>
+      <label for="si-user">Username</label>
+      <input id="si-user" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60">
+      <label for="si-pw">Password</label>
+      <input id="si-pw" type="password" autocomplete="off" maxlength="100">
+      <p id="signin-error" class="error" role="alert"></p>
+      <button type="submit" class="primary big" id="signin-submit">Sign in</button>
+    </form>
+    <p class="quiet">The administrators have the username and password.</p>
+    <p class="quiet" id="signin-version"></p>
+  </section>
+
   <!-- Home -->
   <section id="s-home" class="screen center" hidden>
     <h1>Donation Inventory</h1>
@@ -27,7 +43,7 @@
     <button type="button" id="start-btn" class="primary huge">Start Donation</button>
     <p id="home-last" hidden><span id="home-last-text"></span> <button type="button" id="home-last-show" class="link">Show it again</button></p>
     <p class="quiet" id="home-list-info"></p>
-    <p><button type="button" id="admin-btn" class="link">Price list (administrators)</button> <button type="button" id="help-btn" class="link">Help</button></p>
+    <p><button type="button" id="admin-btn" class="link">Price list (administrators)</button> <button type="button" id="help-btn" class="link">Help</button> <button type="button" id="signout-btn" class="link">Sign out</button></p>
     <p class="quiet" id="home-version"></p>
   </section>
 
@@ -161,6 +177,8 @@
       <h2>Where the price list is kept</h2>
       <p>The price list and every change to it are kept by the web browser on this computer only. They are not on the internet and not in the app file.</p>
       <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer breaks. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the starting list and says so on the Home screen.</p>
+      <h2>The volunteers’ sign-in</h2>
+      <p>Everyone, administrators included, first signs in with the volunteers’ username and password (not printed here). Signing in lasts until the browser is closed or someone clicks <b>Sign out</b>. If the browser offers to save the password, click <b>Never</b>. Another username or password needs a new version of the app.</p>
       <h2>Save a backup copy after every change</h2>
       <ol>
         <li>On the Price list screen, click <b>Save a backup copy</b>. The file is saved in the Downloads folder.</li>
@@ -182,7 +200,7 @@
       <p>An item that comes in several sizes needs the same names on every size. When you add a size, copy the names from another size. Words without commas between them are read as one name, and all of them must be typed to find the item. After you click <b>Save</b>, the app shows the names as it read them.</p>
       <h2>If the password is forgotten</h2>
       <ol>
-        <li>Open the app and click <b>Price list (administrators)</b>.</li>
+        <li>Open the app, sign in, and click <b>Price list (administrators)</b>.</li>
         <li>In the Password box, type <b>#reset-password</b> and press Enter. The box shows dots, not the letters you type.</li>
         <li>Click <b>Yes, clear it</b>. The price list is kept. The next person to open the price list chooses a new password.</li>
       </ol>
@@ -226,6 +244,8 @@
       <p>To correct a finished donation, click <b>← Change this donation</b> on its total screen. From the Home screen, click <b>Show it again</b> first. Make the correction, click <b>Finish</b>, and correct the total in the donation log. After a product is added to the next donation, the earlier donation can be corrected only in the donation log.</p>
       <p>Closing the window does not lose a donation. Open the app again and click <b>Continue the donation in progress</b>.</p>
       <p>If a product is not on the price list, ask an administrator what to do.</p>
+      <h2>Signing in</h2>
+      <p>The app asks for the volunteers’ username and password once each time the browser is opened. Capitals do not matter in the username; they do in the password. When you leave the computer, click <b>Sign out</b> on the Home screen. A donation in progress is kept.</p>
       <h2>This computer</h2>
       <p id="help-computer"></p>
     </div>

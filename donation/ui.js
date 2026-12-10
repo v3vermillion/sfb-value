@@ -281,6 +281,9 @@
   }
   let last = readLast();
   if (!last && don && rawGet(KEY.last) != null && C.readDonation(load(KEY.last))) drop(KEY.last);   // the window was closed, or the power went, in that moment
+  const SIGNED = "sfbdi.signedIn";      // in sessionStorage: this window has signed in (the volunteers' sign-in)
+  let signedIn = false;
+  try { signedIn = sessionStorage.getItem(SIGNED) === "1"; } catch (e) { /* not kept: sign in again */ }
   let unlocked = false;        // the administrator area; never kept past this window
   let picked = null;           // the item chosen, waiting for its quantity
   let shown = [];              // the items listed under the search box, in order
@@ -354,11 +357,15 @@
   const readBefore = () => C.readList(load(KEY.before), original.items);
 
   // ---- screens ----
-  const screens = ["home", "donation", "finish", "login", "admin", "guide", "help"];
+  const screens = ["signin", "home", "donation", "finish", "login", "admin", "guide", "help"];
   function show(name) {
+    if (!signedIn) {                    // every screen is behind the volunteers' sign-in, whatever asked for it
+      if (current === "signin") return;  // already there: what is being typed stays
+      name = "signin";
+    }
     current = name;
     for (const s of screens) $("s-" + s).hidden = s !== name;
-    $("home-btn").hidden = name === "home";
+    $("home-btn").hidden = name === "home" || name === "signin";
     if (name !== "admin" && name !== "guide") unlocked = false;
     if (name !== "home") homeNote = "";
     if (name !== "donation") moved = "";
@@ -367,6 +374,7 @@
     if (name === "home") renderHome();
     if (name === "donation") { renderLines(); renderOpened(); backToSearch(false); }
     if (name === "finish") { renderFinish(); $("finish-title").focus(); }    // never a button: a stray Enter or Space must do nothing here
+    if (name === "signin") renderSignin();
     if (name === "login") renderLogin();
     if (name === "admin") { renderAdmin(); $("admin-q").focus(); }
     if (name === "guide") { facts($("guide-computer")); $("guide-back").focus(); }
@@ -449,6 +457,44 @@
     const t = e.target, tag = t && t.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if (e.key === "Backspace" || (e.key.length === 1 && !(e.key === " " && tag === "BUTTON"))) focusBox();
+  });
+
+  // ---- volunteers: sign in ----
+  // One username and password shared by everyone who totals donations (the specification: "All donation people will
+  // share one login/password"); only a salted hash of them is in the file (core.js, SIGN_IN). Signing in lasts until
+  // the browser is closed (sessionStorage: each window signs in once) or "Sign out" is clicked. The price list still
+  // needs the administrator password as well.
+  function renderSignin() {
+    $("si-user").value = ""; $("si-pw").value = ""; $("signin-error").textContent = "";
+    $("signin-version").textContent = VERSION ? "Version " + VERSION : "";
+    $("si-user").focus();
+  }
+  $("signin-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (signedIn) return;
+    const user = $("si-user").value, pw = $("si-pw").value;
+    if (!user.trim() || !pw) {
+      $("signin-error").textContent = "Type the username and the password.";
+      $(user.trim() ? "si-pw" : "si-user").focus();
+      return;
+    }
+    if (!C.checkSignIn(user, pw, C.SIGN_IN)) {
+      $("signin-error").textContent = "The username or password is incorrect. Try again.";
+      $("si-pw").value = ""; $("si-pw").focus();
+      return;
+    }
+    signedIn = true;
+    try { sessionStorage.setItem(SIGNED, "1"); } catch (err) { /* this window stays signed in until it is closed */ }
+    $("si-user").value = ""; $("si-pw").value = ""; $("signin-error").textContent = "";
+    reread();
+    show("home");
+    resetAsked();                      // #reset-password at the end of the address waited for the sign-in
+  });
+  $("signout-btn").addEventListener("click", () => {
+    closeDialogs();
+    signedIn = false;
+    try { sessionStorage.removeItem(SIGNED); } catch (err) { /* nothing was kept */ }
+    show("signin");
   });
 
   // ---- home ----
@@ -536,6 +582,7 @@
   $("home-last-show").addEventListener("click", showLast);
   $("don-last-show").addEventListener("click", async () => { if (await pendingOk("Leave")) showLast(); else $("qty").focus(); });
   $("home-btn").addEventListener("click", async () => {
+    if (!signedIn) return;
     if (current === "admin" || current === "guide") { leaveAdmin(); return; }
     if (current === "donation" && !(await pendingOk("Leave"))) { $("qty").focus(); return; }
     if (don && !don.finished && !don.lines.length && !don.was) { don = null; saveDon(); }   // a donation with nothing in it is not kept
@@ -1657,7 +1704,7 @@
   // #reset-password typed in the password box, or at the end of the file's address, clears the password and keeps
   // the list (the steps are in the administrator instructions and in the README).
   function resetAsked() {
-    if (!C.isResetHash(location.hash)) return;
+    if (!C.isResetHash(location.hash) || !signedIn) return;      // before the sign-in, the words wait in the address
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }
     askReset();
   }

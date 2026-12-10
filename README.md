@@ -12,15 +12,19 @@ sheet of November 1, 2026.
    to the Desktop or Documents, and keep it there.
 2. Double-click it. It opens in the PC's browser (Microsoft Edge or Google Chrome; Firefox works too). Always use the
    same browser and the same Windows sign-in: the price list is kept by that browser.
-3. The Home screen says "Setup is not finished on this computer". Click *Price list (administrators)* and choose the
-   administrator password.
+3. Sign in with the volunteers' username and password (the owner has them). The Home screen says "Setup is not
+   finished on this computer". Click *Price list (administrators)* and choose the administrator password.
 4. On the Price list screen, click *Instructions* and print them for the office.
 5. Close the browser, restart the PC and open the file again. If the setup notice is back, this PC clears the browser's
    data and cannot keep the price list.
 
 ## How it is used
 
-**Volunteers (no password).** Click *Start Donation*, start typing the product name, choose the product, type the
+**Everyone signs in first** with the volunteers' username and password, shared by all the volunteers (administrators
+use them too). Capitals do not matter in the username; they do in the password. Signing in lasts until the browser is
+closed or someone clicks *Sign out* on the Home screen; a donation in progress is kept.
+
+**Volunteers.** Click *Start Donation*, start typing the product name, choose the product, type the
 quantity, click *Add*. The running total and *Finish* stay at the top. *Finish* shows the total to write in the donation
 log, and *Start Donation* begins the next donation.
 
@@ -35,7 +39,7 @@ log, and *Start Donation* begins the next donation.
   it again* first). This works until the next donation has a product in it; after that, correct the donation log by
   hand.
 
-**Administrators (password).** *Price list (administrators)* opens the Price list screen: *Add an item*, *Change* or
+**Administrators (the administrator password as well).** *Price list (administrators)* opens the Price list screen: *Add an item*, *Change* or
 *Delete* beside an item, "Other names" for an item, *Print the list*, *Save a backup copy*, *Load a backup copy*, *Make
 an Excel copy*, *Change password* and the printable *Instructions*. The price list locks itself after 10 minutes without
 use.
@@ -47,32 +51,40 @@ new version.
 
 <table>
   <tr>
+    <th>Signing in</th>
     <th>Home</th>
+  </tr>
+  <tr>
+    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: Username, Password, Sign in, and the version"></td>
+    <td><img src="donation/screens/2-home.png" width="420" alt="Home screen on a new PC: the setup notice, Start Donation, the price list's date, Price list (administrators), Help and Sign out"></td>
+  </tr>
+  <tr>
     <th>Typing a product</th>
-  </tr>
-  <tr>
-    <td><img src="donation/screens/1-home.png" width="420" alt="Home screen on a new PC: the setup notice, Start Donation, the price list's date, Price list (administrators) and Help"></td>
-    <td><img src="donation/screens/2-typing.png" width="420" alt="Typing pea: the three peanut butters, then Mixed Vegetables under Other matching products"></td>
-  </tr>
-  <tr>
     <th>A misspelling</th>
+  </tr>
+  <tr>
+    <td><img src="donation/screens/3-typing.png" width="420" alt="Typing pea: the three peanut butters, then Mixed Vegetables under Other matching products"></td>
+    <td><img src="donation/screens/4-misspelling.png" width="420" alt="Typing spagetti: did you mean spaghetti, then the products for spaghetti"></td>
+  </tr>
+  <tr>
     <th>The running total</th>
-  </tr>
-  <tr>
-    <td><img src="donation/screens/3-misspelling.png" width="420" alt="Typing spagetti: did you mean spaghetti, then the products for spaghetti"></td>
-    <td><img src="donation/screens/4-running-total.png" width="420" alt="The running total and Finish at the top, every product added with its quantity, − and +, and Remove"></td>
-  </tr>
-  <tr>
     <th>The total to record</th>
-    <th>The price list (administrators)</th>
   </tr>
   <tr>
-    <td><img src="donation/screens/5-total.png" width="420" alt="Donation total: the total and item count, Record this total in the donation log, Start Donation, and the donation's lines"></td>
-    <td><img src="donation/screens/6-price-list.png" width="420" alt="Price list: add, print, backup copies, Excel copy, password, and each item with its price, store and other names"></td>
+    <td><img src="donation/screens/5-running-total.png" width="420" alt="The running total and Finish at the top, every product added with its quantity, − and +, and Remove"></td>
+    <td><img src="donation/screens/6-total.png" width="420" alt="Donation total: the total and item count, Record this total in the donation log, Start Donation, and the donation's lines"></td>
+  </tr>
+  <tr>
+    <th>The price list (administrators)</th>
+    <th>Help</th>
+  </tr>
+  <tr>
+    <td><img src="donation/screens/7-price-list.png" width="420" alt="Price list: add, print, backup copies, Excel copy, password, and each item with its price, store and other names"></td>
+    <td><img src="donation/screens/8-help.png" width="420" alt="Help: how to total a donation, step by step"></td>
   </tr>
 </table>
 
-<sub>Version 2.2ecb0a on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
+<sub>Version 3.1ab269 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
 full size.</sub>
 
 ## Keep the price list safe
@@ -97,15 +109,17 @@ The same app is also at <https://sfb-value.forgetraining.workers.dev>. It needs 
   backup copy*. Then remove the one no longer used from the PC (delete the file, or the link's bookmark), so no one
   opens its old list.
 - Trying the link on another computer or a phone changes nothing on the food bank's PC.
-- The link always serves the version on `main`: when a change to `donation/` reaches `main`, the `donation` workflow
-  checks it and deploys it (see below). A PC using the link gets the new version the next time the page is opened;
-  its price list and donations stay, as they do when the file is replaced in Edge or Chrome.
+- The link serves the version on `main`: when a change to `donation/` reaches `main`, the `donation` workflow checks
+  it and deploys it, usually within half an hour. If a check fails or the upload does not go through, the link keeps
+  the version it had (see below). A PC using the link gets the new version the next time the page is opened; its price
+  list and donations stay, as they do when the file is replaced in Edge or Chrome.
 - The link also serves `sw.js` (`donation/deploy/sw.js`), which clears the old barcode app's offline copy from phones
   that installed it from this address; their Home Screen icon stays and now opens the Donation Inventory.
 
 ## Privacy
 
-Nothing the app keeps leaves the PC. Once open, the page makes no network request: its code has none, and its content
+Nothing the app keeps leaves the PC. Neither the volunteers' username nor their password is in the file or in this
+repository, which is public: the file holds only a salted, repeated SHA-256 of the two. Once open, the page makes no network request: its code has none, and its content
 security policy (`default-src 'none'`) would block one. Opened from the link, the browser fetches the page itself from
 Cloudflare. The price list, the donations and a salted, repeated SHA-256 of the password are kept in the browser's own
 storage on that PC. The password keeps volunteers out of the price list on a shared PC; it is a lock, not protection
@@ -118,8 +132,7 @@ against someone technical. The repository holds no names of the food bank's staf
 | `donation/` | The Donation Inventory: its sources (`core.js` rules, `ui.js` screens, `page.html`, `style.css`), the starting list `items.json`, the built file `SEFB-Donation-Inventory.html`, its tests, the screenshots above and its [README](donation/README.md). |
 | `donation/deploy/` | What the link serves besides the page: `sw.js`, its `_headers` (`sw.js` is never cached), and `wrangler.toml` for the `sfb-value` Worker. |
 | `.github/workflows/donation.yml` | The checks and the deploy (below). |
-| `docs/DECISIONS.md` | Every decision, dated. The Donation Inventory's begin on 2026-12-05; the ones before are the barcode app's. |
-| `data-store` branch | Price data of the barcode app, copied with it in October 2026. Nothing uses it. |
+| `docs/DECISIONS.md` | Every decision about the Donation Inventory, dated, from December 5, 2026. |
 
 Until December 10, 2026 this repository also held a copy of the barcode price app (scan or type an item, see its
 Walmart price). Its home is [sfb-barcode](https://github.com/v3vermillion/sfb-barcode), which runs it and serves it at
@@ -147,7 +160,7 @@ Edit the sources in `donation/` (`core.js` rules, `ui.js` screens, `page.html`, 
 node donation/build.mjs                         # rebuilds the single file; commit it with the sources
 node donation/build.mjs --check                 # fails when the committed file is not what the sources build
 node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
-node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (209 checks)
+node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (217 checks)
 BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox
 node donation/tests/powercut.mjs                # the browser killed a moment after Add: the product must be there
 BROWSER=firefox node donation/tests/powercut.mjs
@@ -156,10 +169,10 @@ BROWSER=firefox node donation/tests/powercut.mjs
 The browser checks need Playwright where Node can find it, for example `npm install --no-save playwright` at the
 repository root, then `npx playwright install chromium firefox`. The `donation` workflow runs all of them on every pull
 request. Add a dated entry to [docs/DECISIONS.md](docs/DECISIONS.md) for every change in behaviour. Merging to `main`
-updates the link; the food bank's PC gets a new version only when an administrator replaces the file (after *Save a
-backup copy*).
+updates the link, and a PC using the link gets the new version the next time it opens the page; a PC using the file
+gets it only when an administrator replaces the file (after *Save a backup copy*).
 
 ## License
 
-[MIT](LICENSE). The Donation Inventory bundles nothing from third parties. The Open Food Facts data on the `data-store`
-branch is ODbL.
+[MIT](LICENSE). The Donation Inventory bundles nothing from third parties. A branch copied with the barcode app keeps
+that app's licences (the Open Food Facts data on `data-store` is ODbL).
