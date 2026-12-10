@@ -1,0 +1,126 @@
+name: donation
+
+# The Donation Inventory's checks, and its deploy to https://sfb-value.forgetraining.workers.dev.
+# - Every pull request, and every change to donation/ on main: the unit tests, the check that the committed single file
+#   is what its sources build, and the browser checks (e2e and power cut) in Chromium and Firefox.
+# - Pull requests: also a dry run of the deploy (nothing is uploaded).
+# - A change to donation/ reaching main (or "Run workflow" on main): once every check passes, the built file is
+#   deployed as index.html with deploy/sw.js (it retires the barcode app's old offline copy on phones that had it from
+#   this address) and deploy/_headers, then the live page and sw.js are compared with what was deployed.
+# Required repository secrets: CLOUDFLARE_API_TOKEN (Workers Scripts: Edit) and CLOUDFLARE_ACCOUNT_ID.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "donation/**"
+      - ".github/workflows/donation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: donation-${{ github.ref }}
+  # a newer push to a pull request replaces its older run; a deploy from main is never cut off halfway
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: donation
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Unit tests
+        run: node --test tests/*.test.mjs
+      - name: The committed single file is what its sources build
+        run: node build.mjs --check
+
+  browsers:
+    # Playwright's own image brings Chromium, Firefox and their libraries (installing them with apt on the runner can
+    # take hours). The image tag must match the playwright version installed below.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --ipc=host
+    env:
+      HOME: /root   # Firefox will not start as root with the runner's HOME
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Playwright (the browsers are in the image)
+        run: npm install --no-save --no-audit --no-fund playwright@1.65.1
+      - name: Every screen and rule (e2e)
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: node donation/tests/e2e.mjs
+      - name: A power cut loses nothing that was saved
+        if: ${{ !cancelled() }}
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: node donation/tests/powercut.mjs
+
+  deploy:
+    needs: [checks, browsers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: donation/deploy
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Fill dist with the page, sw.js and _headers
+        run: |
+          set -eu
+          rm -rf dist && mkdir dist
+          cp ../SEFB-Donation-Inventory.html dist/index.html
+          cp sw.js _headers dist/
+          ls -l dist
+          version="$(sed -n 's/.*<body data-version="\([^"]*\)".*/\1/p' dist/index.html | head -1)"
+          echo "### Donation Inventory ${version:-(version not found)}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Dry run (pull requests and other branches; nothing is uploaded)
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: npx --yes wrangler@4.168.0 deploy --dry-run
+      - name: Deploy to Cloudflare
+        if: ${{ github.ref == 'refs/heads/main' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Add the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (Settings > Secrets and variables > Actions)"; exit 1
+          fi
+          npx --yes wrangler@4.168.0 deploy
+      # The edge can take a moment to serve the new files: compare until both match, for up to about two minutes.
+      - name: The link serves what was deployed
+        if: ${{ github.ref == 'refs/heads/main' }}
+        run: |
+          set -u
+          site="https://sfb-value.forgetraining.workers.dev"
+          want_page="$(sha256sum < dist/index.html | cut -c1-64)"; want_sw="$(sha256sum < dist/sw.js | cut -c1-64)"
+          for i in $(seq 1 9); do
+            [ "$i" -gt 1 ] && sleep 15
+            page="$(curl -fsS -H 'Cache-Control: no-cache' "$site/" | sha256sum | cut -c1-64)"
+            sw="$(curl -fsS -H 'Cache-Control: no-cache' "$site/sw.js" | sha256sum | cut -c1-64)"
+            if [ "$page" = "$want_page" ] && [ "$sw" = "$want_sw" ]; then
+              echo "The link serves this page and sw.js (check $i)" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+            fi
+            echo "check $i: page ${page:0:12} (want ${want_page:0:12}), sw.js ${sw:0:12} (want ${want_sw:0:12})"
+          done
+          echo "::error::The link still serves something else two minutes after the deploy"; exit 1

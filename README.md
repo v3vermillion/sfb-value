@@ -87,8 +87,7 @@ full size.</sub>
 
 ## The link
 
-The same app is also at <https://sfb-value.forgetraining.workers.dev> (version 2.2ecb0a since December 10, 2026). It
-needs the internet to open.
+The same app is also at <https://sfb-value.forgetraining.workers.dev>. It needs the internet to open.
 
 - **Use the file or the link on the food bank's PC, never both.** The browser keeps a separate price list, password and
   donations for each, so a change saved through one is not there through the other. *Help* shows which one is open
@@ -98,9 +97,11 @@ needs the internet to open.
   backup copy*. Then remove the one no longer used from the PC (delete the file, or the link's bookmark), so no one
   opens its old list.
 - Trying the link on another computer or a phone changes nothing on the food bank's PC.
-- No workflow puts the Donation Inventory on the link: a new version reaches it only when the file is uploaded there
-  again. The link also serves `sw.js`, which clears the old barcode app's offline copy from phones that installed it
-  from this address (their Home Screen icon stays and now opens the Donation Inventory). That file is in neither repository, and an upload of a new version must keep it.
+- The link always serves the version on `main`: when a change to `donation/` reaches `main`, the `donation` workflow
+  checks it and deploys it (see below). A PC using the link gets the new version the next time the page is opened;
+  its price list and donations stay, as they do when the file is replaced in Edge or Chrome.
+- The link also serves `sw.js` (`donation/deploy/sw.js`), which clears the old barcode app's offline copy from phones
+  that installed it from this address; their Home Screen icon stays and now opens the Donation Inventory.
 
 ## Privacy
 
@@ -115,15 +116,28 @@ against someone technical. The repository holds no names of the food bank's staf
 | Where | What it is |
 |---|---|
 | `donation/` | The Donation Inventory: its sources (`core.js` rules, `ui.js` screens, `page.html`, `style.css`), the starting list `items.json`, the built file `SEFB-Donation-Inventory.html`, its tests, the screenshots above and its [README](donation/README.md). |
-| `docs/DECISIONS.md` | Every decision, dated. The Donation Inventory's entries begin on 2026-12-05. |
-| `app/`, `crawler/`, `pipeline/`, `data/`, `tests/`, `requirements.txt`, `.env.example`, the rest of `docs/`, `.github/` | The barcode price app (scan or type an item, see its Walmart price), copied from [sfb-barcode](https://github.com/v3vermillion/sfb-barcode) on October 26, 2026, with one change of that day made only here (the shared tally text without the verse). Its live home is sfb-barcode, which runs its pipeline and, since December 10, 2026, serves it at <https://sfb-barcode.forgetraining.workers.dev>. Here it is kept but not run. `.github/workflows/tests.yml`, if it were turned on, would also run the Donation Inventory's unit tests and `build.mjs --check`. |
-| `data-store` branch | The barcode app's crawled price data, copied with it. Nothing here uses or updates it. |
+| `donation/deploy/` | What the link serves besides the page: `sw.js`, its `_headers` (`sw.js` is never cached), and `wrangler.toml` for the `sfb-value` Worker. |
+| `.github/workflows/donation.yml` | The checks and the deploy (below). |
+| `docs/DECISIONS.md` | Every decision, dated. The Donation Inventory's begin on 2026-12-05; the ones before are the barcode app's. |
+| `data-store` branch | Price data of the barcode app, copied with it in October 2026. Nothing uses it. |
 
-**Leave every workflow in this repository off.** `deploy-app` deploys `app/` to the `sfb-value` Worker, so it would
-replace the Donation Inventory at the link with this old copy of the barcode app. Once on, it runs when started by hand,
-on a push to `main` that touches `app/`, `deploy-app.yml`, `crawler/normalize.py`, `crawler/identify.py`,
-`requirements.txt` or the barcode app's data files, and after every successful `pipeline` run.
-`keepalive`, once on, turns `deploy-app`, `pipeline`, `tests` and itself back on every Monday and whenever it is run.
+Until December 10, 2026 this repository also held a copy of the barcode price app (scan or type an item, see its
+Walmart price). Its home is [sfb-barcode](https://github.com/v3vermillion/sfb-barcode), which runs it and serves it at
+<https://sfb-barcode.forgetraining.workers.dev>; the copy is in this repository's history.
+
+## Checks and deploy
+
+The `donation` workflow runs on every pull request, and on `main` whenever `donation/` or the workflow changes:
+
+1. the unit tests and `build.mjs --check`;
+2. the browser checks, e2e and power cut, in Chromium and in Firefox;
+3. on a pull request, a dry run of the deploy; on `main`, once every check has passed, the deploy to the link
+   (`index.html` is the built file, with `donation/deploy/sw.js` and `_headers`), then a comparison of what the link
+   serves with what was deployed.
+
+A failed check stops the deploy, and the link keeps the version it had. The deploy uses the repository secrets
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. *Run workflow* on the Actions tab runs it by hand (on `main`, it
+deploys).
 
 ## Changing the Donation Inventory
 
@@ -140,13 +154,12 @@ BROWSER=firefox node donation/tests/powercut.mjs
 ```
 
 The browser checks need Playwright where Node can find it, for example `npm install --no-save playwright` at the
-repository root, then `npx playwright install chromium firefox`. No workflow runs any of these checks: run them all
-before a commit. Add a dated entry to [docs/DECISIONS.md](docs/DECISIONS.md) for every change in behaviour. A new
-version reaches the food bank's PC only when an administrator replaces the file (after *Save a backup copy*), and the
-link only when it is uploaded there.
+repository root, then `npx playwright install chromium firefox`. The `donation` workflow runs all of them on every pull
+request. Add a dated entry to [docs/DECISIONS.md](docs/DECISIONS.md) for every change in behaviour. Merging to `main`
+updates the link; the food bank's PC gets a new version only when an administrator replaces the file (after *Save a
+backup copy*).
 
 ## License
 
-[MIT](LICENSE). The Donation Inventory bundles nothing from third parties. The copied barcode app's bundled components
-keep their own licences, whose texts are beside them in `app/public/vendor/` (zxing-wasm, MIT; zxing-cpp, Apache-2.0)
-and `app/public/fonts/` (Geist and Manrope, OFL); the Open Food Facts data on the copied `data-store` branch is ODbL.
+[MIT](LICENSE). The Donation Inventory bundles nothing from third parties. The Open Food Facts data on the `data-store`
+branch is ODbL.

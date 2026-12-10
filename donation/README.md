@@ -71,7 +71,8 @@ The screen locks itself after 10 minutes without use.
   two on the PC. Help shows which one is open ("Opened from: a file on this computer." or "a web address."). To switch,
   finish the donation in progress, click **Save a backup copy**, open the other one, click **Price list
   (administrators)**, type the password (or choose one if it asks) and click **Load a backup copy**; then remove the one
-  no longer used from the PC (the file, or the link's bookmark). The link shows a new version only after the new file is uploaded there.
+  no longer used from the PC (the file, or the link's bookmark). The link always has the latest version: a change
+  merged into the repository reaches it once its checks pass, and the list and donations kept for the link stay.
 - The password keeps volunteers out of the price list. It is a lock on a shared PC, not protection against someone
   technical.
 - **If the password is forgotten:** open the file, click **Price list (administrators)**, type `#reset-password` in the
@@ -93,12 +94,12 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
 ## For developers
 - `core.js` rules (lookup, money, quantity, donation lines, list editing, backup, password) · `ui.js` screens ·
   `page.html`, `style.css` · `items.json` the starting list
-- `node donation/build.mjs` rebuilds the single file (`--check` verifies it is current; the tests workflow runs it, but
-  every workflow in this repository is off, so run it before a commit)
+- `node donation/build.mjs` rebuilds the single file (`--check` verifies it is current; the `donation` workflow checks
+  it on every pull request)
 - `node --test donation/tests/*.test.mjs`: rules, and the lookup against `tests/lookup-entries.json` (540 typed entries:
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts and the reviews found (209 checks; `BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
+  shifts and the reviews found (209 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
-  the product must be there (`BROWSER=firefox` for Firefox; not run in CI)
+  the product must be there (`BROWSER=firefox` for Firefox; the `donation` workflow runs it in both)
