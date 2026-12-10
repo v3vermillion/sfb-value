@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>SEFB Donation Inventory</title>
+<style>/*CSS*/</style>
+</head>
+<body data-version="/*VERSION*/">
+<header class="top no-print">
+  <div class="brand">Strongsville Emergency Food Bank <span>Donation Inventory</span></div>
+  <button type="button" id="home-btn" class="link" hidden>Home</button>
+</header>
+<p id="no-start" class="warning no-print">If this message stays, the app could not start in this browser. Open this file with Microsoft Edge or Google Chrome.</p>
+<p id="warning" class="warning no-print" role="alert" hidden></p>
+
+<main class="no-print">
+  <!-- Home -->
+  <section id="s-home" class="screen center" hidden>
+    <h1>Donation Inventory</h1>
+    <p class="lead">Look up the standard price of donated items and total a donation.</p>
+    <p id="setup-notice" class="notice" hidden></p>
+    <p id="home-note" class="notice" role="status" hidden></p>
+    <button type="button" id="resume-btn" class="primary huge" hidden><span>Continue the donation in progress</span><span id="resume-info" class="sub"></span></button>
+    <button type="button" id="start-btn" class="primary huge">Start Donation</button>
+    <p id="home-last" hidden><span id="home-last-text"></span> <button type="button" id="home-last-show" class="link">Show it again</button></p>
+    <p class="quiet" id="home-list-info"></p>
+    <p><button type="button" id="admin-btn" class="link">Price list (administrators)</button> <button type="button" id="help-btn" class="link">Help</button></p>
+    <p class="quiet" id="home-version"></p>
+  </section>
+
+  <!-- Donation -->
+  <section id="s-donation" class="screen" hidden>
+    <div id="total-bar" class="bar">
+      <span class="total-label">Running total</span>
+      <span id="running-total" class="total-amount" aria-live="polite">$0.00</span>
+      <span id="running-count" class="total-count"></span>
+      <button type="button" id="finish-btn" class="primary big">Finish</button>
+    </div>
+    <p id="don-note" class="notice" role="status" hidden></p>
+    <div class="cols">
+      <div class="col lookup">
+        <h2 class="sr">Add a product</h2>
+        <p class="status"><span id="added" class="added" role="status" aria-live="polite"></span> <button type="button" id="undo-btn" class="link" hidden>Undo</button></p>
+        <div id="find">
+          <label for="q" id="q-label">Start typing the product name</label>
+          <div class="row">
+            <input id="q" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60" aria-controls="results" aria-describedby="q-help">
+            <button type="button" id="q-clear" class="secondary">Clear</button>
+          </div>
+          <p id="q-help" class="quiet" aria-live="polite">Click the product, or press ↓ to highlight it, then Enter.</p>
+          <div id="results" role="listbox" aria-label="Products"></div>
+        </div>
+        <form id="pick" hidden novalidate>
+          <p class="quiet">Selected product</p>
+          <p id="pick-name" class="pick-name"></p>
+          <p id="pick-price" class="pick-price"></p>
+          <label for="qty" id="qty-label">Quantity</label>
+          <div class="row">
+            <input id="qty" type="text" inputmode="numeric" autocomplete="off" maxlength="6" aria-describedby="pick-name pick-price qty-error">
+            <button type="submit" id="add-btn" class="primary big">Add</button>
+          </div>
+          <p id="qty-error" class="error" role="alert"></p>
+          <p id="pick-have" class="notice" hidden></p>
+          <button type="button" id="pick-back" class="secondary">← Choose a different product</button>
+        </form>
+      </div>
+      <div class="col tally">
+        <h2>This donation</h2>
+        <ul id="lines" class="lines"></ul>
+        <p id="lines-empty" class="quiet">Nothing added yet.</p>
+        <p id="don-last" class="quiet" hidden><span id="don-last-text"></span> <button type="button" id="don-last-show" class="link">Show it again</button></p>
+        <div class="row end">
+          <button type="button" id="cancel-btn" class="secondary">Erase all entries</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Finished -->
+  <section id="s-finish" class="screen center" hidden>
+    <h1 id="finish-title" tabindex="-1">Donation total</h1>
+    <p id="finish-total" class="finish-total"></p>
+    <p id="finish-count" class="lead"></p>
+    <p id="finish-note" class="notice" role="status" hidden></p>
+    <p id="finish-record" class="lead">Record this total in the donation log.</p>
+    <p id="finish-only" class="lead" hidden>A newer donation is in progress, so this one can be corrected only in the donation log.</p>
+    <button type="button" id="again-btn" class="primary huge">Start Donation</button>
+    <div class="row mid wrap">
+      <button type="button" id="finish-back" class="secondary">← Change this donation</button>
+      <button type="button" id="finish-print" class="secondary">Print this donation</button>
+    </div>
+    <table id="finish-lines" class="table narrow">
+      <thead><tr><th scope="col">Product</th><th scope="col" class="num">Quantity</th><th scope="col" class="num">Each</th><th scope="col" class="num">Total</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="finish-list" class="quiet"></p>
+  </section>
+
+  <!-- Administrator sign-in -->
+  <section id="s-login" class="screen center" hidden>
+    <h1 id="login-title">Administrator</h1>
+    <p id="login-lead" class="lead"></p>
+    <p id="login-first" class="notice" hidden>This is the first-time setup screen. If the food bank already uses the app on this computer, the saved price list and password are missing. Stop and tell an administrator. To get the price list back, an administrator chooses a password here, then clicks “Load a backup copy” on the Price list screen.</p>
+    <form id="login-form" class="stack" novalidate>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="off" maxlength="100" aria-describedby="pw-hint">
+      <p id="pw-hint" class="quiet" hidden>Use at least 4 characters.</p>
+      <div id="pw2-wrap" hidden>
+        <label for="pw2">Type the password again</label>
+        <input id="pw2" type="password" autocomplete="off" maxlength="100">
+      </div>
+      <p id="login-error" class="error" role="alert"></p>
+      <button type="submit" class="primary big" id="login-submit">Open the price list</button>
+    </form>
+    <p class="quiet" id="login-forgot">Forgot the password? Follow the printed administrator instructions kept in the office, or ask the person who set up this app.</p>
+  </section>
+
+  <!-- Administrator: the list -->
+  <section id="s-admin" class="screen" hidden>
+    <div class="admin-head">
+      <h1>Price list</h1>
+      <p class="quiet" id="admin-info"></p>
+    </div>
+    <p id="admin-backup" class="notice" hidden>The price list has changes that are not in a backup copy. Save a backup copy now, then email the file to yourself or copy it to a USB drive.</p>
+    <div class="row wrap">
+      <button type="button" id="item-add" class="primary">Add an item</button>
+      <button type="button" id="list-print" class="secondary">Print the list</button>
+      <button type="button" id="list-backup" class="secondary">Save a backup copy</button>
+      <button type="button" id="list-restore" class="secondary">Load a backup copy</button>
+      <button type="button" id="list-csv" class="secondary">Make an Excel copy</button>
+      <button type="button" id="pw-change" class="secondary">Change password</button>
+      <button type="button" id="guide-btn" class="secondary">Instructions</button>
+      <button type="button" id="admin-lock" class="secondary">Lock and leave</button>
+      <input type="file" id="restore-file" accept=".json,application/json" hidden>
+    </div>
+    <div class="row">
+      <label for="admin-q" class="inline">Find</label>
+      <input id="admin-q" type="text" autocomplete="off" spellcheck="false" maxlength="60">
+    </div>
+    <p class="status"><span id="admin-status" class="added" role="status" aria-live="polite"></span></p>
+    <p id="list-undo-row" class="quiet" hidden><span id="list-undo-text"></span> <button type="button" id="list-undo" class="link" aria-label="Undo: put back the previous list">Undo</button></p>
+    <table id="admin-table" class="table">
+      <thead><tr><th scope="col">Description</th><th scope="col" class="num">Price</th><th scope="col">Store</th><th scope="col">Other names</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="quiet"><button type="button" id="list-reset" class="link">Put back the starting list (<span id="reset-date"></span>)</button></p>
+  </section>
+
+  <!-- Administrator instructions (reached from the price list only) -->
+  <section id="s-guide" class="screen" hidden>
+    <div class="row wrap">
+      <button type="button" id="guide-back" class="secondary">← Back to the price list</button>
+      <button type="button" id="guide-print" class="primary">Print these instructions</button>
+    </div>
+    <div id="guide-text" class="text">
+      <h1>Administrator instructions</h1>
+      <p>Keep a printed copy of this page in the office, not next to the donation computer.</p>
+      <h2>Where the price list is kept</h2>
+      <p>The price list and every change to it are kept by the web browser on this computer only. They are not on the internet and not in the app file.</p>
+      <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer breaks. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the starting list and says so on the Home screen.</p>
+      <h2>Save a backup copy after every change</h2>
+      <ol>
+        <li>On the Price list screen, click <b>Save a backup copy</b>. The file is saved in the Downloads folder.</li>
+        <li>Email the file to yourself or copy it to a USB drive. A copy kept only on this computer is lost if the computer breaks.</li>
+      </ol>
+      <h2>Get the price list back</h2>
+      <p>Follow these steps on this computer or a new one:</p>
+      <ol>
+        <li>Open the app and open the price list.</li>
+        <li>Click <b>Load a backup copy</b> and choose the file. The file name includes the date and time it was saved.</li>
+        <li>Read the question that opens. It shows how the backup copy differs from the current list and whether it is older. Nothing is replaced until you click <b>Yes, replace the list</b>.</li>
+      </ol>
+      <p>If you load the wrong copy or put back the starting list by mistake, click <b>Undo</b> on the Price list screen. The app shows how the two lists differ and asks before changing anything. <b>Undo</b> is available until the next change to the list.</p>
+      <p>A printed price list is a paper backup. Click <b>Make an Excel copy</b> to read the list in Excel. An Excel copy cannot be loaded as a backup copy.</p>
+      <h2>Change the price list</h2>
+      <p>Click <b>Add an item</b>, or click <b>Change</b> or <b>Delete</b> beside an item. Products already added to a donation keep the price they were added with. Products added after the change use the new price.</p>
+      <p>In “Other names”, type what else people call the item, separated by commas (for Jam: jelly, preserves, marmalade). Volunteers who type one of these names are shown the item. You do not need to add misspellings. The app recognizes close spellings.</p>
+      <p>Add a brand only if it sells one kind of product (Jif for peanut butter). A brand that sells several kinds (Kraft) would bring up the item for all of them. Volunteers who type the brand with the product (“Kraft mac and cheese”) are shown the product anyway.</p>
+      <p>An item that comes in several sizes needs the same names on every size. When you add a size, copy the names from another size. Words without commas between them are read as one name, and all of them must be typed to find the item. After you click <b>Save</b>, the app shows the names as it read them.</p>
+      <h2>If the password is forgotten</h2>
+      <ol>
+        <li>Open the app and click <b>Price list (administrators)</b>.</li>
+        <li>In the Password box, type <b>#reset-password</b> and press Enter. The box shows dots, not the letters you type.</li>
+        <li>Click <b>Yes, clear it</b>. The price list is kept. The next person to open the price list chooses a new password.</li>
+      </ol>
+      <p>The same words also work in the browser’s address bar:</p>
+      <ol>
+        <li>Click in the address bar at the top of the browser. The whole address turns blue.</li>
+        <li>Press the End key or the right-arrow key once. The blue disappears.</li>
+        <li>Type <b>#reset-password</b> and press Enter.</li>
+      </ol>
+      <p>If a search page or an error page opens instead, click the browser’s Back arrow and try again.</p>
+      <p>The password screen and the Price list screen show when the password was set, so you can tell if someone else has changed it.</p>
+      <h2>A newer version of the app</h2>
+      <ol>
+        <li>Save a backup copy.</li>
+        <li>Put the new file where the old one was and delete the old one.</li>
+        <li>Open the new file and check the version shown on the Home screen.</li>
+      </ol>
+      <p>In Microsoft Edge and Google Chrome, the price list is kept. In another browser, load the backup copy.</p>
+      <h2>If the app says “This browser is not saving anything”</h2>
+      <p>Save a backup copy and write down the total of the donation in progress. Then check that the browser window is not a private (InPrivate or Incognito) window, and ask the person who looks after the computer to free up disk space, or the browser’s own storage if the disk is not full.</p>
+      <h2>This computer</h2>
+      <p id="guide-computer"></p>
+    </div>
+  </section>
+
+  <!-- Help for everyone -->
+  <section id="s-help" class="screen" hidden>
+    <div class="row"><button type="button" id="help-back" class="secondary">← Back</button></div>
+    <div class="text">
+      <h1>Help</h1>
+      <h2>Total a donation</h2>
+      <ol>
+        <li>Click <b>Start Donation</b>.</li>
+        <li>Start typing the product name. The list shows the products that begin with what you typed. Type what the product is (“green beans”), not only its brand. Other names and close spellings also work.</li>
+        <li>Click the product. Or press the ↓ key until the product is highlighted, then press Enter. If a product is already highlighted, Enter chooses it.</li>
+        <li>Type the quantity and click <b>Add</b>.</li>
+        <li>Repeat for every product. The running total stays at the top.</li>
+        <li>Click <b>Finish</b> and record the total in the donation log. Click <b>Start Donation</b> for the next donation.</li>
+      </ol>
+      <p>To correct a mistake, click <b>Undo</b>, the − or + button, or <b>Remove</b>. The app asks you to confirm a quantity over 25.</p>
+      <p>To correct a finished donation, click <b>← Change this donation</b> on its total screen. From the Home screen, click <b>Show it again</b> first. Make the correction, click <b>Finish</b>, and correct the total in the donation log. After a product is added to the next donation, the earlier donation can be corrected only in the donation log.</p>
+      <p>Closing the window does not lose a donation. Open the app again and click <b>Continue the donation in progress</b>.</p>
+      <p>If a product is not on the price list, ask an administrator what to do.</p>
+      <h2>This computer</h2>
+      <p id="help-computer"></p>
+    </div>
+    <div class="row"><button type="button" id="help-back2" class="secondary">← Back</button></div>
+  </section>
+</main>
+
+<!-- Yes / No question -->
+<dialog id="ask" class="no-print" aria-labelledby="ask-title" aria-describedby="ask-text">
+  <h2 id="ask-title"></h2>
+  <p id="ask-text"></p>
+  <div class="row end wrap foot">
+    <button type="button" id="ask-no" class="secondary big"></button>
+    <button type="button" id="ask-yes" class="primary big"></button>
+  </div>
+</dialog>
+
+<!-- Add or modify an item -->
+<dialog id="edit" class="no-print">
+  <form id="edit-form" class="stack" novalidate>
+    <h2 id="edit-title"></h2>
+    <label for="e-name">Description</label>
+    <input id="e-name" type="text" autocomplete="off" maxlength="120">
+    <p id="e-name-error" class="error" role="alert"></p>
+    <div class="pair">
+      <div>
+        <label for="e-price">Price each ($)</label>
+        <input id="e-price" type="text" inputmode="decimal" autocomplete="off" maxlength="12">
+      </div>
+      <div>
+        <label for="e-store">Store <span class="quiet">(optional)</span></label>
+        <input id="e-store" type="text" autocomplete="off" maxlength="60" list="stores">
+        <datalist id="stores"></datalist>
+      </div>
+    </div>
+    <p id="e-price-error" class="error" role="alert"></p>
+    <label for="e-also">Other names <span class="quiet">(optional)</span></label>
+    <textarea id="e-also" rows="2" maxlength="400" autocomplete="off" spellcheck="false" aria-describedby="e-also-help"></textarea>
+    <p id="e-also-help" class="quiet">Type the other names people use for this item, separated by commas. Add a brand only if it sells just this kind of product. Give every size of an item the same names. Misspellings are not needed.</p>
+    <div class="row end foot">
+      <button type="button" id="edit-cancel" class="secondary big">Cancel</button>
+      <button type="submit" class="primary big">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Change password -->
+<dialog id="pwd" class="no-print">
+  <form id="pwd-form" class="stack" novalidate>
+    <h2>Change the administrator password</h2>
+    <label for="p-old">Current password</label>
+    <input id="p-old" type="password" autocomplete="off" maxlength="100">
+    <p id="pwd-error" class="error" role="alert"></p>
+    <label for="p-new">New password</label>
+    <input id="p-new" type="password" autocomplete="off" maxlength="100" aria-describedby="p-hint">
+    <p id="p-hint" class="quiet">Use at least 4 characters.</p>
+    <label for="p-new2">Type the new password again</label>
+    <input id="p-new2" type="password" autocomplete="off" maxlength="100">
+    <div class="row end foot">
+      <button type="button" id="pwd-cancel" class="secondary big">Cancel</button>
+      <button type="submit" class="primary big">Change password</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="print-area"></div>
+
+<script type="application/json" id="default-list">/*DATA*/</script>
+<script>/*CORE*/</script>
+<script>/*UI*/</script>
+</body>
+</html>

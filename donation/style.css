@@ -1,0 +1,234 @@
+:root {
+  --ink: #16211b; --quiet: #46524a; --line: #c3cdc6; --bg: #f4f6f4; --card: #ffffff; --hover: #edf0ee;
+  --green: #1d6b3f; --green-dark: #14502e; --green-soft: #d9eee1; --red: #a3261d; --amber: #ffeeb5; --amber-line: #8a6400; --focus: #0b57d0;
+}
+* { box-sizing: border-box; }
+/* Nothing on a screen is smaller than this: 1rem is the smallest text size used anywhere below. */
+/* The page keeps its width whether or not it has a scrollbar: nothing shifts sideways when one comes or goes. */
+html { font-size: 20px; scrollbar-gutter: stable; }
+body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.35; overflow-wrap: break-word; }
+h1 { font-size: 1.9rem; margin: 0 0 .4rem; }
+h2 { font-size: 1.35rem; margin: 0 0 .5rem; }
+p { margin: .45rem 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+.top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .25rem 1rem; background: var(--green-dark); color: #fff; }
+.brand { font-weight: 700; }
+.brand span { font-weight: 400; margin-left: .6rem; }
+.top .link { color: #fff; }
+.warning { margin: 0; padding: .5rem 1rem; background: var(--amber); border-bottom: 2px solid var(--amber-line); font-weight: 600; }
+.warning span { display: block; }
+
+/* Little under the page's last panel: the product list reaches down to it (fitResults in ui.js), and every pixel here is one less of list. */
+main { max-width: 1500px; margin: 0 auto; padding: .6rem 1rem 1.2rem; }
+.screen.center { max-width: 820px; margin: 0 auto; text-align: center; padding-top: .8rem; }
+.lead { font-size: 1.15rem; }
+.quiet { color: var(--quiet); }
+.notice { background: var(--amber); border-left: 8px solid var(--amber-line); border-radius: .4rem; padding: .5rem .8rem; text-align: left; }
+.error { color: var(--red); font-weight: 600; margin: .25rem 0; }
+.error:empty { display: none; }
+.status { min-height: 1.4em; margin: 0 0 .3rem; }
+.added { color: var(--green-dark); font-weight: 600; }
+.text { max-width: 60rem; }
+.text h2 { margin-top: 1.1rem; }
+.text li { margin: .25rem 0; }
+
+button { font: inherit; cursor: pointer; border-radius: .5rem; border: 2px solid transparent; padding: .45rem 1rem; }
+button:disabled { cursor: default; opacity: .45; }
+/* dimmed, but it can hold the keyboard: its focus ring stays at full strength (opacity would fade the ring too) */
+button[aria-disabled="true"] { cursor: default; color: #8d968f; border-color: #e1e6e2; }
+@media (forced-colors: active) { button[aria-disabled="true"] { color: GrayText; border-color: GrayText; } }
+button:focus-visible, input:focus-visible, textarea:focus-visible, h1:focus-visible { outline: 4px solid var(--focus); outline-offset: 2px; }
+h1:focus { outline: none; }
+.primary { background: var(--green); color: #fff; font-weight: 700; }
+.primary:hover { background: var(--green-dark); }
+.secondary { background: var(--card); color: var(--ink); border-color: var(--line); }
+.secondary:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--quiet); }
+.danger { background: var(--card); color: var(--red); border-color: var(--red); }
+.link { background: none; border: 0; padding: .2rem .3rem; color: var(--green-dark); text-decoration: underline; position: relative; }
+.link::after { content: ""; position: absolute; inset: -5px -4px; }   /* easier to hit; nothing on the page moves */
+.big { font-size: 1.2rem; padding: .6rem 1.5rem; }
+.huge { font-size: 1.8rem; padding: .9rem 2.4rem; }
+#s-home button.huge, #s-home button.big, #s-finish button.huge { display: block; margin: .9rem auto; }
+#resume-btn .sub { display: block; font-size: 1rem; font-weight: 400; }
+
+label { display: block; font-weight: 600; margin: .5rem 0 .2rem; }
+label.inline { margin: 0; }
+label .quiet { font-weight: 400; }
+input[type=text], input[type=password], textarea { font: inherit; font-size: 1.25rem; padding: .45rem .6rem; border: 2px solid var(--quiet); border-radius: .5rem; width: 100%; background: #fff; color: var(--ink); }
+textarea { font-size: 1.1rem; resize: vertical; display: block; }
+.row { display: flex; gap: .6rem; align-items: center; margin: .45rem 0; }
+.row.end { justify-content: flex-end; }
+.row.mid { justify-content: center; }
+.row.wrap { flex-wrap: wrap; }
+.stack { text-align: left; max-width: 28rem; margin: 0 auto; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+#qty { width: 8rem; font-size: 1.6rem; text-align: center; }
+#admin-q { max-width: 26rem; }
+
+/* The donation: the running total and Finish never leave the window. */
+.bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .4rem .9rem; flex-wrap: wrap; padding: .3rem .9rem; margin-bottom: .6rem;
+  background: var(--green-soft); border: 1px solid var(--green); border-radius: .6rem; box-shadow: 0 2px 6px rgba(0, 0, 0, .18); }
+.total-label { font-weight: 700; font-size: 1.1rem; }
+.total-amount { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.bar #finish-btn { margin-left: auto; }
+/* A narrow window (a zoomed page): the total and Finish stay on one line, so the bar does not take a third of the window
+   as soon as the total has three digits. The words beside the amount give way (they take two lines), the amount never does. */
+@media (max-width: 800px) {
+  .bar { flex-wrap: nowrap; gap: .4rem .6rem; }
+  .total-label, .total-count { line-height: 1.15; }
+  .total-amount { white-space: nowrap; }
+  .bar #finish-btn { flex: none; }
+}
+/* Narrower still (300%): "Running total" stands above the amount, the count beside them, Finish at the right, all a little smaller. */
+@media (max-width: 639.9px) {
+  .bar { display: grid; grid-template-columns: auto auto minmax(min-content, 1fr); gap: 0 .6rem; padding: .3rem .6rem; }
+  .total-label { grid-column: 1; grid-row: 1; font-size: 1rem; }
+  .total-amount { grid-column: 1; grid-row: 2; font-size: 1.8rem; }
+  .total-count { grid-column: 2; grid-row: 1 / 3; width: min-content; }
+  .bar #finish-btn { grid-column: 3; grid-row: 1 / 3; justify-self: end; font-size: 1.1rem; padding: .5rem .8rem; }
+}
+/* The narrowest windows: the count goes under the amount, so nothing sticks out sideways. */
+@media (max-width: 452px) {
+  .bar { grid-template-columns: auto minmax(min-content, 1fr); }
+  .total-count { grid-column: 1; grid-row: 3; width: auto; }
+  .bar #finish-btn { grid-column: 2; grid-row: 1 / 4; }
+}
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.col { background: var(--card); border: 1px solid var(--line); border-radius: .8rem; padding: .8rem; min-width: 0; }
+/* Little lies under the list of products (14 px to the window's edge): the list keeps its height, and the page is no longer than the window. */
+#s-donation { margin-bottom: -.85rem; }
+.col.lookup { padding-bottom: .3rem; }
+#pick { padding-bottom: .5rem; }
+@media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+/* A window this short (a page zoomed to 300%) would be more than half total bar: there the bar scrolls with the page. */
+/* There (400%) the line under the box ("press ↓ ...") also gives way once a product is highlighted: the product is in view. */
+@media (max-height: 240px) { .bar { position: static; } #find.keyed #q-help { display: none; } }
+
+#results { overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: .5rem; }
+#results:empty { display: none; }
+/* One column (a zoomed page): the list lies between the box and the donation, so a list that has ended hands the wheel on to the page. */
+@media (max-width: 1000px) { #results { overscroll-behavior: auto; } }
+.result { display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; font-size: 1.15rem; padding: .5rem .8rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: #fff; color: var(--ink); }
+.result:last-child { border-bottom: 0; }
+/* The pointer resting on a row is not the row Enter chooses: the two never look alike. */
+.result:hover { background: var(--hover); }
+.result.active, .result.active:hover { background: var(--green-soft); box-shadow: inset 10px 0 0 var(--green); font-weight: 700; padding-left: 1.2rem; }
+.result .price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Windows high-contrast themes drop backgrounds and shadows: the row Enter chooses keeps a mark. */
+@media (forced-colors: active) {
+  .result.active, .result.active:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; outline: 2px solid CanvasText; outline-offset: -2px; }
+}
+.results-note { margin: 0; padding: .4rem .8rem; background: var(--bg); color: var(--quiet); border-bottom: 1px solid var(--line); }
+.results-note.amber { background: var(--amber); color: var(--ink); font-weight: 600; }
+.fixes { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); background: #fff8dc; }
+.fix { flex: 1 1 14rem; display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; text-align: left; padding: .5rem .8rem; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: #fff8dc; color: var(--ink); }
+.fix:hover { background: var(--amber); }
+.fix-text { font-size: 1.25rem; font-weight: 700; text-decoration: underline; }
+.fix-hint { color: var(--quiet); white-space: nowrap; }
+/* Enter was pressed with several products listed: the line that says how to choose stands out. */
+#q-help.nudge { background: var(--amber); color: var(--ink); font-weight: 700; border-left: 8px solid var(--amber-line); border-radius: .3rem; padding: .2rem .5rem; }
+
+.pick-name { font-size: 1.6rem; font-weight: 700; margin: 0; }
+.pick-price { font-size: 1.2rem; margin: .2rem 0 .5rem; }
+
+.lines { list-style: none; margin: .3rem 0; padding: 0; }
+.lines li { padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.line-name { font-weight: 600; }
+.line-row { display: flex; align-items: center; gap: .4rem .8rem; flex-wrap: wrap; margin-top: .25rem; }
+.qty-ctl { display: inline-flex; align-items: center; gap: .3rem; }
+.qty-ctl button { width: 48px; height: 44px; padding: 0; font-weight: 700; font-size: 1.3rem; line-height: 1; }
+.line-qty { min-width: 2.8rem; text-align: center; font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.line-math { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.line-row [data-act=remove] { margin-left: auto; }
+
+/* One line, whatever the zoom: it is the number copied into the log ($1,041.11 never breaks before its last digit). */
+.finish-total { white-space: nowrap; font-size: min(4rem, 16vw, calc((100vw - 3rem) / (var(--n, 9) * .56))); font-weight: 800; margin: 0; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--green-dark); }
+#s-finish .lead { margin: .2rem 0; }
+
+.table { width: 100%; border-collapse: collapse; margin: .7rem 0; }
+.table.narrow { margin: 1rem auto; text-align: left; }
+.table th { text-align: left; color: var(--quiet); border-bottom: 2px solid var(--line); padding: .35rem .4rem; }
+.table td { padding: .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table .also { color: var(--quiet); overflow-wrap: anywhere; }
+.table .acts { text-align: right; white-space: nowrap; }
+.table .acts button { margin: 0 0 .25rem .3rem; padding: .25rem .7rem; }
+#admin-table th:first-child { width: 30%; }
+@media (max-width: 1000px) { .table .acts { white-space: normal; } }
+.admin-head { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.admin-head h1 { margin: 0; }
+
+dialog { border: 0; border-radius: .8rem; padding: 1.1rem 1.2rem 0; width: min(36rem, 94vw); max-height: calc(100vh - 1rem); overflow: auto; color: var(--ink); box-shadow: 0 10px 40px rgba(0, 0, 0, .35); }
+dialog::backdrop { background: rgba(10, 20, 15, .55); }
+@media (forced-colors: active) { dialog { border: 2px solid CanvasText; } }      /* the shadow is not drawn there: without a frame a question melts into the page behind it */
+dialog p { font-size: 1.1rem; }
+#ask-text { white-space: pre-line; }
+dialog p.quiet, dialog p.error { font-size: 1rem; }
+dialog .stack { max-width: none; }
+dialog h2 { margin-bottom: .3rem; }
+/* The buttons of a dialog stay in view however short the window is. */
+.foot { position: sticky; bottom: 0; background: #fff; margin: 0; padding: .6rem 0 1.1rem; }
+/* A form: a box the keyboard goes to is not left under the answers, at any size (150% and 175% too). */
+#pwd, #edit { scroll-padding-bottom: 5.5rem; }
+/* A short or narrow window (a zoomed page): the two answers side by side and the words a little smaller, so the question
+   and what it says stay in view above the buttons. */
+@media (max-height: 330px), (max-width: 560px) {
+  dialog { padding: .7rem .9rem 0; }
+  /* a form: a message that appears does not move the box (Firefox) */
+  #pwd, #edit { overflow-anchor: none; }
+  dialog h2 { font-size: 1.2rem; }
+  dialog p { font-size: 1rem; }
+  .foot { flex-wrap: nowrap; padding: .4rem 0 .7rem; }
+  .foot .big { flex: 1 1 0; min-width: min-content; font-size: 1rem; padding: .45rem .5rem; }   /* a word is never broken ("Change password" at 400%) */
+}
+/* A window so short (400%) that the two answers would cover the question in every scroll position: they come after it,
+   reached with the wheel; the keyboard is on an answer as before. */
+@media (max-height: 180px) { dialog .foot { position: static; } }
+
+#print-area { display: none; }
+@media print {
+  html { font-size: 12pt; }
+  body { background: #fff; }
+  body.print-job .no-print { display: none !important; }
+  body.print-job #print-area { display: block; }
+  .bar { position: static; box-shadow: none; }
+  #print-area h1 { font-size: 16pt; margin: 0; }
+  #print-area h2 { font-size: 13pt; margin: 10pt 0 2pt; }
+  #print-area h2 { break-after: avoid; }
+  #print-area p { margin: 2pt 0 6pt; }
+  #print-area li, #print-area ol { break-inside: avoid; }
+  #print-area .text li { margin: 1.5pt 0; }           /* the instructions are two sheets of paper, not two and two lines */
+  #print-area .text { max-width: none; font-size: 11.5pt; }
+  #print-area table { width: 100%; border-collapse: collapse; }
+  #print-area th { text-align: left; border-bottom: 1.5pt solid #000; padding: 3pt 4pt; font-size: 11pt; }
+  #print-area td { border-bottom: .5pt solid #888; padding: 3pt 4pt; font-size: 12pt; }
+  #print-area .num { text-align: right; white-space: nowrap; }
+  #print-area tr { break-inside: avoid; }
+  #print-area thead { display: table-header-group; }
+  #print-area tfoot { display: table-row-group; }      /* a footer group is repeated at the bottom of every page */
+  #print-area tfoot td { font-weight: 700; border-top: 1.5pt solid #000; border-bottom: 0; font-size: 14pt; }
+  /* The price list: description and price, in two columns down the page. */
+  .plist { column-count: 2; column-gap: 28pt; }
+  .prow { display: flex; justify-content: space-between; gap: 10pt; padding: 2.5pt 0; border-bottom: .5pt solid #888; font-size: 12pt; break-inside: avoid; }
+}
+/* Two corrections in a narrow window (a zoomed page): side by side, each word over its hint, so both are in view at once.
+   Not under 451 px, where two of them no longer fit side by side ("condiment" / "conditioner") and would stand one under
+   the other, each as tall as two lines. */
+@media (min-width: 451px) and (max-width: 650px) { .fix:nth-last-child(n+2), .fix:nth-last-child(n+2) ~ .fix { flex-basis: 7rem; flex-direction: column; align-items: flex-start; gap: 0; } }
+/* The two forms in a window 240 px tall or less (300%): their answers come after them, so the box and what is wrong with it are in view
+   (Chrome brings a box of several lines into view by its first line: "Other names" keeps some room under it). */
+@media (max-height: 240px) { #pwd { scroll-padding-bottom: 0; } #edit { scroll-padding-bottom: 3rem; } #pwd .foot, #edit .foot { position: static; } }
+/* The total screen in a narrow window (250% in a 1024 x 576 window, 400%): its lines fit without "Each" (the price of one
+   stands on the donation screen and in the printout) and with less room between the columns, and a long word of a product
+   ("Conditioner") breaks where it must, so no line total is cut at the window's edge. */
+#finish-lines td:first-child { overflow-wrap: anywhere; }
+@media (max-width: 450px) {
+  #finish-lines th:nth-child(3), #finish-lines td:nth-child(3) { display: none; }
+  #finish-lines th, #finish-lines td { padding-left: .2rem; padding-right: .2rem; }
+}
+/* In a window 540 px wide or less (200% in a 1024 x 576 window, 300%, 400%) the lines may also use the page's right margin, as they did
+   before a word could break: a word then breaks only where the window itself is too narrow for its line ("Applesauce"
+   stays whole at 400% beside a line of $156.00). */
+@media (max-width: 540px) { #finish-lines { width: calc(100% + 1rem); margin-left: 0; margin-right: -1rem; } }
