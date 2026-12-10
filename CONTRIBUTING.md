@@ -2,6 +2,14 @@
 
 Thank you for helping a food bank value its donations well.
 
+- **This repository is the Donation Inventory** (`donation/`). Run `node donation/build.mjs` after any change to its
+  sources and commit the rebuilt `SEFB-Donation-Inventory.html` with them; run `node --test donation/tests/*.test.mjs`
+  and the browser checks in [donation/README.md](donation/README.md) before a pull request. Every workflow in this
+  repository is off, so nothing runs them for you.
+- **The barcode app** (`app/`, `crawler/`, `pipeline/`, `data/`, `tests/`) is a copy here. Changes to it belong in
+  [sfb-barcode](https://github.com/v3vermillion/sfb-barcode), its live home; the points below describe how that
+  repository works.
+
 - **Decisions live in [docs/DECISIONS.md](docs/DECISIONS.md)**, dated, and that file wins on conflict. A change that alters
   what the app shows, what is crawled or how a snapshot is judged gets an entry there in the same pull request.
 - **Scope and rules are data**: `data/categories.json` (departments, categories), `data/sentinels.json` (items every

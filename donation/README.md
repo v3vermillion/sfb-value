@@ -3,6 +3,7 @@
 Built to the food bank's specification of 12/04/26 ("Donation Inventory APP") and its price sheet of 11/1/2026:
 look up the standard price of each donated product and keep a running total for the donation log.
 One file, `SEFB-Donation-Inventory.html`. It runs on the food bank's one PC by double-clicking it: no install, no internet.
+The same file is also served at https://sfb-value.forgetraining.workers.dev ("What to know" says what that changes).
 The Home screen shows its version (for example `Version 2.9a6cf6`); two different files never show the same one.
 
 ## Setting up the PC (once)
@@ -64,6 +65,10 @@ The screen locks itself after 10 minutes without use.
   second copy is on the disk at once (a browser writes its ordinary storage up to a minute late). When the app is
   opened again it brings back what the first copy lost. Both copies are in the same browser: clearing its data, or a
   broken PC, still loses them.
+- **Opened from the link instead of the file**, it needs the internet to open, and the browser keeps a separate price
+  list, password and donations for the link: what is saved through the link is not there when the file is opened, and
+  the other way round. Use one of the two on the PC and keep to it. Help shows which one is open ("Opened from: a file
+  on this computer." or "a web address."). The link shows a new version only once the new file is uploaded there.
 - The password keeps volunteers out of the price list. It is a lock on a shared PC, not protection against someone
   technical.
 - **If the password is forgotten:** open the file, click **Price list (administrators)**, type `#reset-password` in the
@@ -85,7 +90,8 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
 ## For developers
 - `core.js` rules (lookup, money, quantity, donation lines, list editing, backup, password) · `ui.js` screens ·
   `page.html`, `style.css` · `items.json` the starting list
-- `node donation/build.mjs` rebuilds the single file (`--check` verifies it is current; CI runs it)
+- `node donation/build.mjs` rebuilds the single file (`--check` verifies it is current; the tests workflow runs it, but
+  every workflow in this repository is off, so run it before a commit)
 - `node --test donation/tests/*.test.mjs`: rules, and the lookup against `tests/lookup-entries.json` (540 typed entries:
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through

@@ -1,8 +1,14 @@
 # CLAUDE.md — read this first
 
 ## What this is
-Offline PWA for Strongsville Emergency Food Bank volunteers: scan or type the donated item, get the
-exact item and its current price. Prices come from the Walmart I/O Affiliate API. Design: docs/WORKFLOW.md.
+The Strongsville Emergency Food Bank's Donation Inventory: one HTML file that looks up the food bank's own standard
+price for each donated item and totals the donation for its donation log, run on its one PC from disk (donation/,
+donation/README.md, docs/DECISIONS.md from 2026-12-05). The same file is served at https://sfb-value.forgetraining.workers.dev;
+no workflow in this repository deploys it (docs/DECISIONS.md 2026-12-10, "the repository's roles").
+The rest of the tree is the barcode price app (Walmart prices), copied from v3vermillion/sfb-barcode on 2026-10-26.
+sfb-barcode is its live home: it runs the pipeline and serves the app at https://sfb-barcode.forgetraining.workers.dev.
+Here the copy is kept but not run: every workflow is off. Keep `deploy-app` off: it deploys `app/` to the `sfb-value`
+Worker and would replace the Donation Inventory at the link with this old copy.
 
 ## Rules
 - Since 2026-10-07 Claude Code owns the pre-rollout automation (docs/DECISIONS.md, that date): it ships tested, reviewed
@@ -12,7 +18,24 @@ exact item and its current price. Prices come from the Walmart I/O Affiliate API
 - Never commit secrets. They live in GitHub Actions secrets, Cloudflare Worker secrets, and the owner's password manager.
 - The owner works from a phone. Anything that must run goes through GitHub Actions or Cloudflare.
 
-## How the pipeline runs itself (since 2026-10-07)
+## The Donation Inventory
+- donation/ (docs/DECISIONS.md 2026-12-05, both entries, 2026-12-06, 2026-12-07, both entries, 2026-12-08, all entries,
+  2026-12-09, both entries, and 2026-12-10, both entries; donation/README.md): the food bank's own fixed price list and
+  donation total, one file that runs on its one PC from disk; lookup with corrections and other names (`core.js`;
+  expectations in `tests/lookup-entries.json`), screens `ui.js`, `page.html`, `style.css`, starting list `items.json`,
+  README screenshots `screens/`. Separate from the barcode app and the pipeline.
+- `node donation/build.mjs` after any source change (`--check` verifies the committed file is current; the tests workflow
+  runs it, but every workflow here is off, so run it before a commit).
+- Tests: `node --test donation/tests/*.test.mjs`, `node donation/tests/e2e.mjs` and `node donation/tests/powercut.mjs`
+  (browsers, with `BROWSER=firefox` for Firefox; never in CI).
+- The online copy at https://sfb-value.forgetraining.workers.dev changes only when the file is uploaded there again
+  (the Cloudflare account: proposed first, never done unilaterally).
+
+## The barcode app copy (not run here)
+Everything below describes the barcode app as sfb-barcode runs it. In this repository its code is a copy and none of it
+runs: no schedule, no alerts, no deploys. Work on the barcode app belongs in sfb-barcode.
+
+### How its pipeline runs itself (since 2026-10-07, from sfb-barcode)
 Nothing waits for a human. `.github/workflows/pipeline.yml` is scheduled every 30 minutes (17 and 47 past the hour; GitHub fires it irregularly, see RUNBOOK) and chains its own next run:
 a cheap peek reads `state/run.json`, the published manifest, `sizing.json`, `audit/latest.json` and the candidate `gates.json`
 through the GitHub API and stops when nothing is due. Otherwise `crawler/ci.py` picks ONE Walmart job per run, in priority order:
@@ -21,7 +44,7 @@ Strongsville store prices (tiers in data/store.json: consumable departments on 2
 `data/schedule.json` (also `volunteer_hours`: the pipeline's pace while volunteers may be using the live check; not applied yet, docs/DECISIONS.md 2026-10-21); gate thresholds in `data/gates.json`; the sample review (up to 600 rows in batches of 300, drawn from the rows the last reviewed snapshot did not have, judged on evidence: docs/DECISIONS.md 2026-10-13 and 2026-10-14) uses the `ANTHROPIC_API_KEY` secret.
 A snapshot publishes only when every gate passes; otherwise it holds and an issue is opened. A review that cannot run at all (key, credits, model) for `sample_review.unavailable_grace_days` (21) stops holding a candidate the deterministic gates pass; the issue stays open. GitHub's cron is unreliable, so the pipeline Worker's cron watchdog dispatches `continue` whenever the pipeline sits idle 40 minutes (needs its `GH_DISPATCH_TOKEN` secret).
 
-## What the owner decides (everything else is automatic)
+### What the owner decides there (everything else is automatic)
 - An open issue labelled `pipeline-alert` is the to-do list: `[gates-hold]` (read the report in the issue; fix rules or thresholds,
   or run `plan=approve` to override), `[review-key-missing]` (add the `ANTHROPIC_API_KEY` secret or set
   `sample_review.required=false` in data/gates.json), `[review-key-invalid]` (replace the key: 401/403), `[review-credits]`
@@ -36,12 +59,12 @@ A snapshot publishes only when every gate passes; otherwise it holds and an issu
   `snapshot-*` release; the newest three publishes are kept as GitHub Releases). The anthropic-key-check workflow
   tests the ANTHROPIC_API_KEY secret (HTTP status and pass/fail only).
 
-## Commands (also runnable locally with WM_CONSUMER_ID / WM_PRIVATE_KEY set and SFB_STORE pointing at a data-store checkout)
+### Its commands (also runnable locally with WM_CONSUMER_ID / WM_PRIVATE_KEY set and SFB_STORE pointing at a data-store checkout)
 - `python -m crawler.ci --plan continue|core|full|approve|identify|audit|size|status|peek|finish|rollback|store`
 - `python -m unittest discover tests` (402 tests; `tests/fixtures/run-live.json` is the live crawl state the pipeline must resume from)
 - `cd app && node --test tests/*.test.mjs`
 
-## Layout
+### Its layout
 - crawler/ — wm.py (signed client, pacing), crawl.py (resumable), normalize.py (rules), process.py (snapshot),
   qa.py (gates/publish), releases.py (kept snapshots, rollback), classify.py (store categories, exclusions, placeholders),
   valuation.py (price sanity, equivalent values), audit.py (weekly live audit), history.py (price history), review.py (sample review),
@@ -56,5 +79,4 @@ A snapshot publishes only when every gate passes; otherwise it holds and an issu
   app-browsers.yml (manual: app perf + screenshots in Chromium and WebKit, comparison in the run summary); actions/alert (issue alerts)
 - pipeline/ — Cloudflare Worker (public /v1/price/<gtin> live check, token-gated test routes)
 - app/ — PWA (public/ shell + workers, tools/ fixture + pack builder + measure, tests/); deploy-app.yml deploys it
-- donation/ — Donation Inventory (docs/DECISIONS.md 2026-12-05, both entries, 2026-12-06, 2026-12-07, both entries, 2026-12-08, all entries, 2026-12-09, both entries, and 2026-12-10; donation/README.md): the food bank's own fixed price list and donation total, one file that runs on its one PC from disk; lookup with corrections and other names (`core.js`; expectations in `tests/lookup-entries.json`), starting list `items.json`. `node donation/build.mjs` after any source change (CI fails when the committed file is stale); tests `node --test donation/tests/*.test.mjs`, `node donation/tests/e2e.mjs` and `node donation/tests/powercut.mjs` (browsers, not in CI). Separate from the Walmart app and the pipeline
 - docs/ — PLAN, DECISIONS, SCHEMA, RUNBOOK, WORKFLOW
