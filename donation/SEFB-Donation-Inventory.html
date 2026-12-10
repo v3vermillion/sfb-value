@@ -236,9 +236,13 @@ dialog h2 { margin-bottom: .3rem; }
   #finish-lines th:nth-child(3), #finish-lines td:nth-child(3) { display: none; }
   #finish-lines th, #finish-lines td { padding-left: .2rem; padding-right: .2rem; }
 }
+/* In a window 540 px wide or less (200% in a 1024 x 576 window, 300%, 400%) the lines may also use the page's right margin, as they did
+   before a word could break: a word then breaks only where the window itself is too narrow for its line ("Applesauce"
+   stays whole at 400% beside a line of $156.00). */
+@media (max-width: 540px) { #finish-lines { width: calc(100% + 1rem); margin-left: 0; margin-right: -1rem; } }
 </style>
 </head>
-<body data-version="2.ed623a">
+<body data-version="2.2ecb0a">
 <header class="top no-print">
   <div class="brand">Strongsville Emergency Food Bank <span>Donation Inventory</span></div>
   <button type="button" id="home-btn" class="link" hidden>Home</button>
@@ -882,7 +886,9 @@ dialog h2 { margin-bottom: .3rem; }
     const kind = String(it.name).split(/\s-|-\s|\(|\d/)[0], more = v.concat(words((String(it.name).match(/\([^)]*\)/g) || []).join(" ")).filter((w) => !STOP.has(w)).map(cm));
     const ends = (text) => {
       const raw = words(text), cut = raw.findIndex((w, i) => i > 0 && PREP.has(w)), k = (cut > 0 ? raw.slice(0, cut) : raw).filter((w) => !STOP.has(w) && !SIZE.has(w)).map(cm);
-      return k.length > 0 && k[k.length - 1] === W[W.length - 1] && W.slice(0, -1).every((w) => k.includes(w) || more.includes(w));
+      // a word in its variety or brackets counts only where what it is is the last word alone ("Cheese (Cream)", "Bags - Kitchen
+      // Trash"): "Shower Gel (Hair & Body)" is a shower gel, "Fruit Cups (Plastic)" fruit, "Shaving Cream - Arctic Ice" a shaving cream
+      return k.length > 0 && k[k.length - 1] === W[W.length - 1] && W.slice(0, -1).every((w) => k.includes(w) || (k.length === 1 && more.includes(w)));
     };
     return W.length >= 2 && [kind].concat(kind.split(/\/|\sor\s/i)).some(ends);
   }
@@ -1799,7 +1805,9 @@ dialog h2 { margin-bottom: .3rem; }
   const lastDone = () => (don && don.finished ? don : last);
   let reopened = "";           // the last donation made the current one again ("Show it again") while it could not be written: its copy as the last one is still on the disk
   function saveDon() {
-    const theirs = !don && othersDon("");
+    // (also this window's last donation kept on the disk as its only copy (drop): the window shows that copy from now on,
+    // so that the next "Start Donation" writes it as the last one, not a new donation over it)
+    const theirs = !don && (othersDon("") || ownLastCopy());
     if (don) save(KEY.donation, don); else drop(KEY.donation);
     // The donation reopened from the last one is written now, or removed (erased, ended): its copy as the last one goes
     // too, unless it is the last donation again.
@@ -3044,6 +3052,14 @@ dialog h2 { margin-bottom: .3rem; }
     const onShow = idOf(shown), wasLast = viewLast, hadDon = don ? don.started : "";
     list = readListNow();
     don = readDonNow();
+    // This window's last donation could not be written as the last one, and another window has since written one
+    // finished after it there: that one is the last donation now, in this window too (as it would be, had there been room).
+    if (unsaved.has(KEY.last) && KEY.last in memory) {
+      try {
+        const d = C.readDonation(JSON.parse(localStorage.getItem(KEY.last))), m = C.readDonation(JSON.parse(memory[KEY.last]));
+        if (d && d.finished && m && m.finished && d.finished > m.finished) { unsaved.delete(KEY.last); delete memory[KEY.last]; storageWorked(KEY.last, false); }
+      } catch (e) { /* left as it is */ }
+    }
     last = readLast();
     seen = stored();
     undo = null; say("");

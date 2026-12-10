@@ -228,3 +228,7 @@ dialog h2 { margin-bottom: .3rem; }
   #finish-lines th:nth-child(3), #finish-lines td:nth-child(3) { display: none; }
   #finish-lines th, #finish-lines td { padding-left: .2rem; padding-right: .2rem; }
 }
+/* In a window 540 px wide or less (200% in a 1024 x 576 window, 300%, 400%) the lines may also use the page's right margin, as they did
+   before a word could break: a word then breaks only where the window itself is too narrow for its line ("Applesauce"
+   stays whole at 400% beside a line of $156.00). */
+@media (max-width: 540px) { #finish-lines { width: calc(100% + 1rem); margin-left: 0; margin-right: -1rem; } }

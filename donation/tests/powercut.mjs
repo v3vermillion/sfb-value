@@ -38,37 +38,47 @@ const secondCopy = (page, what) => page.evaluate((what) => new Promise((done) =>
 
 async function once(gap, what) {
   const profile = mkdtempSync(path.join(tmpdir(), "sfbdi-cut-"));
-  let ctx = await engine.launchPersistentContext(profile, launch);
-  let page = ctx.pages()[0] || (await ctx.newPage());
-  await page.goto(file.href);
-  await page.click("#start-btn");
-  await page.fill("#q", "corn"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
-  await page.fill("#qty", "3"); await page.keyboard.press("Enter");
-  await page.waitForSelector("#lines li");
-  if (what === "erase") {                                    // the donation is erased: it must not come back either
+  const name = BROWSER + ", killed " + gap + " ms after " + (gap === 0 ? "its second copy, after " : "") + (what === "erase" ? "“Yes, erase them”" : "“Add”");
+  let ctx = null;
+  try {
+    ctx = await engine.launchPersistentContext(profile, launch);
+    let page = ctx.pages()[0] || (await ctx.newPage());
+    await page.goto(file.href);
+    await page.click("#start-btn");
+    await page.fill("#q", "corn"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
+    await page.fill("#qty", "3"); await page.keyboard.press("Enter");
+    await page.waitForSelector("#lines li");
+    if (what === "erase") {                                    // the donation is erased: it must not come back either
+      await sleep(1500);
+      await page.click("#cancel-btn"); await page.click("#ask-yes");
+      await page.waitForSelector("#s-home:not([hidden])");
+    }
+    if (gap === 0) {                                           // looking only: the second copy holds the change
+      const t = Date.now();
+      while (!(await secondCopy(page, what)) && Date.now() - t < 5000) await sleep(2);
+      if (!(await secondCopy(page, what))) { console.log("FAIL " + name + ": the second copy never held the change (5 s)"); failed++; return; }
+    }
+    await sleep(gap);
+    try { execSync("pkill -9 -f " + JSON.stringify(profile)); } catch (e) { /* pkill's exit code */ }
     await sleep(1500);
-    await page.click("#cancel-btn"); await page.click("#ask-yes");
-    await page.waitForSelector("#s-home:not([hidden])");
+    try { await ctx.close(); } catch (e) { /* it is dead */ }
+    ctx = await engine.launchPersistentContext(profile, launch);
+    page = ctx.pages()[0] || (await ctx.newPage());
+    await page.goto(file.href);
+    await sleep(1000);
+    const there = await page.locator("#resume-btn").isVisible();
+    const info = there ? await page.locator("#resume-info").innerText() : "";
+    const ok = what === "erase" ? !there : there && /^3 items, /.test(info);
+    console.log((ok ? "ok   " : "FAIL ") + name + ": " + (what === "erase" ? "the donation stays erased" : there ? info : "the product is gone"));
+    if (!ok) failed++;
+  } catch (e) {                                                // a step that could not be done: this cut fails, the next one runs
+    console.log("FAIL " + name + ": " + String((e && e.message) || e).split("\n")[0]);
+    failed++;
+  } finally {                                                  // the browser and its profile go whatever happened
+    if (ctx) await ctx.close().catch(() => {});
+    try { execSync("pkill -9 -f " + JSON.stringify(profile)); } catch (e) { /* nothing was left running */ }
+    rmSync(profile, { recursive: true, force: true });
   }
-  if (gap === 0) {                                           // looking only: the second copy holds the change
-    const t = Date.now();
-    while (!(await secondCopy(page, what)) && Date.now() - t < 5000) await sleep(2);
-  }
-  await sleep(gap);
-  try { execSync("pkill -9 -f " + JSON.stringify(profile)); } catch (e) { /* pkill's exit code */ }
-  await sleep(1500);
-  try { await ctx.close(); } catch (e) { /* it is dead */ }
-  ctx = await engine.launchPersistentContext(profile, launch);
-  page = ctx.pages()[0] || (await ctx.newPage());
-  await page.goto(file.href);
-  await sleep(1000);
-  const there = await page.locator("#resume-btn").isVisible();
-  const info = there ? await page.locator("#resume-info").innerText() : "";
-  await ctx.close();
-  rmSync(profile, { recursive: true, force: true });
-  const ok = what === "erase" ? !there : there && /^3 items, /.test(info);
-  console.log((ok ? "ok   " : "FAIL ") + BROWSER + ", killed " + gap + " ms after " + (gap === 0 ? "its second copy, after " : "") + (what === "erase" ? "“Yes, erase them”: the donation stays erased" : "“Add”: " + (there ? info : "the product is gone")));
-  if (!ok) failed++;
 }
 
 for (const gap of [300, 50, 0]) await once(gap, "add");

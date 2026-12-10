@@ -3941,7 +3941,7 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
     for (const [w, h] of [[341, 158], [341, 192]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(100);
-      const out = await page.evaluate(() => { const edge = document.documentElement.clientWidth; return Array.from(document.querySelectorAll("#finish-lines th, #finish-lines td")).filter((c) => c.getClientRects().length && c.getBoundingClientRect().right > edge + 0.5).map((c) => c.textContent); });
+      const out = await page.evaluate(() => { const de = document.documentElement, edge = Math.min(de.clientWidth, de.getBoundingClientRect().width); return Array.from(document.querySelectorAll("#finish-lines th, #finish-lines td")).filter((c) => c.getClientRects().length && c.getBoundingClientRect().right > edge + 0.5).map((c) => c.textContent); });
       assert.deepEqual(out, [], w + " x " + h + ": nothing past the window's edge");
       assert.equal(await sideways(page), 0, w + " x " + h + ": no sideways scrolling");
     }
@@ -3956,18 +3956,49 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
     await yes(page);
     await page.click("#finish-btn");
     assert.equal(await text(page, "#finish-total"), money(2 * cents("Conditioner") + 24 * cents("Applesauce 12-Squeeze Pouch") + 600 * cents("Chicken Thighs 6/1lb")));
-    for (const [w, h] of [[410, 230], [427, 240], [455, 210], [341, 192], [341, 158], [320, 180]]) {
+    // 320 x 180 (400% in a 1280 window) only where no scrollbar takes its room: there a line of $10,000 may stick out (DECISIONS 2026-12-10)
+    for (const [w, h] of [[410, 230], [427, 240], [455, 210], [341, 192], [341, 158]].concat(BROWSER === "firefox" ? [[320, 180]] : [])) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(100);
-      // the words and amounts themselves, against the window's edge (not under the page's scrollbar either)
+      // the words and amounts themselves, against the window's edge (not under the page's scrollbar either: Chromium keeps
+      // its room, and clips there, even while it hides it, so the edge is the page's own width)
       const out = await page.evaluate(() => {
-        const edge = document.documentElement.clientWidth;
+        const de = document.documentElement, edge = Math.min(de.clientWidth, de.getBoundingClientRect().width);
         return Array.from(document.querySelectorAll("#finish-lines th, #finish-lines td")).filter((c) => c.getClientRects().length).map((c) => {
           const g = document.createRange(); g.selectNodeContents(c); const r = g.getBoundingClientRect();
           return r.right > edge + 0.5 ? c.textContent + " ends at " + Math.round(r.right) + " in " + edge : null;
         }).filter(Boolean);
       });
       assert.deepEqual(out, [], w + " x " + h + ": nothing cut at the window's edge");
+    }
+    await ctx.close();
+  });
+  await check("300% and 400%: a product's word on the total screen stays whole where its line fits in the window (“Applesauce” beside $156.00)", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    for (const [typed, qty] of [["corn 15", 3], ["tuna 5", 2], ["peanut butter s", 1], ["jell", 12], ["applesauce 12", 24]]) {
+      await add(page, typed, qty);
+      await page.waitForTimeout(150);
+      if (await page.locator("#ask[open]").count()) await yes(page);
+    }
+    await page.click("#finish-btn");
+    assert.equal(await text(page, "#finish-total"), money(3 * cents("Corn - 15 oz can") + 2 * cents("Tuna 5 oz can") + cents("Peanut Butter -small -16 oz") + 12 * cents("Bakery (Jell-O /Pudding Mix) 3 oz") + 24 * cents("Applesauce 12-Squeeze Pouch")));
+    for (const [w, h] of [[455, 210], [341, 192], [341, 158]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(100);
+      const broken = await page.evaluate(() => {
+        const out = [];
+        for (const c of document.querySelectorAll("#finish-lines td:first-child")) {
+          const t = c.firstChild, re = /[A-Za-z]{2,}/g; let m;
+          while ((m = re.exec(t.textContent))) {
+            const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length);
+            if (new Set(Array.from(r.getClientRects(), (x) => Math.round(x.top))).size > 1) out.push(m[0]);
+          }
+        }
+        return out;
+      });
+      assert.deepEqual(broken, [], w + " x " + h + ": no word broken between two letters");
+      assert.equal(await sideways(page), 0, w + " x " + h + ": no sideways scrolling");
     }
     await ctx.close();
   });
@@ -4285,6 +4316,61 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
     await b.bringToFront();
     await b.waitForTimeout(300);
     assert.equal(await text(b, "#home-note"), "A new donation was started in another window. The total that was on this screen is no longer kept.");
+    await ctx.close();
+  });
+  for (const then of ["Home with nothing added", "Erase all entries", "End with nothing added"]) {
+    await check("nothing can be saved at “Start Donation” over a finished donation, then " + then + ", then the browser saves again: the next donation keeps the finished one as the last one", async () => {
+      const { ctx, page } = await fresh();
+      const b = await second(ctx);
+      await page.bringToFront();
+      await page.click("#start-btn");
+      await add(page, "carrots", 3);
+      await page.click("#finish-btn");                            // $3.96, saved
+      await stub(page, ["sfbdi.donation.v2", "sfbdi.last.v1"]);
+      await page.click("#again-btn");                             // its only copy on the disk is the one under the donation
+      if (then === "Home with nothing added") await page.click("#home-btn");
+      else if (then === "Erase all entries") { await add(page, "bagels", 1); await page.click("#cancel-btn"); await yes(page); }
+      else { await page.click("#finish-btn"); await yes(page); }
+      await works(page);
+      await page.click("#start-btn");
+      await add(page, "tuna 5", 4);
+      assert.equal(await visible(page, "#warning"), false, "everything is saved: the warning is gone");
+      assert.deepEqual((await stored(page, "sfbdi.last.v1")).lines.map((l) => l.name + " x" + l.qty), ["Carrots 1 lb x3"], "written as the last donation");
+      await b.bringToFront();
+      await b.waitForTimeout(300);
+      assert.match(await text(b, "#home-last-text"), /^Last donation: \$3\.96,/, "the other window still names it");
+      await page.reload();
+      assert.match(await text(page, "#home-last-text"), /^Last donation: \$3\.96,/, "a window opened later names it");
+      assert.match(await text(page, "#resume-info"), /^4 items, \$3\.92/);
+      await ctx.close();
+    });
+  }
+  await check("two windows: this window's finished donation could not be written as the last one; the other window writes the total on this screen as the last one: it stays, and is the last donation here too", async () => {
+    const { ctx, page: a } = await fresh();
+    const b = await second(ctx);
+    await a.bringToFront();
+    await a.click("#start-btn");
+    await add(a, "carrots", 3);
+    await a.click("#finish-btn");
+    await a.click("#again-btn");
+    await add(a, "peanut butter l", 3);
+    await a.click("#finish-btn");                                 // $19.41
+    await stub(a, ["sfbdi.last.v1"]);                             // as when the disk is full: the new, empty donation still fits
+    await a.click("#again-btn");
+    assert.match(await text(a, "#warning"), /could not save the donation/);
+    await add(a, "tuna 5", 4);
+    await a.click("#finish-btn");                                 // $3.92, saved
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    await b.click("#start-btn");                                  // writes $3.92 as the last donation
+    assert.match(await text(b, "#don-last-text"), /^Last donation: \$3\.92,/);
+    await a.bringToFront();
+    await a.waitForTimeout(300);
+    assert.equal(await visible(a, "#s-finish"), true, "the total stays on screen");
+    assert.equal(await text(a, "#finish-total"), "$3.92");
+    assert.equal(await visible(a, "#warning"), false, "the donation that could not be written is no longer the last one");
+    await a.click("#home-btn");
+    assert.match(await text(a, "#home-last-text"), /^Last donation: \$3\.92,/, "not the donation before it");
     await ctx.close();
   });
 }

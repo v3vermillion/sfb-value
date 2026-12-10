@@ -308,7 +308,9 @@
   const lastDone = () => (don && don.finished ? don : last);
   let reopened = "";           // the last donation made the current one again ("Show it again") while it could not be written: its copy as the last one is still on the disk
   function saveDon() {
-    const theirs = !don && othersDon("");
+    // (also this window's last donation kept on the disk as its only copy (drop): the window shows that copy from now on,
+    // so that the next "Start Donation" writes it as the last one, not a new donation over it)
+    const theirs = !don && (othersDon("") || ownLastCopy());
     if (don) save(KEY.donation, don); else drop(KEY.donation);
     // The donation reopened from the last one is written now, or removed (erased, ended): its copy as the last one goes
     // too, unless it is the last donation again.
@@ -1553,6 +1555,14 @@
     const onShow = idOf(shown), wasLast = viewLast, hadDon = don ? don.started : "";
     list = readListNow();
     don = readDonNow();
+    // This window's last donation could not be written as the last one, and another window has since written one
+    // finished after it there: that one is the last donation now, in this window too (as it would be, had there been room).
+    if (unsaved.has(KEY.last) && KEY.last in memory) {
+      try {
+        const d = C.readDonation(JSON.parse(localStorage.getItem(KEY.last))), m = C.readDonation(JSON.parse(memory[KEY.last]));
+        if (d && d.finished && m && m.finished && d.finished > m.finished) { unsaved.delete(KEY.last); delete memory[KEY.last]; storageWorked(KEY.last, false); }
+      } catch (e) { /* left as it is */ }
+    }
     last = readLast();
     seen = stored();
     undo = null; say("");

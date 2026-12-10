@@ -356,7 +356,9 @@
     const kind = String(it.name).split(/\s-|-\s|\(|\d/)[0], more = v.concat(words((String(it.name).match(/\([^)]*\)/g) || []).join(" ")).filter((w) => !STOP.has(w)).map(cm));
     const ends = (text) => {
       const raw = words(text), cut = raw.findIndex((w, i) => i > 0 && PREP.has(w)), k = (cut > 0 ? raw.slice(0, cut) : raw).filter((w) => !STOP.has(w) && !SIZE.has(w)).map(cm);
-      return k.length > 0 && k[k.length - 1] === W[W.length - 1] && W.slice(0, -1).every((w) => k.includes(w) || more.includes(w));
+      // a word in its variety or brackets counts only where what it is is the last word alone ("Cheese (Cream)", "Bags - Kitchen
+      // Trash"): "Shower Gel (Hair & Body)" is a shower gel, "Fruit Cups (Plastic)" fruit, "Shaving Cream - Arctic Ice" a shaving cream
+      return k.length > 0 && k[k.length - 1] === W[W.length - 1] && W.slice(0, -1).every((w) => k.includes(w) || (k.length === 1 && more.includes(w)));
     };
     return W.length >= 2 && [kind].concat(kind.split(/\/|\sor\s/i)).some(ends);
   }

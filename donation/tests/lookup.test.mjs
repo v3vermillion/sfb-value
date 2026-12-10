@@ -795,3 +795,25 @@ test("the review of the merged fixes: a glued product's item in other styles; a 
   for (const q of ["chicken noodle soop", "chicken noodle soup 19 oz", "chicken noodle soap"]) assert.ok(!find(q).fixes.some((f) => /soup 19|soup$/.test(f.text) && f.text !== "chicken noodle soup"), q);
   assert.ok(offered(find("chicken noodle soop")).includes("Soup - (Chicken/-or-Tomato) Large"));
 });
+
+test("the second review of the merged fixes: a run-together product's first word in another product's brackets or variety is no match for it, and the administrator's slip is offered", () => {
+  const add = (...more) => items.concat(more.map((m, i) => ({ id: 990 + i, name: m[0], cents: 100, store: "", also: m[1] || "" })));
+  // what it is has another word before the last one, and the first word stands only in its brackets or variety: a look-alike
+  for (const [name, q] of [["Shower Gel (Hair & Body) 18 oz", "hairgel"], ["Barbasol Shaving Cream - Arctic Ice 10 oz", "icecream"], ["Fruit Cups (Plastic) 4 ct", "plasticcups"],
+    ["Cocoa Powder (Baking) 8 oz", "bakingpowder"], ["Shells & Cheese (Cream Sauce) 12 oz", "creamcheese"], ["Ice Cream (Sour Cherry) 48 oz", "sourcream"], ["Egg Rolls (Pizza) 6 ct", "pizzarolls"],
+    ["Barbasol Shaving Cream - Arctic Ice 10 oz", "2 icecream"], ["Shower Gel (Hair & Body) 18 oz", "hairgels"]]) {
+    assert.equal(C.search(add([name]), q).allOther, true, name + ", " + q);
+  }
+  // beside such a look-alike the administrator's item with a slip is offered as it is spelled
+  for (const [other, name, q, text] of [["Barbasol Shaving Cream - Arctic Ice 10 oz", "Ice Craem 48 oz", "icecream", "ice craem"], ["Shells & Cheese (Cream Sauce) 12 oz", "Cream Chese 8 oz", "creamcheese", "cream chese"],
+    ["Shower Gel (Hair & Body) 18 oz", "Hair Gell 8 oz", "hairgels", "hair gell"]]) {
+    const r = C.search(add([other], [name]), q);
+    assert.deepEqual(sure(r), [], q);
+    assert.deepEqual(r.fixes.map((f) => [f.text, names(f.items)]), [[text, [name]]], q);
+  }
+  // what it is in one word with the others in its brackets or variety is still the product
+  for (const [name, q, text] of [["Cheese (Cream) 8 oz", "creamcheese", "cream cheese"], ["Bags - Kitchen Trash", "trashbags", "trash bags"], ["Cups or Plates (Plastic) 50 ct", "plasticcups", "plastic cups"],
+    ["Cream - Light Sour", "sourcream", "sour cream"], ["Plates/Bowls (Paper)", "paperplates", "paper plates"], ["Pork Loin Chops 1 lb", "porkchops", "pork chops"]]) {
+    assert.deepEqual(C.search(add([name]), q).fixes.map((f) => [f.text, names(f.items)]), [[text, [name]]], name + ", " + q);
+  }
+});
