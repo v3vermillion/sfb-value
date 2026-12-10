@@ -7,7 +7,8 @@ The same file is also served at https://sfb-value.forgetraining.workers.dev ("Wh
 The Home screen shows its version (for example `Version 2.9a6cf6`); two different files never show the same one.
 
 ## Setting up the PC (once)
-1. Copy `SEFB-Donation-Inventory.html` to the PC (Desktop or Documents) and keep it in that one place.
+1. Download `SEFB-Donation-Inventory.html` (on GitHub, open the file and click **Download raw file**), put it on the PC
+   (Desktop or Documents) and keep it in that one place.
 2. Double-click it. It opens in the PC's browser (Edge or Chrome; Firefox works too). Always use the same browser
    and the same Windows sign-in: the price list is kept by that browser.
 3. The Home screen says "Setup is not finished on this computer". Click **Price list (administrators)** and
@@ -65,10 +66,11 @@ The screen locks itself after 10 minutes without use.
   second copy is on the disk at once (a browser writes its ordinary storage up to a minute late). When the app is
   opened again it brings back what the first copy lost. Both copies are in the same browser: clearing its data, or a
   broken PC, still loses them.
-- **Opened from the link instead of the file**, it needs the internet to open, and the browser keeps a separate price
-  list, password and donations for the link: what is saved through the link is not there when the file is opened, and
-  the other way round. Use one of the two on the PC and keep to it. Help shows which one is open ("Opened from: a file
-  on this computer." or "a web address."). The link shows a new version only once the new file is uploaded there.
+- **The link and the file keep separate lists.** Opened from https://sfb-value.forgetraining.workers.dev, the app needs
+  the internet to open, and the browser keeps a separate price list, password and donations for it. Use only one of the
+  two on the PC. Help shows which one is open ("Opened from: a file on this computer." or "a web address."). To switch,
+  finish the donation in progress, click **Save a backup copy**, open the other one, choose the password and click
+  **Load a backup copy**. The link shows a new version only after the new file is uploaded there.
 - The password keeps volunteers out of the price list. It is a lock on a shared PC, not protection against someone
   technical.
 - **If the password is forgotten:** open the file, click **Price list (administrators)**, type `#reset-password` in the

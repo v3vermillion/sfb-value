@@ -5,34 +5,41 @@ The Strongsville Emergency Food Bank's Donation Inventory: one HTML file that lo
 price for each donated item and totals the donation for its donation log, run on its one PC from disk (donation/,
 donation/README.md, docs/DECISIONS.md from 2026-12-05). The same file is served at https://sfb-value.forgetraining.workers.dev;
 no workflow in this repository deploys it (docs/DECISIONS.md 2026-12-10, "the repository's roles").
-The rest of the tree is the barcode price app (Walmart prices), copied from v3vermillion/sfb-barcode on 2026-10-26.
+The rest of the tree is the barcode price app (Walmart prices), copied from v3vermillion/sfb-barcode on 2026-10-26,
+with one change of that day made only here (the shared tally text without the verse, docs/DECISIONS.md 2026-10-26).
 sfb-barcode is its live home: it runs the pipeline and serves the app at https://sfb-barcode.forgetraining.workers.dev.
-Here the copy is kept but not run: every workflow is off. Keep `deploy-app` off: it deploys `app/` to the `sfb-value`
-Worker and would replace the Donation Inventory at the link with this old copy.
+Here the copy is kept but not run: every workflow is off and stays off unless the owner turns it on. `deploy-app`
+deploys `app/` to the `sfb-value` Worker and would replace the Donation Inventory at the link with this old copy;
+`keepalive`, once on, turns `deploy-app`, `pipeline`, `tests` and itself back on whenever it runs.
 
 ## Rules
 - Since 2026-10-07 Claude Code owns the pre-rollout automation (docs/DECISIONS.md, that date): it ships tested, reviewed
-  changes without waiting, and the owner's decisions arrive as `pipeline-alert` issues. Still proposed first, never done unilaterally:
+  changes without waiting, and the owner's decisions arrive as `pipeline-alert` issues (in sfb-barcode; none are opened here,
+  where every workflow is off). Still proposed first, never done unilaterally:
   anything touching secrets or the Cloudflare account, crawl scope, and work outside that list.
 - docs/DECISIONS.md is the source of truth; append a dated entry for every new decision.
 - Never commit secrets. They live in GitHub Actions secrets, Cloudflare Worker secrets, and the owner's password manager.
 - The owner works from a phone. Anything that must run goes through GitHub Actions or Cloudflare.
+- In this repository no workflow runs and no `pipeline-alert` issue is opened: run the Donation Inventory's checks in
+  the session before a commit, and turn no workflow on without the owner (see `deploy-app` and `keepalive` above).
 
 ## The Donation Inventory
-- donation/ (docs/DECISIONS.md 2026-12-05, both entries, 2026-12-06, 2026-12-07, both entries, 2026-12-08, all entries,
-  2026-12-09, both entries, and 2026-12-10, both entries; donation/README.md): the food bank's own fixed price list and
+- donation/ (every docs/DECISIONS.md entry from 2026-12-05 on, under "## Donation Inventory"; donation/README.md): the food bank's own fixed price list and
   donation total, one file that runs on its one PC from disk; lookup with corrections and other names (`core.js`;
   expectations in `tests/lookup-entries.json`), screens `ui.js`, `page.html`, `style.css`, starting list `items.json`,
   README screenshots `screens/`. Separate from the barcode app and the pipeline.
-- `node donation/build.mjs` after any source change (`--check` verifies the committed file is current; the tests workflow
-  runs it, but every workflow here is off, so run it before a commit).
-- Tests: `node --test donation/tests/*.test.mjs`, `node donation/tests/e2e.mjs` and `node donation/tests/powercut.mjs`
-  (browsers, with `BROWSER=firefox` for Firefox; never in CI).
+- `node donation/build.mjs` after any source change (`--check` verifies the committed file is current).
+- Tests: `node --test donation/tests/*.test.mjs` (unit); `node donation/tests/e2e.mjs` and
+  `node donation/tests/powercut.mjs` (browser checks, need Playwright; `BROWSER=firefox` for Firefox). No workflow runs
+  any of them here (`tests.yml` would run the unit tests and `--check`, and it is off): run all of them before a commit.
 - The online copy at https://sfb-value.forgetraining.workers.dev changes only when the file is uploaded there again
-  (the Cloudflare account: proposed first, never done unilaterally).
+  (the Cloudflare account: proposed first, never done unilaterally). No workflow here puts the Donation Inventory there;
+  `deploy-app`, if it were turned on, would replace it. The Worker also serves `sw.js`, which retires the barcode app's
+  offline copy on phones that had it from this address; it is in neither repository and an upload must keep it.
 
 ## The barcode app copy (not run here)
-Everything below describes the barcode app as sfb-barcode runs it. In this repository its code is a copy and none of it
+The barcode app is an offline PWA for volunteers: scan or type the donated item, get the exact item and its current
+price from the Walmart I/O Affiliate API. Design: docs/WORKFLOW.md. Everything below describes it as sfb-barcode runs it. In this repository its code is a copy and none of it
 runs: no schedule, no alerts, no deploys. Work on the barcode app belongs in sfb-barcode.
 
 ### How its pipeline runs itself (since 2026-10-07, from sfb-barcode)
