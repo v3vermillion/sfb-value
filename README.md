@@ -25,8 +25,8 @@ quantity, click *Add*. The running total and *Finish* stay at the top. *Finish* 
 log, and *Start Donation* begins the next donation.
 
 - The list shows the products that begin with what was typed. Capitals do not matter. Below them, under "Other matching
-  products", come products with the words elsewhere in the name or under another name ("jelly" finds Jam, "tp" finds
-  Toilet Paper).
+  products", come products with the words elsewhere in the name or under another name. When no product begins with what
+  was typed, those are listed under "Products for" what was typed ("jelly" finds Jam, "tp" finds Toilet Paper).
 - A misspelling is offered as a correction ("spagetti": did you mean **spaghetti**). A product that is not on the list
   is shown as not on the price list; the app never offers a similar product in its place, and the volunteer asks an
   administrator what to do.
@@ -82,7 +82,8 @@ full size.</sub>
   PC loses them.
 - Click *Save a backup copy* after every change to the price list, then email the file to yourself or copy it to a USB
   drive.
-- For a new version: click *Save a backup copy*, then put the new file where the old one was.
+- For a new version: click *Save a backup copy*, then put the new file where the old one was. In Edge and Chrome the
+  list is kept; in another browser, load the backup copy.
 
 ## The link
 
@@ -93,11 +94,13 @@ needs the internet to open.
   donations for each, so a change saved through one is not there through the other. *Help* shows which one is open
   ("Opened from: a file on this computer." or "a web address.").
 - To switch from one to the other: finish the donation in progress, click *Save a backup copy*, open the other one,
-  choose the administrator password, and click *Load a backup copy*.
+  click *Price list (administrators)*, type the administrator password (or choose one if it asks), and click *Load a
+  backup copy*. Then remove the one no longer used from the PC (delete the file, or the link's bookmark), so no one
+  opens its old list.
 - Trying the link on another computer or a phone changes nothing on the food bank's PC.
 - No workflow puts the Donation Inventory on the link: a new version reaches it only when the file is uploaded there
-  again. The link also serves `sw.js`, which removes the old barcode app from phones that installed it from this
-  address. That file is in neither repository, and an upload of a new version must keep it.
+  again. The link also serves `sw.js`, which clears the old barcode app's offline copy from phones that installed it
+  from this address (their Home Screen icon stays and now opens the Donation Inventory). That file is in neither repository, and an upload of a new version must keep it.
 
 ## Privacy
 
@@ -113,12 +116,13 @@ against someone technical. The repository holds no names of the food bank's staf
 |---|---|
 | `donation/` | The Donation Inventory: its sources (`core.js` rules, `ui.js` screens, `page.html`, `style.css`), the starting list `items.json`, the built file `SEFB-Donation-Inventory.html`, its tests, the screenshots above and its [README](donation/README.md). |
 | `docs/DECISIONS.md` | Every decision, dated. The Donation Inventory's entries begin on 2026-12-05. |
-| `app/`, `crawler/`, `pipeline/`, `data/`, `tests/`, `requirements.txt`, `.env.example`, the rest of `docs/`, `.github/` | The barcode price app (scan or type an item, see its Walmart price), copied from [sfb-barcode](https://github.com/v3vermillion/sfb-barcode) on October 26, 2026, with one change of that day made only here (the shared tally text without the verse). Its live home is sfb-barcode, which runs its pipeline and, since December 10, 2026, serves it at <https://sfb-barcode.forgetraining.workers.dev>. Here it is kept but not run. `.github/workflows/tests.yml` also runs the Donation Inventory's unit tests and `build.mjs --check`. |
+| `app/`, `crawler/`, `pipeline/`, `data/`, `tests/`, `requirements.txt`, `.env.example`, the rest of `docs/`, `.github/` | The barcode price app (scan or type an item, see its Walmart price), copied from [sfb-barcode](https://github.com/v3vermillion/sfb-barcode) on October 26, 2026, with one change of that day made only here (the shared tally text without the verse). Its live home is sfb-barcode, which runs its pipeline and, since December 10, 2026, serves it at <https://sfb-barcode.forgetraining.workers.dev>. Here it is kept but not run. `.github/workflows/tests.yml`, if it were turned on, would also run the Donation Inventory's unit tests and `build.mjs --check`. |
 | `data-store` branch | The barcode app's crawled price data, copied with it. Nothing here uses or updates it. |
 
 **Leave every workflow in this repository off.** `deploy-app` deploys `app/` to the `sfb-value` Worker, so it would
 replace the Donation Inventory at the link with this old copy of the barcode app. Once on, it runs when started by hand,
-on a push to `main` that touches `app/` or the barcode app's data files, and after every successful `pipeline` run.
+on a push to `main` that touches `app/`, `deploy-app.yml`, `crawler/normalize.py`, `crawler/identify.py`,
+`requirements.txt` or the barcode app's data files, and after every successful `pipeline` run.
 `keepalive`, once on, turns `deploy-app`, `pipeline`, `tests` and itself back on every Monday and whenever it is run.
 
 ## Changing the Donation Inventory

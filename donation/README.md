@@ -69,8 +69,9 @@ The screen locks itself after 10 minutes without use.
 - **The link and the file keep separate lists.** Opened from https://sfb-value.forgetraining.workers.dev, the app needs
   the internet to open, and the browser keeps a separate price list, password and donations for it. Use only one of the
   two on the PC. Help shows which one is open ("Opened from: a file on this computer." or "a web address."). To switch,
-  finish the donation in progress, click **Save a backup copy**, open the other one, choose the password and click
-  **Load a backup copy**. The link shows a new version only after the new file is uploaded there.
+  finish the donation in progress, click **Save a backup copy**, open the other one, click **Price list
+  (administrators)**, type the password (or choose one if it asks) and click **Load a backup copy**; then remove the one
+  no longer used from the PC (the file, or the link's bookmark). The link shows a new version only after the new file is uploaded there.
 - The password keeps volunteers out of the price list. It is a lock on a shared PC, not protection against someone
   technical.
 - **If the password is forgotten:** open the file, click **Price list (administrators)**, type `#reset-password` in the
