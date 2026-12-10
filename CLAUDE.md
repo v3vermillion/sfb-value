@@ -21,7 +21,8 @@ Work on the barcode app belongs in sfb-barcode.
 - Never put names of the food bank's staff or volunteers in the repository or the app.
 - Never write the volunteers' username or password in the repository (it is public): `core.js` `SIGN_IN` holds only a
   salted hash of the two (`makeSignIn`, new salt), and the tests use a stand-in record (docs/DECISIONS.md 2026-12-10,
-  "the volunteers' sign-in").
+  "the volunteers' sign-in"). Administrators change it on the PC ("Change volunteers' sign-in": a hash in the browser,
+  `sfbdi.signin.v1`, used only while `SIGN_IN` is the one it replaced).
 
 ## The Donation Inventory
 - donation/: the food bank's own fixed price list and donation total, one file that runs on its one PC from disk,

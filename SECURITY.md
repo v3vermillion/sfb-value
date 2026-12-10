@@ -6,10 +6,13 @@ before a fix is out.
 
 **What is public.** This repository holds code and documentation only. The deploy's credentials are GitHub Actions
 secrets, never in the repository. The volunteers' username and password are not in it either: the file holds only a
-salted, repeated SHA-256 of the two.
+salted, repeated SHA-256 of the two. Anyone can copy that hash from this public repository and try passwords against
+it offline, so a short or common password is weak there; an administrator can choose a new username and password on
+the PC (only their hash is kept, in the browser).
 
 **What the Donation Inventory stores.** The Donation Inventory (`donation/`) keeps the price list, the donations and a
-salted, repeated SHA-256 of the administrator password in the browser's own storage on the food bank's PC. It sends
+salted, repeated SHA-256 of the administrator password (and of the volunteers' sign-in, once an administrator changes
+it) in the browser's own storage on the food bank's PC. It sends
 nothing entered in it anywhere: once open, the page makes no network request (its code has none, and its content security
 policy, `default-src 'none'`, would block one), whether it is opened from the file or from
 https://sfb-value.forgetraining.workers.dev. Opened from the link, the browser fetches the page itself from Cloudflare.

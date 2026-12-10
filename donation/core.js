@@ -946,10 +946,27 @@
   function makeSignIn(user, password, salt) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(normUser(user) + "\n" + password, salt, PW_ROUNDS) }; }
   function checkSignIn(user, password, rec) { return checkPassword(normUser(user) + "\n" + String(password == null ? "" : password), rec); }
   /**
-   * The food bank's sign-in (the owner's of 2026-12-10). The repository is public, so only this is in it: a different
-   * username or password is a new record made with makeSignIn (a new salt), and a new version of the file.
+   * The food bank's sign-in as the file comes (the owner's of 2026-12-10). The repository is public, so only this is in
+   * it. The administrators can choose another one on the computer (the price list, "Change volunteers' sign-in"): that
+   * one is kept by the browser, made the same way, and read with readSignIn.
    */
   const SIGN_IN = { salt: "a3d4d0eb831a826980f919fa2638b42c", rounds: PW_ROUNDS, hash: "f78cb163079fb03c80d335f38ca5b493c513382b4627b3b8971180c986f326a1" };
+  const USER_MIN = 3;
+  /** A sign-in chosen on the computer, as the browser kept it ({ salt, rounds, hash, set, base }), or null. */
+  function readSignIn(rec, builtIn) {
+    if (!rec || typeof rec !== "object" || !builtIn) return null;
+    if (typeof rec.salt !== "string" || !/^[0-9a-f]{32}$/.test(rec.salt) || typeof rec.hash !== "string" || !/^[0-9a-f]{64}$/.test(rec.hash) || rec.rounds !== PW_ROUNDS) return null;
+    // It replaced the sign-in this file comes with. A new version of the file with another one of its own starts from
+    // that one: the way back when both the volunteers' sign-in and the administrator password are forgotten.
+    return rec.base === builtIn.hash ? rec : null;
+  }
+  /** Why a new username cannot be used ("" when it can). The password follows passwordProblem. */
+  function usernameProblem(user) {
+    const u = normUser(user);
+    if (!u) return "Type the new username.";
+    if (u.length < USER_MIN) return "Use at least " + USER_MIN + " characters in the username.";
+    return "";
+  }
 
   function passwordProblem(pw, again) {
     if (String(pw).length < PW_MIN) return "Use at least " + PW_MIN + " characters.";
@@ -974,6 +991,6 @@
     findLine, addLine, canAdd, setLineQty, removeLine, lineTotal, donationTotal, donationCount, readDonation,
     cleanAlso, validateItem, nextId, readList, toCSV, makeBackup, parseBackup, listDiff, isOlder,
     sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash, isResetText,
-    normUser, makeSignIn, checkSignIn, SIGN_IN,
+    normUser, makeSignIn, checkSignIn, SIGN_IN, readSignIn, usernameProblem,
   };
 });

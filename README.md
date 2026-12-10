@@ -21,8 +21,11 @@ sheet of November 1, 2026.
 ## How it is used
 
 **Everyone signs in first** with the volunteers' username and password, shared by all the volunteers (administrators
-use them too). Capitals do not matter in the username; they do in the password. Signing in lasts until the browser is
-closed or someone clicks *Sign out* on the Home screen; a donation in progress is kept.
+use them too). Capitals do not matter in the username; they do in the password. Signing in lasts for that window until
+it is closed or someone clicks *Sign out* on the Home screen, which signs out every window of the app; a new window asks
+again, and so does a browser that reopens its tabs after it was closed. A donation in progress is kept. An administrator can change the
+username and password on the Price list screen (*Change volunteers' sign-in*). An administrator who forgot them clicks
+*Administrators: forgot the username or password?* on the sign-in screen and types the administrator password.
 
 **Volunteers.** Click *Start Donation*, start typing the product name, choose the product, type the
 quantity, click *Add*. The running total and *Finish* stay at the top. *Finish* shows the total to write in the donation
@@ -41,7 +44,7 @@ log, and *Start Donation* begins the next donation.
 
 **Administrators (the administrator password as well).** *Price list (administrators)* opens the Price list screen: *Add an item*, *Change* or
 *Delete* beside an item, "Other names" for an item, *Print the list*, *Save a backup copy*, *Load a backup copy*, *Make
-an Excel copy*, *Change password* and the printable *Instructions*. The price list locks itself after 10 minutes without
+an Excel copy*, *Change password* (the administrator password), *Change volunteers' sign-in* and the printable *Instructions*. The price list locks itself after 10 minutes without
 use.
 
 The full guide is [donation/README.md](donation/README.md): what volunteers see, backup copies, a forgotten password, a
@@ -119,7 +122,8 @@ The same app is also at <https://sfb-value.forgetraining.workers.dev>. It needs 
 ## Privacy
 
 Nothing the app keeps leaves the PC. Neither the volunteers' username nor their password is in the file or in this
-repository, which is public: the file holds only a salted, repeated SHA-256 of the two. Once open, the page makes no network request: its code has none, and its content
+repository, which is public: the file holds only a salted, repeated SHA-256 of the two, and a username and password an
+administrator chooses on the PC are kept the same way, in the browser. Once open, the page makes no network request: its code has none, and its content
 security policy (`default-src 'none'`) would block one. Opened from the link, the browser fetches the page itself from
 Cloudflare. The price list, the donations and a salted, repeated SHA-256 of the password are kept in the browser's own
 storage on that PC. The password keeps volunteers out of the price list on a shared PC; it is a lock, not protection
@@ -160,7 +164,7 @@ Edit the sources in `donation/` (`core.js` rules, `ui.js` screens, `page.html`, 
 node donation/build.mjs                         # rebuilds the single file; commit it with the sources
 node donation/build.mjs --check                 # fails when the committed file is not what the sources build
 node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
-node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (217 checks)
+node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (230 checks)
 BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox
 node donation/tests/powercut.mjs                # the browser killed a moment after Add: the product must be there
 BROWSER=firefox node donation/tests/powercut.mjs

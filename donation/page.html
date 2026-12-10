@@ -20,7 +20,6 @@
   <!-- Volunteers: sign in (every screen is behind it) -->
   <section id="s-signin" class="screen center" hidden>
     <h1>Donation Inventory</h1>
-    <p class="lead">Sign in with the volunteers’ username and password.</p>
     <form id="signin-form" class="stack" novalidate>
       <label for="si-user">Username</label>
       <input id="si-user" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60">
@@ -30,6 +29,7 @@
       <button type="submit" class="primary big" id="signin-submit">Sign in</button>
     </form>
     <p class="quiet">The administrators have the username and password.</p>
+    <p id="signin-admin-row" hidden><button type="button" id="signin-admin" class="link">Administrators: forgot the username or password?</button></p>
     <p class="quiet" id="signin-version"></p>
   </section>
 
@@ -119,7 +119,6 @@
   <section id="s-login" class="screen center" hidden>
     <h1 id="login-title">Administrator</h1>
     <p id="login-lead" class="lead"></p>
-    <p id="login-first" class="notice" hidden>This is the first-time setup screen. If the food bank already uses the app on this computer, the saved price list and password are missing. Stop and tell an administrator. To get the price list back, an administrator chooses a password here, then clicks “Load a backup copy” on the Price list screen.</p>
     <form id="login-form" class="stack" novalidate>
       <label for="pw">Password</label>
       <input id="pw" type="password" autocomplete="off" maxlength="100" aria-describedby="pw-hint">
@@ -148,6 +147,7 @@
       <button type="button" id="list-restore" class="secondary">Load a backup copy</button>
       <button type="button" id="list-csv" class="secondary">Make an Excel copy</button>
       <button type="button" id="pw-change" class="secondary">Change password</button>
+      <button type="button" id="signin-change" class="secondary">Change volunteers’ sign-in</button>
       <button type="button" id="guide-btn" class="secondary">Instructions</button>
       <button type="button" id="admin-lock" class="secondary">Lock and leave</button>
       <input type="file" id="restore-file" accept=".json,application/json" hidden>
@@ -178,7 +178,8 @@
       <p>The price list and every change to it are kept by the web browser on this computer only. They are not on the internet and not in the app file.</p>
       <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer breaks. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the starting list and says so on the Home screen.</p>
       <h2>The volunteers’ sign-in</h2>
-      <p>Everyone, administrators included, first signs in with the volunteers’ username and password (not printed here). Signing in lasts until the browser is closed or someone clicks <b>Sign out</b>. If the browser offers to save the password, click <b>Never</b>. Another username or password needs a new version of the app.</p>
+      <p>Everyone, administrators included, first signs in with the volunteers’ username and password (not printed here). Signing in lasts for that window until it is closed or someone clicks <b>Sign out</b>. If the browser offers to save the password, click <b>Never</b>.</p>
+      <p>To change them, click <b>Change volunteers’ sign-in</b> on the Price list screen. If they are forgotten, click <b>Administrators: forgot the username or password?</b> on the sign-in screen and type the administrator password.</p>
       <h2>Save a backup copy after every change</h2>
       <ol>
         <li>On the Price list screen, click <b>Save a backup copy</b>. The file is saved in the Downloads folder.</li>
@@ -245,7 +246,7 @@
       <p>Closing the window does not lose a donation. Open the app again and click <b>Continue the donation in progress</b>.</p>
       <p>If a product is not on the price list, ask an administrator what to do.</p>
       <h2>Signing in</h2>
-      <p>The app asks for the volunteers’ username and password once each time the browser is opened. Capitals do not matter in the username; they do in the password. When you leave the computer, click <b>Sign out</b> on the Home screen. A donation in progress is kept.</p>
+      <p>The app asks for the volunteers’ username and password in each new window, and again after the browser is closed. Capitals do not matter in the username; they do in the password. When you leave the computer, click <b>Sign out</b> on the Home screen: every window of the app signs out. A donation in progress is kept. If you forget the username or password, ask an administrator.</p>
       <h2>This computer</h2>
       <p id="help-computer"></p>
     </div>
@@ -307,6 +308,29 @@
     <div class="row end foot">
       <button type="button" id="pwd-cancel" class="secondary big">Cancel</button>
       <button type="submit" class="primary big">Change password</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Change the volunteers' sign-in -->
+<dialog id="vsi" class="no-print">
+  <form id="vsi-form" class="stack" novalidate>
+    <h2>Change the volunteers’ sign-in</h2>
+    <p class="quiet">Everyone signs in on this computer with the new username and password from now on.</p>
+    <label for="v-admin">Administrator password</label>
+    <input id="v-admin" type="password" autocomplete="off" maxlength="100">
+    <p id="vsi-error" class="error" role="alert"></p>
+    <label for="v-user">New username</label>
+    <input id="v-user" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60" aria-describedby="v-user-hint">
+    <p id="v-user-hint" class="quiet">Use at least 3 characters. Capitals and extra spaces do not matter.</p>
+    <label for="v-new">New password</label>
+    <input id="v-new" type="password" autocomplete="off" maxlength="100" aria-describedby="v-hint">
+    <p id="v-hint" class="quiet">Use at least 4 characters. Capitals matter. Do not use the administrator password.</p>
+    <label for="v-new2">Type the new password again</label>
+    <input id="v-new2" type="password" autocomplete="off" maxlength="100">
+    <div class="row end foot">
+      <button type="button" id="vsi-cancel" class="secondary big">Cancel</button>
+      <button type="submit" class="primary big">Change sign-in</button>
     </div>
   </form>
 </dialog>

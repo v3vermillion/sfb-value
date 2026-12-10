@@ -21,12 +21,25 @@ show the same one.
 
 ## Signing in (everyone)
 The app opens on a sign-in screen: one username and password shared by all the volunteers (the specification: "All
-donation people will share one login/password"); administrators sign in with them too. Capitals and spaces do not
-matter in the username; capitals do in the password. Signing in lasts until the browser is closed or **Sign out** on
-the Home screen is clicked; a donation in progress is kept and offered again after the next sign-in. A new window asks
-again. Neither the username nor the password is in this repository (it is public): the file holds only a salted,
-repeated SHA-256 of the two (`SIGN_IN` in `core.js`), so another username or password needs a new version of the file
-(`makeSignIn`, with a new salt). The sign-in is a lock on a shared PC, like the administrator password.
+donation people will share one login/password"); administrators sign in with them too. Capitals and extra spaces (at
+the ends, or doubled) do not matter in the username; capitals do in the password. Signing in lasts for that window until
+it is closed or **Sign out** on the Home screen is clicked, which signs out every window of the app; a donation in
+progress is kept and offered again after the next sign-in. A new window asks again, and so does a browser that reopens
+its tabs after it was closed (Edge and Chrome's "Continue where you left off"). Neither the username nor the password is in this repository (it is public): the file holds only a salted,
+repeated SHA-256 of the two (`SIGN_IN` in `core.js`). The sign-in is a lock on a shared PC, like the administrator
+password.
+
+- **Changing them:** on the Price list screen, click **Change volunteers' sign-in**, type the administrator password,
+  the new username (at least 3 characters) and the new password twice (at least 4 characters, not the administrator
+  password), then **Change sign-in**. From then on only the new ones open the app in that browser on that PC (the file
+  and the link keep separate sign-ins, as they keep separate lists); anyone signed in stays signed in until they sign
+  out. The browser keeps only a salted hash of them, with its second copy, like the price list. A backup copy holds the
+  price list only, not the sign-in.
+- **Forgotten:** on the sign-in screen, click **Administrators: forgot the username or password?** (shown once an
+  administrator password is set), type the administrator password: the price list opens, signed in, and **Change
+  volunteers' sign-in** sets new ones. If the administrator password is forgotten too, a new version of the file with
+  another username and password of its own (`makeSignIn`, a new salt) starts from those: a sign-in chosen on the PC
+  applies only to the version of the file's own sign-in it replaced.
 
 ## Using it (volunteers)
 Start Donation → type the product name → choose the product → type the quantity → Add. The running total and
@@ -61,7 +74,8 @@ Finish stay at the top. Finish shows the total to write in the donation log; Sta
 
 ## The price list (administrators: the sign-in, then the administrator password)
 Add, change or delete items; give an item other names ("Other names"); print the list (description and price);
-save a backup copy; load a backup copy; make an Excel copy (for reading); change the password.
+save a backup copy; load a backup copy; make an Excel copy (for reading); change the administrator password; change the
+volunteers' sign-in.
 The screen locks itself after 10 minutes without use.
 
 ## What to know
@@ -111,6 +125,6 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts and the reviews found, and the volunteers' sign-in (217 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
+  shifts and the reviews found, and the volunteers' sign-in (230 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; the `donation` workflow runs it in both)

@@ -19,7 +19,7 @@ const engine = pw[BROWSER];
 const file = new URL("../SEFB-Donation-Inventory.html", import.meta.url);
 const launch = BROWSER === "firefox" ? { firefoxUserPrefs: { "security.fileuri.strict_origin_policy": true } } : {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const SIGNED_IN = () => { try { sessionStorage.setItem("sfbdi.signedIn", "1"); } catch (e) { /* storage blocked */ } };
+const SIGNED_IN = () => { try { sessionStorage.setItem("sfbdi.signedIn", JSON.stringify({ g: 0, t: Date.now() })); } catch (e) { /* storage blocked */ } };   // never signed out here; localStorage is not read this early
 let failed = 0;
 /** The app's IndexedDB copy of the donation holds the product (what: "add") or its erasure ("erase"). */
 const secondCopy = (page, what) => page.evaluate((what) => new Promise((done) => {
