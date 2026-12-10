@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id);
   const KEY = {
     list: "sfbdi.list.v1", auth: "sfbdi.auth.v1", donation: "sfbdi.donation.v2", donationV1: "sfbdi.donation.v1",
-    last: "sfbdi.last.v1", damaged: "sfbdi.list.damaged", before: "sfbdi.list.before",
+    last: "sfbdi.last.v1", damaged: "sfbdi.list.damaged", before: "sfbdi.list.before", signin: "sfbdi.signin.v1",
   };
   const IDLE_MS = 10 * 60 * 1000;      // the price list locks itself after this long without use
   const VERSION = document.body.getAttribute("data-version") || "";
@@ -43,7 +43,7 @@
    * lesser loss: the warning names the other part.
    */
   function failedPart() {
-    const kinds = new Set(Array.from(failed, (k) => (k === "all" ? "all" : /donation|last/.test(k) ? "donation" : k === KEY.before ? "undo" : "list")));
+    const kinds = new Set(Array.from(failed, (k) => (k === "all" ? "all" : /donation|last/.test(k) ? "donation" : k === KEY.before ? "undo" : k === KEY.signin ? "signin" : "list")));
     if (kinds.size > 1) kinds.delete("undo");
     return kinds.size === 1 ? Array.from(kinds)[0] : "all";
   }
@@ -57,6 +57,7 @@
     warn("storage", part === "donation" ? "This browser could not save the donation. It will be lost when this window is closed. Write down its total, then tell an administrator."
       : part === "list" ? "This browser could not save the last change to the price list or its password. It will be lost when this window is closed. Save a backup copy, then tell an administrator."
       : part === "undo" ? "This browser could not save the previous list. “Undo” works only until this window is closed. The price list itself is saved."
+      : part === "signin" ? "This browser could not save the volunteers’ new username and password. The earlier ones apply again when this window is closed."
       : "This browser is not saving anything. The donation and any changes to the price list will be lost when this window is closed. Tell an administrator.");
   }
   /**
@@ -145,7 +146,7 @@
     catch (e) { delete memory[key]; unsaved.add(key); storageFailed(key); }
     remember();
   }
-  const KEPT = [KEY.list, KEY.auth, KEY.donation, KEY.donationV1, KEY.last, KEY.before];
+  const KEPT = [KEY.list, KEY.auth, KEY.donation, KEY.donationV1, KEY.last, KEY.before, KEY.signin];
   const stored = () => KEPT.map(rawGet).join("\u0001");
   function remember() { if (seen !== null) seen = stored(); }
   try { localStorage.setItem("sfbdi.probe", "1"); localStorage.removeItem("sfbdi.probe"); } catch (e) { storageFailed(); }
@@ -281,7 +282,30 @@
   }
   let last = readLast();
   if (!last && don && rawGet(KEY.last) != null && C.readDonation(load(KEY.last))) drop(KEY.last);   // the window was closed, or the power went, in that moment
+  // The volunteers' sign-in holds for this window (sessionStorage) until it is closed or "Sign out" is clicked. Edge and
+  // Chrome bring a window's sessionStorage back when they reopen the tabs of a browser that was closed ("Continue where
+  // you left off"): a window brought back that way (a "back_forward" start), or one last seen more than a few minutes
+  // ago, asks again. A reload keeps the sign-in.
+  // "Sign out" in one window signs out every window of the app: SIGNED_OUT (localStorage) counts the sign-outs, and a
+  // window is signed in only under the count it signed in with.
+  const SIGNED = "sfbdi.signedIn";      // in sessionStorage: { g: the count it signed in under, t: when it was last seen signed in }
+  const SIGNED_OUT = "sfbdi.signedOut";
+  const SIGNED_GAP = 3 * 60 * 1000;
+  const signOuts = () => { try { return Number(localStorage.getItem(SIGNED_OUT)) || 0; } catch (e) { return 0; } };
+  let signedIn = false, signedUnder = 0;
+  try {
+    const nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
+    const rec = JSON.parse(sessionStorage.getItem(SIGNED) || "null");
+    signedIn = !(nav && nav.type === "back_forward") && !!rec && typeof rec.t === "number" && Math.abs(Date.now() - rec.t) < SIGNED_GAP && rec.g === signOuts();
+    signedUnder = signedIn ? rec.g : 0;
+    if (!signedIn) sessionStorage.removeItem(SIGNED);
+  } catch (e) { signedIn = false; }      // not kept, or unreadable: sign in again
+  function seenSignedIn() { if (signedIn) { try { sessionStorage.setItem(SIGNED, JSON.stringify({ g: signedUnder, t: Date.now() })); } catch (e) { /* this window stays signed in until it is closed */ } } }
+  seenSignedIn();
+  setInterval(seenSignedIn, 30000);
+  window.addEventListener("pagehide", seenSignedIn);
   let unlocked = false;        // the administrator area; never kept past this window
+  let adminDoor = false;       // the administrator password screen was opened from the sign-in screen (not signed in)
   let picked = null;           // the item chosen, waiting for its quantity
   let shown = [];              // the items listed under the search box, in order
   let active = -1;             // the one Enter would choose; -1: none
@@ -354,11 +378,19 @@
   const readBefore = () => C.readList(load(KEY.before), original.items);
 
   // ---- screens ----
-  const screens = ["home", "donation", "finish", "login", "admin", "guide", "help"];
+  const screens = ["signin", "home", "donation", "finish", "login", "admin", "guide", "help"];
   function show(name) {
+    // Every screen is behind the volunteers' sign-in, whatever asked for it. The one exception: the administrator password
+    // screen, reached from the sign-in screen's "Administrators: forgot the username or password?" while an administrator
+    // password is set (never the screen that chooses one).
+    if (!signedIn && !(name === "login" && adminDoor && load(KEY.auth))) {
+      if (current === "signin") return;  // already there: what is being typed stays
+      name = "signin";
+    }
+    if (name !== "login") adminDoor = false;
     current = name;
     for (const s of screens) $("s-" + s).hidden = s !== name;
-    $("home-btn").hidden = name === "home";
+    $("home-btn").hidden = name === "home" || name === "signin";
     if (name !== "admin" && name !== "guide") unlocked = false;
     if (name !== "home") homeNote = "";
     if (name !== "donation") moved = "";
@@ -367,6 +399,7 @@
     if (name === "home") renderHome();
     if (name === "donation") { renderLines(); renderOpened(); backToSearch(false); }
     if (name === "finish") { renderFinish(); $("finish-title").focus(); }    // never a button: a stray Enter or Space must do nothing here
+    if (name === "signin") renderSignin();
     if (name === "login") renderLogin();
     if (name === "admin") { renderAdmin(); $("admin-q").focus(); }
     if (name === "guide") { facts($("guide-computer")); $("guide-back").focus(); }
@@ -451,6 +484,64 @@
     if (e.key === "Backspace" || (e.key.length === 1 && !(e.key === " " && tag === "BUTTON"))) focusBox();
   });
 
+  // ---- volunteers: sign in ----
+  // One username and password shared by everyone who totals donations (the specification: "All donation people will
+  // share one login/password"); only a salted hash of them is in the file (core.js, SIGN_IN). Signing in lasts until
+  // the browser is closed (sessionStorage: each window signs in once) or "Sign out" is clicked. The price list still
+  // needs the administrator password as well. The administrators can choose another username and password on this
+  // computer (the price list, "Change volunteers' sign-in"); the browser keeps only its hash, like the file's own.
+  /** The sign-in that applies: the one chosen on this computer, else the one this file comes with. */
+  function signInRecord() { return C.readSignIn(load(KEY.signin), C.SIGN_IN) || C.SIGN_IN; }
+  function chosenSignIn() { return C.readSignIn(load(KEY.signin), C.SIGN_IN); }
+  function renderSignin() {
+    $("si-user").value = ""; $("si-pw").value = ""; $("signin-error").textContent = "";
+    $("signin-admin-row").hidden = !load(KEY.auth);      // the way in for an administrator who forgot them: only with a password to type
+    $("signin-version").textContent = VERSION ? "Version " + VERSION : "";
+    $("si-user").focus();
+  }
+  $("signin-admin").addEventListener("click", () => {
+    if (signedIn || !load(KEY.auth)) { renderSignin(); return; }
+    adminDoor = true;
+    show("login");
+  });
+  $("signin-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (signedIn) return;
+    const user = $("si-user").value, pw = $("si-pw").value;
+    // the reason and the box the keyboard goes to are both in view on a zoomed page
+    if (!user.trim() || !pw) {
+      $("signin-error").textContent = "Type the username and the password.";
+      seeRefusal($(user.trim() ? "si-pw" : "si-user"), $("signin-error"));
+      return;
+    }
+    if (!C.checkSignIn(user, pw, signInRecord())) {
+      $("signin-error").textContent = "The username or password is incorrect. Try again.";
+      $("si-pw").value = ""; seeRefusal($("si-pw"), $("signin-error"));
+      return;
+    }
+    signIn();
+    $("si-user").value = ""; $("si-pw").value = ""; $("signin-error").textContent = "";
+    reread();
+    show("home");
+    resetAsked();                      // #reset-password at the end of the address waited for the sign-in
+  });
+  function signIn() { signedIn = true; signedUnder = signOuts(); seenSignedIn(); }
+  /** Back to the sign-in screen: what was open closes (a price list locks), a donation in progress is kept. */
+  function signOutHere() {
+    closeDialogs();
+    signedIn = false;
+    try { sessionStorage.removeItem(SIGNED); } catch (err) { /* nothing was kept */ }
+    show("signin");
+  }
+  /** "Sign out" clicked in another window signs this one out too. */
+  function signedOutElsewhere() { if (signedIn && signOuts() !== signedUnder) signOutHere(); }
+  window.addEventListener("storage", (e) => { if (e.key === SIGNED_OUT || e.key === null) signedOutElsewhere(); });
+  window.addEventListener("focus", signedOutElsewhere);
+  $("signout-btn").addEventListener("click", () => {
+    try { localStorage.setItem(SIGNED_OUT, String(signOuts() + 1)); } catch (err) { /* other windows stay signed in */ }
+    signOutHere();
+  });
+
   // ---- home ----
   function renderHome() {
     const auth = load(KEY.auth), note = $("setup-notice");
@@ -458,7 +549,7 @@
     if (!auth) {
       note.textContent = listStored
         ? "No administrator password is set on this computer. An administrator needs to open the price list and choose one."
-        : "Setup is not finished on this computer. No administrator password is set, and the price list is the starting list dated " + longDate(original.listDate) + ", with no later changes. Tell an administrator before totaling donations. Until setup is finished, totals use the starting list’s prices.";
+        : "Setup is not finished on this computer. No administrator password for the price list is set, and the price list is the starting list dated " + longDate(original.listDate) + ", with no later changes. Tell an administrator before totaling donations. Until setup is finished, totals use the starting list’s prices.";
     }
     $("home-note").hidden = !homeNote;
     $("home-note").textContent = homeNote;
@@ -536,6 +627,7 @@
   $("home-last-show").addEventListener("click", showLast);
   $("don-last-show").addEventListener("click", async () => { if (await pendingOk("Leave")) showLast(); else $("qty").focus(); });
   $("home-btn").addEventListener("click", async () => {
+    if (!signedIn) { show("signin"); return; }          // from the administrator password screen reached from the sign-in
     if (current === "admin" || current === "guide") { leaveAdmin(); return; }
     if (current === "donation" && !(await pendingOk("Leave"))) { $("qty").focus(); return; }
     if (don && !don.finished && !don.lines.length && !don.was) { don = null; saveDon(); }   // a donation with nothing in it is not kept
@@ -1149,16 +1241,17 @@
   }
   function renderLogin() {
     const first = !load(KEY.auth);
+    const door = !signedIn;                                       // reached from the sign-in screen: the password also signs in
     $("login-title").textContent = first ? "Choose the administrator password" : "Administrator";
     const set = first ? "" : pwSet(load(KEY.auth), true);       // seen before the password is typed: a password someone else chose shows here
-    $("login-lead").textContent = !first ? "Type the administrator password to change or print the price list." + (set ? " The password was set " + (/^[A-Z]/.test(set) ? "on " : "") + set + "." : "")
+    $("login-lead").textContent = door ? "Type the administrator password. The price list opens, and “Change volunteers’ sign-in” there sets a new username and password."
+      : !first ? "Type the administrator password to change or print the price list." + (set ? " The password was set " + (/^[A-Z]/.test(set) ? "on " : "") + set + "." : "")
       : listStored ? "The administrator password was cleared. The price list was kept. Choose a new password and keep it somewhere safe."
-      : "The price list can only be changed with this password. Choose one now and keep it somewhere safe.";
-    $("login-first").hidden = !first || listStored;              // "the saved list is missing" is said only when it is
+      : "The price list can only be changed with this password. Choose one now and keep it somewhere safe. If the food bank already used the app on this computer, its saved price list is missing: choose a password, then click “Load a backup copy” to get it back.";
     $("pw2-wrap").hidden = !first;
     $("login-submit").textContent = first ? "Save password" : "Open the price list";
-    $("login-forgot").hidden = first;
-    $("pw-hint").hidden = !first;
+    $("login-forgot").hidden = first || door;
+    $("pw-hint").hidden = !first; $("pw-hint").style.visibility = "";
     $("pw").value = ""; $("pw2").value = ""; $("login-error").textContent = "";
     if (!first && lockedUntil > Date.now()) lockWait("Too many incorrect passwords.");
     $("pw").focus();
@@ -1173,12 +1266,13 @@
     e.preventDefault();
     reread();
     const auth = load(KEY.auth), pw = $("pw").value;
+    if (!signedIn && !auth) { $("pw").value = ""; show("signin"); return; }   // the password was cleared meanwhile: there is nothing to type
     if (!auth) {
       if ($("pw2-wrap").hidden) { renderLogin(); return; }       // the password was cleared in the meantime: show the right form
       const problem = C.passwordProblem(pw, $("pw2").value);
       if (problem) {
         $("login-error").textContent = problem; $("pw").value = ""; $("pw2").value = ""; $("pw").focus();   // both are typed again: neither box shows what it holds
-        $("pw-hint").hidden = problem === $("pw-hint").textContent;     // the rule is not said twice
+        $("pw-hint").style.visibility = problem === $("pw-hint").textContent ? "hidden" : "";   // the rule is not said twice; its line stays (nothing moves)
         $("login-submit").scrollIntoView({ block: "nearest" });         // the line that was added does not push the button out of the window
         return;
       }
@@ -1186,7 +1280,11 @@
       save(KEY.list, list); listStored = true;                   // from now on the list and the password are kept together
     } else {
       if (!$("pw2-wrap").hidden) { renderLogin(); return; }      // a password was chosen in another window meanwhile
-      if (C.isResetText(pw)) { $("pw").value = ""; askReset(true); return; }   // the forgotten-password words, typed where the password goes
+      if (C.isResetText(pw)) {                                   // the forgotten-password words, typed where the password goes
+        $("pw").value = "";
+        if (!signedIn) { $("login-error").textContent = "Sign in first. The administrator password can be cleared only after signing in."; $("pw").focus(); return; }
+        askReset(true); return;
+      }
       if (lockedUntil > Date.now()) { $("pw").value = ""; lockWait("Too many incorrect passwords."); return; }   // typed again after the wait, like every refused password
       if (!C.checkPassword(pw, auth)) {
         wrong++;
@@ -1196,6 +1294,7 @@
         return;
       }
       wrong = 0;
+      if (!signedIn) signIn();                                  // an administrator who came from the sign-in screen
     }
     $("pw").value = ""; $("pw2").value = "";
     unlocked = true;
@@ -1203,6 +1302,13 @@
     $("admin-q").value = ""; said("");
     show("admin");
   });
+
+  // A red reason goes as soon as a box it is about is changed: a corrected entry never looks still wrong. (The wait
+  // after too many incorrect passwords stays: it counts down by itself.)
+  for (const [boxes, why] of [[["si-user", "si-pw"], "signin-error"], [["pw", "pw2"], "login-error"], [["e-name"], "e-name-error"], [["e-price"], "e-price-error"],
+    [["p-old", "p-new", "p-new2"], "pwd-error"], [["v-admin", "v-user", "v-new", "v-new2"], "vsi-error"]]) {
+    for (const b of boxes) $(b).addEventListener("input", () => { if (why === "login-error" && lockedUntil > Date.now()) return; $(why).textContent = ""; });
+  }
 
   // ---- administrator: the list ----
   function renderAdmin() {
@@ -1220,7 +1326,8 @@
     }
     if (!found.length) body.appendChild(el("tr", null, [el("td", { colspan: "5", text: list.items.length ? "No item matches." : "The price list is empty." })]));
     $("admin-info").textContent = items(list.items.length) + " · last changed " + longDate(list.changed) + " · last backup copy: " + (list.backup ? when(list.backup) : "never")
-      + " · password set " + (pwSet(auth, true) || "(date not recorded)");
+      + " · password set " + (pwSet(auth, true) || "(date not recorded)")
+      + (chosenSignIn() ? " · volunteers’ sign-in changed " + (pwSet(chosenSignIn(), true) || "(date not recorded)") : "");
     $("admin-backup").hidden = !list.dirty;
     const was = readBefore(), kept = was ? load(KEY.before) || {} : {};
     $("list-undo-row").hidden = !was;
@@ -1519,6 +1626,44 @@
     else said("The password was changed.");
   });
 
+  // The volunteers' sign-in, chosen again by an administrator. The browser keeps only its salted hash (as core.js keeps
+  // the file's own), with the sign-in it replaced: a new version of the file with another sign-in of its own starts
+  // from that one. Nothing is said to have changed unless the new username and password now open the sign-in.
+  $("signin-change").addEventListener("click", () => {
+    if (!unlocked) return;
+    for (const id of ["v-admin", "v-user", "v-new", "v-new2"]) $(id).value = "";
+    $("vsi-error").textContent = "";
+    $("vsi").showModal(); $("vsi").scrollTop = 0; $("v-admin").focus();
+    requestAnimationFrame(() => { if (document.activeElement === $("v-admin")) $("vsi").scrollTop = 0; });
+  });
+  $("vsi-cancel").addEventListener("click", () => $("vsi").close());
+  function vsiError(box, text) { box.after($("vsi-error")); $("vsi-error").textContent = text; seeRefusal(box, $("vsi-error")); }
+  $("vsi-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    reread();
+    if (!unlocked) return;
+    const auth = load(KEY.auth), user = $("v-user").value, pw = $("v-new").value;
+    if (!C.checkPassword($("v-admin").value, auth)) { $("v-admin").value = ""; vsiError($("v-admin"), "The administrator password is incorrect."); return; }
+    const userProblem = C.usernameProblem(user);
+    if (userProblem) { vsiError($("v-user"), userProblem); return; }
+    const problem = C.passwordProblem(pw, $("v-new2").value)
+      || (C.checkPassword(pw, auth) ? "This is the administrator password. Choose a different password for the volunteers." : "");
+    if (problem) { $("v-new").value = ""; $("v-new2").value = ""; vsiError($("v-new"), problem); return; }
+    let kept = null;                                            // what the browser holds now: what applies if this cannot be saved
+    try { kept = localStorage.getItem(KEY.signin); } catch (err) { /* nothing is held */ }
+    save(KEY.signin, Object.assign(C.makeSignIn(user, pw, newSalt()), { set: nowISO(), base: C.SIGN_IN.hash }));
+    if (!C.checkSignIn(user, pw, signInRecord())) {             // never "changed" unless it is
+      vsiError($("v-new"), "The sign-in could not be changed. Try again."); return;
+    }
+    for (const id of ["v-admin", "v-user", "v-new", "v-new2"]) $(id).value = "";
+    $("vsi").close();
+    renderAdmin();
+    if (notSaved(KEY.signin)) {
+      said("The volunteers’ username and password were changed in this window only. This browser could not save them. After this window is closed, " + (C.readSignIn(JSON.parse(kept || "null"), C.SIGN_IN) ? "the earlier ones apply." : "the ones the app came with apply."), true);
+    }
+    else said("The volunteers’ username and password were changed. From now on, everyone signs in on this computer with the new ones.");
+  });
+
   // An unattended price list locks itself.
   let lastUse = Date.now();
   for (const ev of ["pointerdown", "pointermove", "keydown", "input", "wheel"]) document.addEventListener(ev, () => { lastUse = Date.now(); }, true);
@@ -1534,7 +1679,8 @@
     }
     if (!unlocked || Date.now() - lastUse < IDLE_MS) return;
     const lost = editTyped() ? (opened ? "The change to “" + opened.name + "” was not saved." : "The new item was not saved.")
-      : $("pwd").open && ($("p-new").value || $("p-new2").value) ? "The password was not changed." : "";
+      : $("pwd").open && ($("p-new").value || $("p-new2").value) ? "The password was not changed."
+      : $("vsi").open && ($("v-user").value || $("v-new").value || $("v-new2").value) ? "The volunteers’ sign-in was not changed." : "";
     closeDialogs();
     show("home");
     homeNote = "The price list was locked after 10 minutes without use." + (lost ? " " + lost : "");
@@ -1641,6 +1787,8 @@
       const to = current === "finish" ? $("finish-title") : current === "donation" ? $(picked ? "qty" : "q") : null;
       if (to) { to.focus({ preventScroll: true }); if (document.activeElement !== to) to.focus({ preventScroll: true }); }
     }
+    if (current === "signin") $("signin-admin-row").hidden = !load(KEY.auth);
+    if (current === "login" && !signedIn && !load(KEY.auth)) show("signin");      // the password went: the administrators' way in goes with it
     if (current === "login") { if (!!load(KEY.auth) === !$("pw2-wrap").hidden) renderLogin(); }
     if (unlocked && !load(KEY.auth)) {                  // the password is gone under an open price list: it does not stay open
       closeDialogs();
@@ -1657,7 +1805,7 @@
   // #reset-password typed in the password box, or at the end of the file's address, clears the password and keeps
   // the list (the steps are in the administrator instructions and in the README).
   function resetAsked() {
-    if (!C.isResetHash(location.hash)) return;
+    if (!C.isResetHash(location.hash) || !signedIn) return;      // before the sign-in, the words wait in the address
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }
     askReset();
   }

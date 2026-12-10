@@ -2,14 +2,15 @@
 
 Thank you for helping a food bank value its donations well.
 
-- **Decisions live in [docs/DECISIONS.md](docs/DECISIONS.md)**, dated, and that file wins on conflict. A change that alters
-  what the app shows, what is crawled or how a snapshot is judged gets an entry there in the same pull request.
-- **Scope and rules are data**: `data/categories.json` (departments, categories), `data/sentinels.json` (items every
-  snapshot must contain), `data/gates.json` (acceptance thresholds), `data/schedule.json` (cadence). Editing them is a
-  pull request like any other; the pipeline re-evaluates a held snapshot when they change.
-- **Tests must pass**: `python -m unittest discover tests` and `cd app && npm test`. A change to the crawler must resume
-  the live crawl fixture (`tests/fixtures/run-live.json`); a change to the category rules is measured against the
-  hand-labelled gold set.
-- **Never commit a secret.** Keys live outside the repository; see [SECURITY.md](SECURITY.md).
-- **Pull requests** are small and say what changes for a volunteer or for the pipeline, not only what changes in the code.
-  Operational pull requests are opened by the automation itself and reviewed by the repository owner.
+- **This repository is the Donation Inventory** (`donation/`). Run `node donation/build.mjs` after any change to its
+  sources and commit the rebuilt `SEFB-Donation-Inventory.html` with them; run `node --test donation/tests/*.test.mjs`
+  and the browser checks in the [README](README.md#changing-the-donation-inventory) before a pull request. The `donation`
+  workflow runs them all again on every pull request.
+- **Merging to `main` updates the link.** A change to `donation/` that reaches `main` is deployed to
+  https://sfb-value.forgetraining.workers.dev once every check passes.
+- **Decisions live in [docs/DECISIONS.md](docs/DECISIONS.md)**, dated, and that file wins on conflict. A change to what
+  the Donation Inventory shows, looks up or totals gets an entry there in the same pull request.
+- **Never commit a secret**, the volunteers' username and password included: the repository is public, and `core.js`
+  keeps only their salted hash. See [SECURITY.md](SECURITY.md).
+- **Pull requests** are small and say what changes for a volunteer or an administrator, not only what changes in the code.
+- **The barcode price app** lives in [sfb-barcode](https://github.com/v3vermillion/sfb-barcode); changes to it go there.

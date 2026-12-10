@@ -1,127 +1,182 @@
-# SFB Value
+# Donation Inventory
 
-**Scan or type a donated item and see its current Walmart price, with no signal and no subscription.**
-Built for the volunteers of the Strongsville Emergency Food Bank (Strongsville, Ohio), who value every donation they
-receive. Prices come from the Walmart I/O Affiliate API and, where the Strongsville Supercenter reports one, that store's
-own shelf price.
+**Looks up the Strongsville Emergency Food Bank's standard price for each donated item and totals each donation for the
+donation log.** One file, `donation/SEFB-Donation-Inventory.html`, runs on the food bank's PC by double-clicking it.
+Nothing to install and no internet needed. Built to the food bank's specification of December 4, 2026 and its price
+sheet of November 1, 2026.
+
+## Setting up the PC (once)
+
+1. On the food bank's PC, open [`donation/SEFB-Donation-Inventory.html`](donation/SEFB-Donation-Inventory.html) on
+   GitHub and click *Download raw file* (the download button at the top right of the file). Move the file from Downloads
+   to the Desktop or Documents, and keep it there.
+2. Double-click it. It opens in the PC's browser (Microsoft Edge or Google Chrome; Firefox works too). Always use the
+   same browser and the same Windows sign-in: the price list is kept by that browser.
+3. Sign in with the volunteers' username and password (the owner has them). The Home screen says "Setup is not
+   finished on this computer". Click *Price list (administrators)* and choose the administrator password.
+4. On the Price list screen, click *Instructions* and print them for the office.
+5. Close the browser, restart the PC and open the file again. If the setup notice is back, this PC clears the browser's
+   data and cannot keep the price list.
+
+## How it is used
+
+**Everyone signs in first** with the volunteers' username and password, shared by all the volunteers (administrators
+use them too). Capitals do not matter in the username; they do in the password. Signing in lasts for that window until
+it is closed or someone clicks *Sign out* on the Home screen, which signs out every window of the app; a new window asks
+again, and so does a browser that reopens its tabs after it was closed. A donation in progress is kept. An administrator can change the
+username and password on the Price list screen (*Change volunteers' sign-in*). An administrator who forgot them clicks
+*Administrators: forgot the username or password?* on the sign-in screen and types the administrator password.
+
+**Volunteers.** Click *Start Donation*, start typing the product name, choose the product, type the
+quantity, click *Add*. The running total and *Finish* stay at the top. *Finish* shows the total to write in the donation
+log, and *Start Donation* begins the next donation.
+
+- The list shows the products that begin with what was typed. Capitals do not matter. Below them, under "Other matching
+  products", come products with the words elsewhere in the name or under another name. When no product begins with what
+  was typed, those are listed under "Products for" what was typed ("jelly" finds Jam, "tp" finds Toilet Paper).
+- A misspelling is offered as a correction ("spagetti": did you mean **spaghetti**). A product that is not on the list
+  is shown as not on the price list; the app never offers a similar product in its place, and the volunteer asks an
+  administrator what to do.
+- A quantity over 25 must be confirmed. *Undo*, − and +, and *Remove* correct a mistake.
+- To correct a finished donation, click *← Change this donation* on its total screen (from the Home screen, click *Show
+  it again* first). This works until the next donation has a product in it; after that, correct the donation log by
+  hand.
+
+**Administrators (the administrator password as well).** *Price list (administrators)* opens the Price list screen: *Add an item*, *Change* or
+*Delete* beside an item, "Other names" for an item, *Print the list*, *Save a backup copy*, *Load a backup copy*, *Make
+an Excel copy*, *Change password* (the administrator password), *Change volunteers' sign-in* and the printable *Instructions*. The price list locks itself after 10 minutes without
+use.
+
+The full guide is [donation/README.md](donation/README.md): what volunteers see, backup copies, a forgotten password, a
+new version.
+
+## Screens
 
 <table>
   <tr>
+    <th>Signing in</th>
     <th>Home</th>
-    <th>Search results</th>
   </tr>
   <tr>
-    <td><img src="docs/screens/dark-390x844-10-home-recent.png" width="320" alt="Home screen: the food bank, the donation tally and Recent"></td>
-    <td><img src="docs/screens/dark-390x844-2-results.png" width="320" alt="Search results: brand, size and price for each match, the best match by the search box"></td>
+    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: Username, Password, Sign in, and the version"></td>
+    <td><img src="donation/screens/2-home.png" width="420" alt="Home screen on a new PC: the setup notice, Start Donation, the price list's date, Price list (administrators), Help and Sign out"></td>
   </tr>
   <tr>
-    <th>The item</th>
-    <th>The tally</th>
+    <th>Typing a product</th>
+    <th>A misspelling</th>
   </tr>
   <tr>
-    <td><img src="docs/screens/dark-390x844-3-sheet.png" width="320" alt="Item sheet: the Strongsville store's shelf price and its date, the live check, the quantity and Add to tally"></td>
-    <td><img src="docs/screens/dark-390x844-8-tally.png" width="320" alt="Tally: every item added, the total, and Share"></td>
+    <td><img src="donation/screens/3-typing.png" width="420" alt="Typing pea: the three peanut butters, then Mixed Vegetables under Other matching products"></td>
+    <td><img src="donation/screens/4-misspelling.png" width="420" alt="Typing spagetti: did you mean spaghetti, then the products for spaghetti"></td>
+  </tr>
+  <tr>
+    <th>The running total</th>
+    <th>The total to record</th>
+  </tr>
+  <tr>
+    <td><img src="donation/screens/5-running-total.png" width="420" alt="The running total and Finish at the top, every product added with its quantity, − and +, and Remove"></td>
+    <td><img src="donation/screens/6-total.png" width="420" alt="Donation total: the total and item count, Record this total in the donation log, Start Donation, and the donation's lines"></td>
+  </tr>
+  <tr>
+    <th>The price list (administrators)</th>
+    <th>Help</th>
+  </tr>
+  <tr>
+    <td><img src="donation/screens/7-price-list.png" width="420" alt="Price list: add, print, backup copies, Excel copy, password, and each item with its price, store and other names"></td>
+    <td><img src="donation/screens/8-help.png" width="420" alt="Help: how to total a donation, step by step"></td>
   </tr>
 </table>
 
-<sub>The live app on an iPhone 15/16-sized screen in dark mode, with the real price list (<code>app/tools/readme-shots.mjs</code>).</sub>
+<sub>Version 3.1ab269 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
+full size.</sub>
 
-## How volunteers use it
+## Keep the price list safe
 
-1. **Find the item.** Tap *Scan* and point the camera at the barcode, or type the name and size.
-2. **Add it to the tally.** Check the item and its price, set the quantity, tap *Add to tally*.
-3. **Review and share.** The tally keeps every line and the total; *Share* sends it on.
-4. **Prices stay on the phone.** The app works without a signal; the price list updates itself when the phone is online.
+- The price list, the password and the donations are kept by the browser on the PC, under that Windows sign-in. They
+  are not in the file. Clearing the browser's history or "cookies and site data", another browser or sign-in, or a broken
+  PC loses them.
+- Click *Save a backup copy* after every change to the price list, then email the file to yourself or copy it to a USB
+  drive.
+- For a new version: click *Save a backup copy*, then put the new file where the old one was. In Edge and Chrome the
+  list is kept; in another browser, load the backup copy.
 
-The app never answers with a blank. A barcode finds the exact item (retired barcodes included, since donors give old
-stock); a store-printed price label is decoded on the spot; a produce sticker gives the price per pound; a barcode Walmart
-does not sell is valued at the closest Walmart equivalent and labelled as such; a typed search that has to drop a word says
-which one. When the phone is online, the item on screen is also checked against Walmart's current price (a switch in
-Settings turns this off), and a barcode the price list does not know is looked up live. Every result says where its price
-comes from: prices from the price list carry its date, a live price the time it was checked, a store label its own printed
-price.
+## The link
 
-It is a progressive web app: volunteers open it once, add it to the Home Screen (iPhone: Share › Add to Home Screen;
-Android: the browser's Install button), and it then works offline on the phone already in their hand, iPhone (iOS 16.4 or
-later) or Android (Chrome 111 or later). It opens on its own launch screen, follows the phone's light or dark setting (or
-the one chosen in Settings), and on an iPhone keeps the camera ready for four hours after a scan so the phone asks for
-camera access once per shift rather than at every scan. There is nothing to install from an app store and nothing to pay for; a Google
-Play listing of the same app is possible (docs/RUNBOOK.md "Google Play").
+The same app is also at <https://sfb-value.forgetraining.workers.dev>. It needs the internet to open.
 
-## What is inside
+- **Use the file or the link on the food bank's PC, never both.** The browser keeps a separate price list, password and
+  donations for each, so a change saved through one is not there through the other. *Help* shows which one is open
+  ("Opened from: a file on this computer." or "a web address.").
+- To switch from one to the other: finish the donation in progress, click *Save a backup copy*, open the other one,
+  click *Price list (administrators)*, type the administrator password (or choose one if it asks), and click *Load a
+  backup copy*. Then remove the one no longer used from the PC (delete the file, or the link's bookmark), so no one
+  opens its old list.
+- Trying the link on another computer or a phone changes nothing on the food bank's PC.
+- The link serves the version on `main`: when a change to `donation/` reaches `main`, the `donation` workflow checks
+  it and deploys it, usually within half an hour. If a check fails or the upload does not go through, the link keeps
+  the version it had (see below). A PC using the link gets the new version the next time the page is opened; its price
+  list and donations stay, as they do when the file is replaced in Edge or Chrome.
+- The link also serves `sw.js` (`donation/deploy/sw.js`), which clears the old barcode app's offline copy from phones
+  that installed it from this address; their Home Screen icon stays and now opens the Donation Inventory.
 
-| Part | Where | What it does |
-|---|---|---|
-| Crawler and quality gates | `crawler/`, `.github/workflows/pipeline.yml` | Crawls every in-scope Walmart department, normalises names, sizes and packs, builds a snapshot, holds it behind acceptance gates, publishes it. Runs on GitHub Actions; working data lives on the `data-store` branch. |
-| Live price check | `pipeline/` | A Cloudflare Worker that signs Walmart requests for the app's online lookups, rate limited and cached. It also carries the schedule watchdog that keeps the pipeline running. |
-| The app | `app/` | The offline PWA: a compact database pack per department, a search engine and barcode scanner that run on the phone, a tally. Deployed to Cloudflare by `.github/workflows/deploy-app.yml`. |
-| Scope and rules | `data/` | Which departments are crawled, how items are categorised, the sentinel items every snapshot must contain, the acceptance thresholds, the refresh cadence, the search gold set. |
-| Documentation | `docs/` | [RUNBOOK](docs/RUNBOOK.md) (operations), [DECISIONS](docs/DECISIONS.md) (every decision, dated), [WORKFLOW](docs/WORKFLOW.md) (how data flows), [SCHEMA](docs/SCHEMA.md), [CATEGORIES](docs/CATEGORIES.md), [HISTORY](docs/HISTORY.md), [READINESS](docs/READINESS.md), [PLAN](docs/PLAN.md). |
+## Privacy
 
-The snapshot in use holds about 2.4 million Walmart listings with 2.2 million barcodes across 15 departments: food,
-health and medicine, pharmacy, personal care, beauty, baby, pets and household essentials, then party goods, seasonal,
-home, toys, office supplies and emergency supplies. Clothing, footwear, alcohol, tobacco, media, vehicle parts and
-wholesale lots are left out (see [CATEGORIES](docs/CATEGORIES.md)).
+Nothing the app keeps leaves the PC. Neither the volunteers' username nor their password is in the file or in this
+repository, which is public: the file holds only a salted, repeated SHA-256 of the two, and a username and password an
+administrator chooses on the PC are kept the same way, in the browser. Once open, the page makes no network request: its code has none, and its content
+security policy (`default-src 'none'`) would block one. Opened from the link, the browser fetches the page itself from
+Cloudflare. The price list, the donations and a salted, repeated SHA-256 of the password are kept in the browser's own
+storage on that PC. The password keeps volunteers out of the price list on a shared PC; it is a lock, not protection
+against someone technical. The repository holds no names of the food bank's staff or volunteers.
 
-## How prices stay accurate without anyone watching
+## What is in this repository
 
-The pipeline runs itself. Every half hour a scheduled run (backed by a Cloudflare cron watchdog, because GitHub's
-scheduler is unreliable) checks what is due and does one job: crawl, build, audit, identify or store prices.
+| Where | What it is |
+|---|---|
+| `donation/` | The Donation Inventory: its sources (`core.js` rules, `ui.js` screens, `page.html`, `style.css`), the starting list `items.json`, the built file `SEFB-Donation-Inventory.html`, its tests, the screenshots above and its [README](donation/README.md). |
+| `donation/deploy/` | What the link serves besides the page: `sw.js`, its `_headers` (`sw.js` is never cached), and `wrangler.toml` for the `sfb-value` Worker. |
+| `.github/workflows/donation.yml` | The checks and the deploy (below). |
+| `docs/DECISIONS.md` | Every decision about the Donation Inventory, dated, from December 5, 2026. |
 
-- **Acceptance gates** hold a snapshot that would make the app worse: every department finished, every sentinel item
-  priced, a live check of sampled prices against Walmart, size parsing, per-unit outliers, item and category counts
-  against the previous snapshot, price drift, and a sample review of newly added rows judged on evidence. A held snapshot
-  opens a GitHub issue; the previous snapshot stays live. After a publish, the app's deploy checks a 351-query search gold
-  set on the built pack (below 95% opens an issue, below 90% the deploy stops and the live site keeps the previous build).
-- **A weekly live audit** samples the published prices against Walmart and measures each department's price drift.
-  Every department is re-crawled 30 days after its last crawl (`refresh.fixed_days`, 2026-10-19); the measured
-  per-department planner (`crawler/cadence.py`) stays in the code, bypassed while that is set.
-- **Store prices** for consumables come from the Strongsville Supercenter itself and are refreshed on their own cycle.
-- **Alerts** are GitHub issues labelled `pipeline-alert`, one per condition, closed automatically when it clears. The
-  [RUNBOOK](docs/RUNBOOK.md) lists every one and what it needs.
+Until December 10, 2026 this repository also held a copy of the barcode price app (scan or type an item, see its
+Walmart price). Its home is [sfb-barcode](https://github.com/v3vermillion/sfb-barcode), which runs it and serves it at
+<https://sfb-barcode.forgetraining.workers.dev>; the copy is in this repository's history.
 
-What the pipeline cannot decide for itself (crawl scope, thresholds, keys, money) is proposed as a pull request or an
-issue; everything else ships without waiting. `CLAUDE.md` is the operating brief for that automation.
+## Checks and deploy
 
-## Running it locally
+The `donation` workflow runs on every pull request, and on `main` whenever `donation/` or the workflow changes:
+
+1. the unit tests and `build.mjs --check`;
+2. the browser checks, e2e and power cut, in Chromium and in Firefox;
+3. on a pull request, a dry run of the deploy; on `main`, once every check has passed, the deploy to the link
+   (`index.html` is the built file, with `donation/deploy/sw.js` and `_headers`), then a comparison of what the link
+   serves with what was deployed.
+
+A failed check stops the deploy, and the link keeps the version it had. The deploy uses the repository secrets
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. *Run workflow* on the Actions tab runs it by hand (on `main`, it
+deploys).
+
+## Changing the Donation Inventory
+
+Edit the sources in `donation/` (`core.js` rules, `ui.js` screens, `page.html`, `style.css`, `items.json`), then:
 
 ```
-pip install -r requirements.txt
-python -m unittest discover tests          # crawler, gates, cadence, review, orchestration
-
-cd app && npm install
-npm test                                   # barcode maths, tokenizer, resolution, the service worker, the Worker's routes
-npm run fixture && npm run build && npm run serve   # the app on a synthetic 760k-item snapshot at http://127.0.0.1:8787/
-node tools/ui-check.mjs                    # layout and behaviour rules in a browser; also scroll-check.mjs and
-                                           # keyboard-check.mjs (both with --browser webkit), as CI runs them
+node donation/build.mjs                         # rebuilds the single file; commit it with the sources
+node donation/build.mjs --check                 # fails when the committed file is not what the sources build
+node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
+node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (230 checks)
+BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox
+node donation/tests/powercut.mjs                # the browser killed a moment after Add: the product must be there
+BROWSER=firefox node donation/tests/powercut.mjs
 ```
 
-The crawler also runs locally with `WM_CONSUMER_ID` and `WM_PRIVATE_KEY` set and `SFB_STORE` pointing at a checkout of the
-`data-store` branch: `python -m crawler.ci --plan status`. Nothing in this repository holds a secret; keys live in GitHub
-Actions secrets, Cloudflare Worker secrets and the owner's password manager.
-
-## Status
-
-The real price list is published (about 2.4 million listings, prices of October 21, 2026) and the app serves it. The
-one-time operator steps are done: the schedule watchdog has its GitHub token and the sample review has its Anthropic key.
-Remaining before volunteers install it: the food bank's own address for the app, a test on real phones from that address,
-and a named person who receives the alerts after the owner ([READINESS](docs/READINESS.md)).
-
-Open now: the Office Supplies refresh of October 21 is held by its gates (issue #51). While a refresh is held the pipeline
-starts nothing new, so it needs the owner's decision before the next monthly refresh comes due.
+The browser checks need Playwright where Node can find it, for example `npm install --no-save playwright` at the
+repository root, then `npx playwright install chromium firefox`. The `donation` workflow runs all of them on every pull
+request. Add a dated entry to [docs/DECISIONS.md](docs/DECISIONS.md) for every change in behaviour. Merging to `main`
+updates the link, and a PC using the link gets the new version the next time it opens the page; a PC using the file
+gets it only when an administrator replaces the file (after *Save a backup copy*).
 
 ## License
 
-[MIT](LICENSE). Use it for your own food bank; see "Another food bank" in [docs/READINESS.md](docs/READINESS.md) for
-what to change. Bundled third-party components keep their own licences (zxing-wasm MIT, wrapping zxing-cpp Apache-2.0; Geist and Manrope
-OFL); the Open Food Facts data is ODbL.
-
-## Acknowledgements
-
-Prices from the [Walmart I/O Affiliate API](https://walmart.io/). Barcodes Walmart does not sell are identified through
-[USDA FoodData Central](https://fdc.nal.usda.gov/) Branded Foods (U.S. Department of Agriculture, Agricultural Research
-Service; public domain), [Open Food Facts](https://world.openfoodfacts.org/), [Open Beauty Facts](https://world.openbeautyfacts.org/) and
-[Open Products Facts](https://world.openproductsfacts.org/) (ODbL). The scanner uses
-[zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), a WebAssembly build of [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) (Apache-2.0), where the browser has no barcode detector of its own; the
-typefaces are [Geist](https://vercel.com/font) and, for the launch screen's wordmark,
-[Manrope](https://fonts.google.com/specimen/Manrope) (both OFL). Built for and with the Strongsville Emergency Food Bank.
+[MIT](LICENSE). The Donation Inventory bundles nothing from third parties. A branch copied with the barcode app keeps
+that app's licences (the Open Food Facts data on `data-store` is ODbL).

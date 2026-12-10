@@ -28,6 +28,9 @@ main { max-width: 1500px; margin: 0 auto; padding: .6rem 1rem 1.2rem; }
 .notice { background: var(--amber); border-left: 8px solid var(--amber-line); border-radius: .4rem; padding: .5rem .8rem; text-align: left; }
 .error { color: var(--red); font-weight: 600; margin: .25rem 0; }
 .error:empty { display: none; }
+/* The sign-in and password screens keep a line for the reason under the boxes: the button below is never against the
+   last box, and does not move down when a reason appears. */
+#signin-error, #login-error { display: block; min-height: 1.35em; margin: .5rem 0; }
 .status { min-height: 1.4em; margin: 0 0 .3rem; }
 .added { color: var(--green-dark); font-weight: 600; }
 .text { max-width: 60rem; }
