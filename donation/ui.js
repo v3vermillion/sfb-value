@@ -79,6 +79,7 @@
     try { return JSON.parse(t); } catch (e) { return null; }
   }
   let unsavedDon = "";          // the start of the donation this window last could not write (its own, see othersDon)
+  let donClock = -1;            // the clock (mirror) of the donation on the disk when this window last read, wrote or removed it
   /**
    * This window's donation could not be saved, and its copy went from the disk (below): another window, which then showed
    * no donation, may have started one and saved it. This window cannot see that one (rawGet reads its memory), so it is
@@ -87,6 +88,9 @@
   function othersDon(started) {
     if (!unsaved.has(KEY.donation)) return false;
     try {
+      // Nothing was written or removed there since this window last read, wrote or removed it: what is there is this
+      // window's own, also the finished donation it was starting a new one over (read at the start, or written here).
+      if (clockOf(KEY.donation) === donClock) return false;
       const d = C.readDonation(JSON.parse(localStorage.getItem(KEY.donation)));
       return !!(d && d.started !== started && d.started !== unsavedDon && (d.lines.length || d.was || d.finished));
     } catch (e) { return false; }
@@ -119,7 +123,8 @@
           // Never a donation another window finished after this one was started: that one is not the one before.
           if (value.finished || value.was) {
             const l = C.readDonation(JSON.parse(localStorage.getItem(KEY.last)));
-            if (l && l.started < value.started) { localStorage.removeItem(KEY.last); mirror(KEY.last, null); }
+            // (finished before this one was started: one started before it but finished after it in another window is not either)
+            if (l && (l.finished || l.started) < value.started) { localStorage.removeItem(KEY.last); mirror(KEY.last, null); }
           }
         } catch (err) { /* nothing can be removed either */ }
       }
@@ -127,9 +132,15 @@
     if (key === KEY.list) unwarn("damaged");        // a list was written: the message about the unreadable one no longer holds
     remember();
   }
+  /** The finished copy on the disk under the donation is this window's last donation, which it could not write as the last one: the only copy of it there. */
+  function ownLastCopy() {
+    if (!unsaved.has(KEY.donation) || !unsaved.has(KEY.last) || !last || !last.finished) return false;
+    try { const d = C.readDonation(JSON.parse(localStorage.getItem(KEY.donation))); return !!(d && d.finished && d.started === last.started && d.finished === last.finished); } catch (e) { return false; }
+  }
   function drop(key) {
-    // erased here: another window's donation on the disk stays (othersDon), and is the one this window shows from now on (saveDon)
-    if (key === KEY.donation && othersDon("")) { delete memory[key]; unsaved.delete(key); storageWorked(key, false); remember(); return; }
+    // erased here: another window's donation on the disk stays (othersDon), and is the one this window shows from now on (saveDon);
+    // so does this window's last donation where it is the only copy of it on the disk
+    if (key === KEY.donation && (othersDon("") || ownLastCopy())) { delete memory[key]; unsaved.delete(key); storageWorked(key, false); remember(); return; }
     try { localStorage.removeItem(key); unsaved.delete(key); delete memory[key]; storageWorked(key, false); mirror(key, null); }
     catch (e) { delete memory[key]; unsaved.add(key); storageFailed(key); }
     remember();
@@ -157,6 +168,7 @@
   function mirror(key, text) {
     const t = Math.max(Date.now(), clockOf(key) + 1);
     try { localStorage.setItem(CLOCK + key, String(t)); } catch (e) { return; }
+    if (key === KEY.donation) donClock = t;
     if (vault) vaultPut(key, { t, text }); else { waiting.set(key, { t, text }); openVault(); }
   }
   function openVault() {
@@ -245,6 +257,7 @@
     return l;
   }
   function readDonNow() {
+    if (!unsaved.has(KEY.donation)) donClock = clockOf(KEY.donation);   // what is on the disk now, read by this window (othersDon)
     const d = C.readDonation(load(KEY.donation));
     if (d) return d;
     if (rawGet(KEY.donationV1) == null) return null;
@@ -459,7 +472,8 @@
     $("home-version").textContent = VERSION ? "Version " + VERSION : "";
   }
   function startFresh() {
-    const erased = don && !don.finished ? don.started : "";      // the donation the question said will be erased (also one shown again and changed)
+    const erased = inProgress() ? don.started : "";      // the donation the question said will be erased (also one shown again and changed: it has "was"; never an empty one, which no question named)
+    const moved = don && don.finished && don.lines.length ? don.started : "";      // the finished donation that becomes the last one
     if (don && don.finished && don.lines.length) {
       last = don; save(KEY.last, last);
       // Not written (it stays in this window, with the warning): the donation kept on the disk as the last one is the one
@@ -475,9 +489,11 @@
     saveDon();
     // The new one could not be written in its place: the erased one's copy on the disk goes all the same (removing needs
     // no room), also a finished copy of it that was shown again and changed. Only after the write, so that another
-    // window sees the new donation, not an erased one, whenever the write works.
-    if (erased && unsaved.has(KEY.donation)) {
-      try { const s = C.readDonation(JSON.parse(localStorage.getItem(KEY.donation))); if (s && s.started === erased) { localStorage.removeItem(KEY.donation); mirror(KEY.donation, null); } } catch (e) { /* nothing can be removed either */ }
+    // window sees the new donation, not an erased one, whenever the write works. So does the finished one's copy once it
+    // is written as the last one: left there, a window opened later would name it as the last donation, not a newer one.
+    const gone = erased || (moved && !unsaved.has(KEY.last) ? moved : "");
+    if (gone && unsaved.has(KEY.donation)) {
+      try { const s = C.readDonation(JSON.parse(localStorage.getItem(KEY.donation))); if (s && s.started === gone) { localStorage.removeItem(KEY.donation); mirror(KEY.donation, null); } } catch (e) { /* nothing can be removed either */ }
       remember();
     }
     undo = null; viewLast = false; shownAgain = false;
@@ -1534,7 +1550,7 @@
     const had = current === "donation" && don ? don.lines.length : 0;
     const shown = current === "finish" ? (viewLast ? last : don) : null;                // the donation whose total is on this screen
     const idOf = (d) => (d ? d.started || "finished " + d.finished : "");
-    const onShow = idOf(shown), wasLast = viewLast;
+    const onShow = idOf(shown), wasLast = viewLast, hadDon = don ? don.started : "";
     list = readListNow();
     don = readDonNow();
     last = readLast();
@@ -1592,7 +1608,11 @@
         const newer = [don, last].some((d) => d && d.finished && shown && (d.started > shown.started || (shown.finished && d.finished > shown.finished)));
         viewLast = false;
         show("home");
-        homeNote = newer ? "A newer donation was finished in another window. The total that was on this screen is no longer kept." : "The donation was erased in another window.";
+        // a new donation started in another window in place of the finished one shown here, whose copy as the last one
+        // could not be written there (the disk is full): it was not erased
+        const replaced = !newer && shown && shown.finished && don && !don.finished && don.started !== hadDon && don.started > shown.finished;
+        homeNote = newer ? "A newer donation was finished in another window. The total that was on this screen is no longer kept."
+          : replaced ? "A new donation was started in another window. The total that was on this screen is no longer kept." : "The donation was erased in another window.";
         renderHome();
       }
     } else if (current === "admin" || current === "guide") {

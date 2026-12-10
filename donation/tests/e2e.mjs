@@ -4,7 +4,7 @@
 //   node donation/tests/e2e.mjs [folder for screenshots]
 //   BROWSER=firefox node donation/tests/e2e.mjs        (Chromium by default)
 import { createRequire } from "node:module";
-import { readFileSync, mkdtempSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
@@ -28,13 +28,28 @@ function watch(p) {
   p.on("request", (r) => { if (!r.url().startsWith("file:") && !r.url().startsWith("blob:")) problems.push("network: " + r.url()); });
 }
 const open = [];
+/**
+ * A new browser profile in the temporary folder. It is removed once its browser has closed (ctx.close() resolved: Firefox
+ * still writes it while the "close" event is sent), and any left then at the end of the run (a Firefox profile is about
+ * 30 MB, and a run makes over 80).
+ */
+const profiles = new Set();
+function newProfile() { const p = mkdtempSync(path.join(tmpdir(), "sfbdi-")); profiles.add(p); return p; }
+function removeOnClose(ctx, profile) {
+  const close = ctx.close.bind(ctx);
+  ctx.close = async (...args) => {
+    try { await close(...args); }
+    finally { try { rmSync(profile, { recursive: true, force: true }); profiles.delete(profile); } catch (e) { /* at the end of the run */ } }
+  };
+}
 /** A browser with nothing saved in it, on the app's first screen. */
 async function fresh(opts = {}) {
-  const profile = mkdtempSync(path.join(tmpdir(), "sfbdi-"));
+  const profile = newProfile();
   const launch = { viewport: opts.viewport || SIZE, acceptDownloads: true };
   if (BROWSER === "firefox") launch.firefoxUserPrefs = { "security.fileuri.strict_origin_policy": true };
   if (opts.launch) Object.assign(launch, opts.launch);
   const ctx = await engine.launchPersistentContext(profile, launch);
+  removeOnClose(ctx, profile);
   open.push(ctx);
   const page = person(ctx.pages()[0] || (await ctx.newPage()));
   watch(page);
@@ -1468,10 +1483,11 @@ const inWindow = (page, sel) => page.evaluate((s) => {
 }
 {
   // A browser that keeps nothing (storage blocked): the app works for the donation at hand and says so.
-  const profile = mkdtempSync(path.join(tmpdir(), "sfbdi-"));
+  const profile = newProfile();
   const launch = { viewport: SIZE };
   if (BROWSER === "firefox") launch.firefoxUserPrefs = { "security.fileuri.strict_origin_policy": true };
   const ctx = await engine.launchPersistentContext(profile, launch);
+  removeOnClose(ctx, profile);
   const page = person(ctx.pages()[0] || (await ctx.newPage()));
   watch(page);
   await page.addInitScript(() => { const fail = () => { throw new Error("blocked"); }; Storage.prototype.getItem = fail; Storage.prototype.setItem = fail; Storage.prototype.removeItem = fail; });
@@ -3812,6 +3828,75 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
     assert.equal(await visible(page, "#resume-btn"), false);
     await ctx.close();
   });
+  await check("“Start Donation” over a finished donation whose new donation cannot be written: the donation finished after it is the last one, in this window and after a reopen", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "carrots", 3);
+    await page.click("#finish-btn");                              // $3.96, saved
+    await stub(page, ["sfbdi.donation.v2"]);
+    await page.click("#again-btn");
+    await add(page, "tuna 5", 4);
+    await page.click("#finish-btn");
+    assert.equal(await text(page, "#finish-total"), "$3.92");
+    await page.click("#again-btn");
+    await page.click("#home-btn");
+    assert.match(await text(page, "#home-last-text"), /^Last donation: \$3\.92,/, "this window names the donation finished last");
+    await page.click("#home-last-show");
+    assert.equal(await text(page, "#finish-total"), "$3.92");
+    await page.click("#home-btn");
+    await page.reload();                                          // closed while it still cannot save
+    assert.match(await text(page, "#home-last-text"), /^Last donation: \$3\.92,/, "a window opened later names it too, not the donation before it");
+    await ctx.close();
+  });
+  await check("“Start Donation” over a finished donation whose new donation cannot be written, closed while the next donation is under way: a window opened later names the donation finished last", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "carrots", 3);
+    await page.click("#finish-btn");                              // $3.96, saved
+    await stub(page, ["sfbdi.donation.v2"]);
+    await page.click("#again-btn");
+    await add(page, "tuna 5", 4);
+    await page.click("#finish-btn");                              // $3.92, not saved
+    await page.click("#again-btn");                               // written as the last donation
+    await add(page, "corn 15", 2);
+    await page.reload();                                          // closed while it still cannot save
+    assert.match(await text(page, "#home-last-text"), /^Last donation: \$3\.92,/, "not the donation before it");
+    await page.click("#home-last-show");
+    assert.equal(await text(page, "#finish-total"), "$3.92");
+    await ctx.close();
+  });
+  for (const keys of [["sfbdi.donation.v2"], ["sfbdi.donation.v2", "sfbdi.last.v1"]]) {
+    await check("“Start Donation” over a finished donation whose new donation could not be written (" + keys.join(", ") + "): once the browser saves again, the next change is saved", async () => {
+      const { ctx, page } = await fresh();
+      await page.click("#start-btn");
+      await add(page, "carrots", 3);
+      await page.click("#finish-btn");
+      await stub(page, keys);
+      await page.click("#again-btn");
+      assert.match(await text(page, "#warning"), /could not save the donation/);
+      await stub(page, []);                                        // saving works again
+      await add(page, "tuna 5", 4);
+      // (the last donation, if it could not be written either, is still only in this window, and the warning says so)
+      if (keys.length === 1) assert.equal(await visible(page, "#warning"), false, "the warning goes");
+      assert.deepEqual((await stored(page, "sfbdi.donation.v2")).lines.map((l) => l.name + " x" + l.qty), ["Tuna 5 oz can x4"], "the donation is saved");
+      await page.reload();
+      assert.match(await text(page, "#resume-info"), /^4 items, \$3\.92/, "offered after a reopen");
+      await ctx.close();
+    });
+  }
+  await check("nothing can be saved at “Start Donation” over a finished donation, then Home with nothing added: a window opened later still names the finished donation", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "carrots", 3);
+    await page.click("#finish-btn");                              // $3.96, saved
+    await stub(page, ["sfbdi.donation.v2", "sfbdi.last.v1"]);
+    await page.click("#again-btn");                               // not written as the last one either: its copy as the current one stays
+    await page.click("#home-btn");
+    assert.match(await text(page, "#home-last-text"), /^Last donation: \$3\.96,/);
+    await page.reload();
+    assert.match(await text(page, "#home-last-text"), /^Last donation: \$3\.96,/, "its only copy on the disk was kept");
+    await ctx.close();
+  });
   await check("125%: the red warning appears at a click on −: a second click in the same place a second later lowers no other line", async () => {
     const { ctx, page } = await fresh({ viewport: { width: 1093, height: 504 } });
     await page.click("#start-btn");
@@ -3862,6 +3947,30 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
     }
     await ctx.close();
   });
+  await check("a product with a long word (“Conditioner”, “Applesauce”): the line totals are whole in the window at 250% and 300% in a 1024 x 576 window, 240% in Firefox, 300% and 400%", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "conditioner", 2);
+    await add(page, "applesauce 12", 24);
+    await add(page, "chicken thighs", 600);
+    await yes(page);
+    await page.click("#finish-btn");
+    assert.equal(await text(page, "#finish-total"), money(2 * cents("Conditioner") + 24 * cents("Applesauce 12-Squeeze Pouch") + 600 * cents("Chicken Thighs 6/1lb")));
+    for (const [w, h] of [[410, 230], [427, 240], [455, 210], [341, 192], [341, 158], [320, 180]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(100);
+      // the words and amounts themselves, against the window's edge (not under the page's scrollbar either)
+      const out = await page.evaluate(() => {
+        const edge = document.documentElement.clientWidth;
+        return Array.from(document.querySelectorAll("#finish-lines th, #finish-lines td")).filter((c) => c.getClientRects().length).map((c) => {
+          const g = document.createRange(); g.selectNodeContents(c); const r = g.getBoundingClientRect();
+          return r.right > edge + 0.5 ? c.textContent + " ends at " + Math.round(r.right) + " in " + edge : null;
+        }).filter(Boolean);
+      });
+      assert.deepEqual(out, [], w + " x " + h + ": nothing cut at the window's edge");
+    }
+    await ctx.close();
+  });
 }
 // 13, saving: two windows, one of them unable to save its donation
 {
@@ -3898,6 +4007,33 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
     await b.waitForTimeout(300);
     assert.equal(await visible(b, "#s-finish"), true, "the other window is still on that total");
     assert.equal(await text(b, "#finish-total"), kept);
+    await ctx.close();
+  });
+  await check("two windows, one unable to save its donation: the other window shows its last donation again and changes it; once the first saves again, it never writes over that change", async () => {
+    const { ctx, page: a } = await fresh();
+    const b = await second(ctx);
+    await a.bringToFront();
+    await a.click("#start-btn");
+    await add(a, "carrots", 3);
+    await a.click("#finish-btn");
+    await a.click("#again-btn");
+    await add(a, "tuna 5", 4);
+    await stub(a, ["sfbdi.donation.v2"]);
+    await add(a, "corn 15", 2);                                   // not saved: its copy goes from the disk
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    await b.click("#home-last-show");
+    await b.click("#finish-back");
+    await b.locator("#lines li:first-child [data-act=plus]").click();
+    const theirs = await total(b);
+    await a.bringToFront();
+    await a.evaluate(() => { Storage.prototype.setItem = window.realSet; });   // saving works again in this window
+    await add(a, "bagels", 1);
+    assert.match(await text(a, "#warning"), /could not save the donation/);
+    assert.deepEqual((await stored(a, "sfbdi.donation.v2")).lines.map((l) => l.name + " x" + l.qty), ["Carrots 1 lb x4"], "the other window's corrected donation is still on the disk");
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    assert.equal(await total(b), theirs);
     await ctx.close();
   });
   for (const act of ["erase", "start", "smaller"]) {
@@ -4042,6 +4178,116 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
     await ctx.close();
   });
 }
+// =====================================================================================================================
+// 14. What the review of the merged fixes found: saving (docs/DECISIONS.md 2026-12-10)
+// =====================================================================================================================
+{
+  const stub = (page, keys) => page.evaluate((keys) => {
+    const set = window.realSet || (window.realSet = Storage.prototype.setItem);
+    Storage.prototype.setItem = function (k, v) { if (keys.includes(k)) throw new DOMException("full", "QuotaExceededError"); return set.call(this, k, v); };
+  }, keys);
+  const works = (page) => page.evaluate(() => { if (window.realSet) Storage.prototype.setItem = window.realSet; });
+  const second = async (ctx) => { const b = person(await ctx.newPage()); watch(b); await b.goto(file.href); return b; };
+  for (const how of ["on the total screen", "in a window opened after that Finish"]) {
+    await check("a new donation that could not be written over the finished one is saved once the browser saves again (" + how + ")", async () => {
+      const { ctx, page } = await fresh();
+      await page.click("#start-btn");
+      await add(page, "carrots", 3);
+      await add(page, "bagels", 2);
+      await page.click("#finish-btn");
+      if (how === "on the total screen") { await stub(page, ["sfbdi.donation.v2"]); await page.click("#again-btn"); }
+      else { await page.reload(); await stub(page, ["sfbdi.donation.v2"]); await page.click("#start-btn"); }
+      await add(page, "tuna 5", 4);
+      assert.match(await text(page, "#warning"), /could not save the donation/);
+      await works(page);
+      await add(page, "corn 15", 2);
+      assert.equal(await visible(page, "#warning"), false, "saved: the warning is gone");
+      assert.deepEqual((await stored(page, "sfbdi.donation.v2")).lines.map((l) => l.name + " x" + l.qty), ["Corn - 15 oz can x2", "Tuna 5 oz can x4"]);
+      await page.click("#finish-btn");
+      await page.click("#again-btn");
+      await add(page, "ramen", 5);
+      await page.reload();
+      assert.match(await text(page, "#resume-info"), /^5 items, \$1\.50/, "the donation in progress comes back");
+      assert.match(await text(page, "#home-last-text"), /^Last donation: \$5\.44/, "the last donation is the one recorded");
+      await ctx.close();
+    });
+  }
+  await check("two windows: a Finish that cannot be saved keeps the last donation the other window started before it but finished after it", async () => {
+    const { ctx, page: a } = await fresh();
+    const b = await second(ctx);
+    await a.bringToFront();
+    await a.click("#start-btn");
+    await add(a, "carrots", 3);
+    await a.click("#finish-btn");
+    await a.click("#again-btn");
+    await add(a, "tuna 5", 4);
+    await stub(a, ["sfbdi.donation.v2"]);
+    await add(a, "ramen", 5);                                     // not saved: its copy goes from the disk
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    await b.click("#start-btn");
+    await add(b, "carrots", 1);                                   // D3, saved
+    await a.bringToFront();
+    await a.click("#home-btn");
+    await a.click("#start-btn");
+    await yes(a);
+    await add(a, "peanut butter l", 1);                           // started after D3, in this window only
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    await b.click("#finish-btn");                                 // D3 finished after it
+    const kept = await text(b, "#finish-total");
+    await b.click("#again-btn");
+    await add(b, "corn 15", 1);
+    await b.click("#don-last-show");                              // looks at D3
+    await a.bringToFront();
+    await a.click("#finish-btn");
+    assert.match(await text(a, "#warning"), /could not save the donation/);
+    assert.ok(await stored(a, "sfbdi.last.v1"), "the other window's last donation is still on the disk");
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    assert.equal(await visible(b, "#s-finish"), true, "the other window is still on that total");
+    assert.equal(await text(b, "#finish-total"), kept);
+    await ctx.close();
+  });
+  await check("two windows: “Start Donation” that cannot be saved leaves the empty donation of the other window, where a product is chosen", async () => {
+    const { ctx, page: a } = await fresh();
+    const b = await second(ctx);
+    await a.bringToFront();
+    await a.click("#start-btn");
+    await choose(a, "carrots");
+    await a.keyboard.type("3");                                   // chosen, not added: the donation is still empty
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    await stub(b, ["sfbdi.donation.v2"]);
+    await b.click("#start-btn");
+    assert.match(await text(b, "#warning"), /could not save the donation/);
+    await a.bringToFront();
+    await a.waitForTimeout(300);
+    assert.equal(await visible(a, "#s-donation"), true, "the window stays on its donation");
+    assert.equal(await visible(a, "#pick"), true, "with the product it chose");
+    await a.keyboard.press("Enter");
+    assert.equal(await total(a), money(3 * cents("Carrots 1 lb")));
+    await ctx.close();
+  });
+  await check("two windows: a finished donation whose copy as the last one cannot be written, replaced by a new one: the window showing it is not told it was erased", async () => {
+    const { ctx, page: a } = await fresh();
+    const b = await second(ctx);
+    await a.bringToFront();
+    await a.click("#start-btn");
+    await add(a, "carrots", 3);
+    await a.click("#finish-btn");
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    await b.click("#home-last-show");                             // looks at it
+    await a.bringToFront();
+    await stub(a, ["sfbdi.last.v1"]);                             // as when the disk is full: the new, empty donation still fits
+    await a.click("#again-btn");
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    assert.equal(await text(b, "#home-note"), "A new donation was started in another window. The total that was on this screen is no longer kept.");
+    await ctx.close();
+  });
+}
 await check("the page is closed to the outside: its own rules allow no network, images or forms; nothing was requested; no errors", async () => {
   const html = readFileSync(file, "utf8");
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)[1];
@@ -4051,5 +4297,6 @@ await check("the page is closed to the outside: its own rules allow no network, 
 });
 
 for (const c of open) await c.close().catch(() => {});
+for (const p of profiles) { try { rmSync(p, { recursive: true, force: true }); } catch (e) { /* nothing more to do */ } }
 console.log("\n" + BROWSER + ": " + (done - failed.length) + " of " + done + " checks passed");
 if (failed.length) { console.log("failed:\n  " + failed.join("\n  ")); process.exit(1); }

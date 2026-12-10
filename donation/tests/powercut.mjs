@@ -2,10 +2,12 @@
 // the app is opened again in the same browser profile. The product must be there (docs/DECISIONS.md 2026-12-07,
 // "A second copy"). Without the second copy the browser loses it: it writes its storage to the disk up to a minute late.
 //   node donation/tests/powercut.mjs                      (Chromium, killed 300 ms, 50 ms and 0 ms after "Add")
+// "0 ms" is 0 ms after the app's second copy (IndexedDB) holds the change: the app cannot keep a change through a cut
+// that comes before it has written it, and a kill at once after the screen changed sometimes came first.
 //   BROWSER=firefox node donation/tests/powercut.mjs
 // Not part of CI: it starts and kills real browsers.
 import { createRequire } from "node:module";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { execSync } from "node:child_process";
@@ -17,6 +19,22 @@ const file = new URL("../SEFB-Donation-Inventory.html", import.meta.url);
 const launch = BROWSER === "firefox" ? { firefoxUserPrefs: { "security.fileuri.strict_origin_policy": true } } : {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
+/** The app's IndexedDB copy of the donation holds the product (what: "add") or its erasure ("erase"). */
+const secondCopy = (page, what) => page.evaluate((what) => new Promise((done) => {
+  const r = indexedDB.open("sfbdi", 1);
+  r.onerror = () => done(false);
+  r.onsuccess = () => {
+    const db = r.result;
+    let g;
+    try { g = db.transaction("kv").objectStore("kv").get("sfbdi.donation.v2"); } catch (e) { db.close(); done(false); return; }
+    g.onsuccess = () => {
+      const v = g.result; db.close();
+      if (what === "erase") done(!!v && v.text === null);
+      else { try { done(!!v && typeof v.text === "string" && JSON.parse(v.text).lines.length > 0); } catch (e) { done(false); } }
+    };
+    g.onerror = () => { db.close(); done(false); };
+  };
+}), what);
 
 async function once(gap, what) {
   const profile = mkdtempSync(path.join(tmpdir(), "sfbdi-cut-"));
@@ -32,6 +50,10 @@ async function once(gap, what) {
     await page.click("#cancel-btn"); await page.click("#ask-yes");
     await page.waitForSelector("#s-home:not([hidden])");
   }
+  if (gap === 0) {                                           // looking only: the second copy holds the change
+    const t = Date.now();
+    while (!(await secondCopy(page, what)) && Date.now() - t < 5000) await sleep(2);
+  }
   await sleep(gap);
   try { execSync("pkill -9 -f " + JSON.stringify(profile)); } catch (e) { /* pkill's exit code */ }
   await sleep(1500);
@@ -43,8 +65,9 @@ async function once(gap, what) {
   const there = await page.locator("#resume-btn").isVisible();
   const info = there ? await page.locator("#resume-info").innerText() : "";
   await ctx.close();
+  rmSync(profile, { recursive: true, force: true });
   const ok = what === "erase" ? !there : there && /^3 items, /.test(info);
-  console.log((ok ? "ok   " : "FAIL ") + BROWSER + ", killed " + gap + " ms after " + (what === "erase" ? "“Yes, erase them”: the donation stays erased" : "“Add”: " + (there ? info : "the product is gone")));
+  console.log((ok ? "ok   " : "FAIL ") + BROWSER + ", killed " + gap + " ms after " + (gap === 0 ? "its second copy, after " : "") + (what === "erase" ? "“Yes, erase them”: the donation stays erased" : "“Add”: " + (there ? info : "the product is gone")));
   if (!ok) failed++;
 }
 

@@ -220,9 +220,11 @@ dialog h2 { margin-bottom: .3rem; }
 /* The two forms in a window 240 px tall or less (300%): their answers come after them, so the box and what is wrong with it are in view
    (Chrome brings a box of several lines into view by its first line: "Other names" keeps some room under it). */
 @media (max-height: 240px) { #pwd { scroll-padding-bottom: 0; } #edit { scroll-padding-bottom: 3rem; } #pwd .foot, #edit .foot { position: static; } }
-/* The total screen in the narrowest window (400%): its lines fit without "Each" (the price of one stands on the donation
-   screen and in the printout) and with less room between the columns, so no line total is cut at the window's edge. */
-@media (max-width: 400px) {
+/* The total screen in a narrow window (250% in a 1024 x 576 window, 400%): its lines fit without "Each" (the price of one
+   stands on the donation screen and in the printout) and with less room between the columns, and a long word of a product
+   ("Conditioner") breaks where it must, so no line total is cut at the window's edge. */
+#finish-lines td:first-child { overflow-wrap: anywhere; }
+@media (max-width: 450px) {
   #finish-lines th:nth-child(3), #finish-lines td:nth-child(3) { display: none; }
   #finish-lines th, #finish-lines td { padding-left: .2rem; padding-right: .2rem; }
 }

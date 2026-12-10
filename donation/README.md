@@ -90,6 +90,6 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts and the reviews found (192 checks; `BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
+  shifts and the reviews found (204 checks; `BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; not run in CI)
