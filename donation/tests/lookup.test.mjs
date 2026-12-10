@@ -688,3 +688,52 @@ test("the final review of the last check: a glued product an administrator added
     assert.deepEqual(offered(find(q)), offered(find("chicken noodle soup")), q + ": as with the spaces");
   }
 });
+
+test("the review of the delta: label words after “Chicken Noodle”; a kind before it; “soup” typed after it; a glued product's look-alikes; a correction lists what it shows; an administrator's slip", () => {
+  const add = (...more) => items.concat(more.map((m, i) => ({ id: 950 + i, name: m[0], cents: 100, store: "", also: m[1] || "" })));
+  // a soup named by its label with a word after the two words is still the soup, at every letter and with that word typed
+  for (const name of ["Campbell's Chicken Noodle Condensed 10.75 oz", "Progresso Chicken Noodle Light 18.5 oz", "Swanson Chicken Noodle Family Size 22 oz",
+    "Healthy Choice Chicken Noodle Low Sodium 15 oz", "Campbell's Chicken Noodle, Condensed, 10.75 oz"]) {
+    const list = add([name]);
+    for (const q of ["chicken noodl", "chicken noodle", "chickennoodle", "chicken noodle s", "chicken noodle soup"]) assert.ok(sure(C.search(list, q)).includes(name), name + ", " + q);
+  }
+  assert.deepEqual(sure(C.search(add(["Campbell's Chicken Noodle Condensed 10.75 oz"]), "chicken noodle condensed")), ["Campbell's Chicken Noodle Condensed 10.75 oz"]);
+  // what stands before the two words says it is another product: the soups are offered
+  for (const name of ["Baby Food Chicken Noodle 4 oz", "Dog Food Chicken Noodle 13 oz", "Hamburger Helper Chicken Noodle", "Knorr Pasta Sides Chicken Noodle 4.3 oz", "Gerber Chicken Noodle Dinner 6 oz"]) {
+    const r = C.search(add([name]), "chicken noodle");
+    assert.ok(offered(r).includes("Soup - (Chicken/-or-Tomato) Large"), name);
+    assert.ok(!sure(r).includes(name), name);
+  }
+  // "soup" typed after the two words keeps the soup named by its label
+  for (const name of ["Progresso Chicken Noodle 19 oz", "Homestyle Chicken Noodle Bowl"]) {
+    const list = add([name]);
+    for (const q of ["chicken noodle s", "chicken noodle so", "chicken noodle sou", "chicken noodle soup"]) assert.deepEqual(sure(C.search(list, q)), [name], name + ", " + q);
+  }
+  // every correction, accepted, lists the products shown under it (or offers them in one more correction)
+  for (const name of ["Baby Food - Chicken Noodle Dinner 4 oz", "Hormel Compleats Chicken & Noodles 10 oz", "Progresso Chicken Noodle 19 oz", "Cottage Chese 24 oz"]) {
+    const list = add([name]);
+    for (const q of ["chickennoodleso", "chickennoodlesou", "chickenoodle", "chikennoodle", "chickennodle", "chickennoodel", "cottage cheese", "cottagecheese"]) {
+      for (const f of C.search(list, q).fixes) {
+        const back = C.search(list, f.text), got = offered(back).concat(...back.fixes.map((g) => names(g.items)));
+        for (const it of names(f.items)) assert.ok(sure(back).includes(it) || (!sure(back).length && got.includes(it)), name + ", " + q + " -> " + f.text + ": " + it);
+      }
+    }
+  }
+  // the soup's word being typed after the two words run together is read as it is with the space
+  for (const q of ["chickennoodleso", "chickennoodlesou"]) assert.deepEqual(offered(find(q)), offered(find("chicken noodle soup")), q);
+  // a product known not to be on the list, typed without its space: only an item that IS it is offered
+  const look = add(["Cream of Broccoli & Cheese Soup 10.5 oz"], ["Cottage Pie - Cheese Topping 12 oz"], ["Trash Can - Bags Included"], ["Sour Gummy Worms - Cream Filled"]);
+  for (const q of ["creamcheese", "cottagecheese", "trashbags", "sourcream"]) assert.equal(C.search(look, q).allOther, true, q);
+  const right = add(["Cheese - Cream 8 oz"], ["Food - Baby, Stage 2"], ["Sour Creme 16 oz"], ["Cheese, Cottage 16 oz"]);
+  for (const [q, want] of [["creamcheese", "Cheese - Cream 8 oz"], ["babyfood", "Food - Baby, Stage 2"], ["sourcream", "Sour Creme 16 oz"], ["cottagecheese", "Cheese, Cottage 16 oz"]]) {
+    assert.deepEqual(C.search(right, q).fixes.map((f) => names(f.items)), [[want]], q);
+  }
+  // an administrator's item with a slip in a word of such a product is offered as it is spelled, never as a match
+  for (const [name, q, text] of [["Cottage Chese 24 oz", "cottage cheese", "cottage chese"], ["Sour Crem 16 oz", "sour cream", "sour crem"], ["Whiped Cream 7 oz", "whipped cream", "whiped cream"]]) {
+    const r = C.search(add([name]), q);
+    assert.deepEqual(sure(r), [], q);
+    assert.deepEqual(r.fixes.map((f) => [f.text, names(f.items)]), [[text, [name]]], q);
+  }
+  // on the starting list nothing of this changes: "sour cream" is not "Soup - Cream", "flour" not Floor Cleaner
+  for (const q of ["sour cream", "flour", "beer", "cream cheese", "sourcream", "pork chops"]) assert.equal(find(q).allOther, true, q);
+});

@@ -3686,11 +3686,15 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
     for (const [w, h] of [[512, 288], [455, 210], [341, 158]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(100);
-      const r = await box(page, "#finish-total");
-      const tops = await page.evaluate(() => { const g = document.createRange(); g.selectNodeContents(document.getElementById("finish-total")); return new Set(Array.from(g.getClientRects()).map((x) => Math.round(x.top))).size; });
+      // the digits themselves, not the paragraph's box (which spans the column whether or not the digits run past it)
+      const { tops, r } = await page.evaluate(() => {
+        const g = document.createRange(); g.selectNodeContents(document.getElementById("finish-total"));
+        const t = g.getBoundingClientRect();
+        return { tops: new Set(Array.from(g.getClientRects()).map((x) => Math.round(x.top))).size, r: { left: t.left, right: t.right } };
+      });
       assert.equal(tops, 1, w + " x " + h + ": one line");
       const edge = await page.evaluate(() => document.documentElement.clientWidth);   // not under the page's scrollbar either
-      assert.ok(r.left >= 0 && r.right <= edge + 0.5, w + " x " + h + ": inside the window: " + JSON.stringify(r) + ", window " + edge);
+      assert.ok(r.left >= 0 && r.right <= edge + 0.5, w + " x " + h + ": its last digit inside the window: " + JSON.stringify(r) + ", window " + edge);
     }
     await ctx.close();
   });
@@ -3759,6 +3763,282 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
     for (const [n, r] of [["the reason", e], ["the box", o]]) assert.ok(r.top >= 0 && r.bottom <= 210 + 0.5, n + " is in the window: " + JSON.stringify(r));
     const covered = await page.evaluate(() => { const f = document.querySelector("#pwd .foot").getBoundingClientRect(); return ["pwd-error", "p-old"].some((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.bottom > f.top + 0.5 && r.top < f.bottom; }); });
     assert.equal(covered, false, "the answers cover neither");
+    await ctx.close();
+  });
+}
+// =====================================================================================================================
+// 13. What the review of the last check's fixes found (the delta review): saving, the shift, the screens
+// =====================================================================================================================
+{
+  const stub = (page, keys) => page.evaluate((keys) => {
+    const set = window.realSet || (window.realSet = Storage.prototype.setItem);
+    Storage.prototype.setItem = function (k, v) { if (keys.includes(k)) throw new DOMException("full", "QuotaExceededError"); return set.call(this, k, v); };
+  }, keys);
+  await check("“Start Donation” over a donation that cannot be saved: the donation it said will be erased is not offered after a reopen", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "tuna 5", 4);
+    await add(page, "corn 15", 2);
+    await stub(page, ["sfbdi.donation.v2"]);
+    await page.click("#home-btn");
+    await page.click("#start-btn");
+    await page.waitForSelector("#ask[open]");
+    assert.match(await text(page, "#ask-text"), /will be erased\./);
+    await yes(page);
+    assert.match(await text(page, "#warning"), /could not save the donation/);
+    assert.equal(await stored(page, "sfbdi.donation.v2"), null, "the erased donation is not left on the disk");
+    await page.reload();
+    assert.equal(await visible(page, "#resume-btn"), false, "it is not offered as the donation in progress");
+    await ctx.close();
+  });
+  await check("a finished donation shown again and saved, changed while it cannot be saved, then erased by “Start Donation”: not the last donation after a reopen", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "corn 15", 3);
+    await page.click("#finish-btn");
+    await page.click("#again-btn");
+    await page.click("#home-btn");
+    await page.click("#home-last-show");                         // written: storage still works
+    await page.click("#finish-back");
+    await stub(page, ["sfbdi.donation.v2"]);
+    await page.locator("#lines li:first-child [data-act=plus]").click();
+    await page.click("#home-btn");
+    await page.click("#start-btn");
+    await page.waitForSelector("#ask[open]");
+    assert.match(await text(page, "#ask-text"), /changed afterward\. If that total is in the donation log, correct the log\./);
+    await yes(page);
+    await page.reload();
+    assert.equal(await visible(page, "#home-last"), false, "it is not offered as the last donation");
+    assert.equal(await visible(page, "#resume-btn"), false);
+    await ctx.close();
+  });
+  await check("125%: the red warning appears at a click on −: a second click in the same place a second later lowers no other line", async () => {
+    const { ctx, page } = await fresh({ viewport: { width: 1093, height: 504 } });
+    await page.click("#start-btn");
+    for (const q of ["corn 15", "tuna 5", "bagels", "carrots"]) await add(page, q, 5);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.rest();
+    await stub(page, ["sfbdi.donation.v2"]);
+    const b = await page.locator("#lines li").nth(1).locator("[data-act=minus]").boundingBox();
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    assert.match(await text(page, "#warning"), /could not save the donation/);
+    await page.waitForTimeout(1000);
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await page.waitForTimeout(200);
+    assert.deepEqual(await lines(page), ["Carrots 1 lb x5", "Bagels x4", "Tuna 5 oz can x5", "Corn - 15 oz can x5"]);
+    await ctx.close();
+  });
+  await check("“Change password” refused for the new password: the reason stands under the new password, not under “Current password”", async () => {
+    const { ctx, page } = await fresh();
+    await signIn(page);
+    for (const [a, b, why] of [["ab", "ab", "Use at least 4 characters."], ["new-pass-1", "new-pass-2", "The passwords do not match. Type both again."]]) {
+      await page.click("#pw-change");
+      await page.waitForSelector("#pwd[open]");
+      await page.keyboard.type(PASSWORD);
+      await page.keyboard.press("Tab"); await page.keyboard.type(a);
+      await page.keyboard.press("Tab"); await page.keyboard.type(b);
+      await page.keyboard.press("Enter");
+      assert.equal(await text(page, "#pwd-error"), why);
+      assert.equal(await focusId(page), "p-new");
+      const at = await page.evaluate(() => { const y = (id) => document.getElementById(id).getBoundingClientRect(); return { old: y("p-old").bottom, label: y("p-new").top, error: y("pwd-error").top }; });
+      assert.ok(at.error > at.label, why + ": below the new password, not between it and “Current password”: " + JSON.stringify(at));
+      await page.click("#pwd-cancel");
+    }
+    await ctx.close();
+  });
+  await check("400%: the total screen's lines are whole in the window", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "corn 15", 3);
+    await add(page, "tuna 5", 2);
+    await add(page, "peanut butter s", 1);
+    await page.click("#finish-btn");
+    for (const [w, h] of [[341, 158], [341, 192]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(100);
+      const out = await page.evaluate(() => { const edge = document.documentElement.clientWidth; return Array.from(document.querySelectorAll("#finish-lines th, #finish-lines td")).filter((c) => c.getClientRects().length && c.getBoundingClientRect().right > edge + 0.5).map((c) => c.textContent); });
+      assert.deepEqual(out, [], w + " x " + h + ": nothing past the window's edge");
+      assert.equal(await sideways(page), 0, w + " x " + h + ": no sideways scrolling");
+    }
+    await ctx.close();
+  });
+}
+// 13, saving: two windows, one of them unable to save its donation
+{
+  const stub = (page, keys) => page.evaluate((keys) => {
+    const set = window.realSet || (window.realSet = Storage.prototype.setItem);
+    Storage.prototype.setItem = function (k, v) { if (keys.includes(k)) throw new DOMException("full", "QuotaExceededError"); return set.call(this, k, v); };
+  }, keys);
+  const second = async (ctx) => { const b = person(await ctx.newPage()); watch(b); await b.goto(file.href); return b; };
+  await check("two windows: a Finish that cannot be saved in one window leaves the last donation the other window finished after it", async () => {
+    const { ctx, page: a } = await fresh();
+    const b = await second(ctx);
+    await a.bringToFront();
+    await a.click("#start-btn");
+    await add(a, "carrots", 3);
+    await a.click("#finish-btn");
+    await a.click("#again-btn");
+    await add(a, "tuna 5", 4);
+    await stub(a, ["sfbdi.donation.v2"]);
+    await add(a, "bagels", 1);                                    // not saved: its copy goes from the disk
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    await b.click("#start-btn");
+    await add(b, "corn 15", 1);
+    await b.click("#finish-btn");
+    const kept = await text(b, "#finish-total");
+    await b.click("#again-btn");
+    await add(b, "bread", 1);
+    await b.click("#don-last-show");                              // the other window looks at the donation it finished
+    await a.bringToFront();
+    await a.click("#finish-btn");
+    assert.match(await text(a, "#warning"), /could not save the donation/);
+    assert.ok(await stored(a, "sfbdi.last.v1"), "the other window's last donation is still on the disk");
+    await b.bringToFront();
+    await b.waitForTimeout(300);
+    assert.equal(await visible(b, "#s-finish"), true, "the other window is still on that total");
+    assert.equal(await text(b, "#finish-total"), kept);
+    await ctx.close();
+  });
+  for (const act of ["erase", "start", "smaller"]) {
+    await check("two windows, one unable to save its donation: its " + act + " never removes or replaces the donation the other window started", async () => {
+      const { ctx, page: a } = await fresh();
+      const b = await second(ctx);
+      await a.bringToFront();
+      await a.click("#start-btn");
+      await add(a, "tuna 5", 4);
+      await add(a, "corn 15", 2);
+      await stub(a, ["sfbdi.donation.v2"]);
+      await add(a, "bagels", 1);                                  // not saved: its copy goes from the disk
+      await b.bringToFront();
+      await b.waitForTimeout(300);
+      assert.equal(await visible(b, "#resume-btn"), false);
+      await b.click("#start-btn");
+      await add(b, "carrots", 2);
+      const theirs = await total(b);
+      await a.bringToFront();
+      await a.evaluate(() => { Storage.prototype.setItem = window.realSet; });   // saving works again in this window
+      if (act === "erase") {
+        await a.click("#cancel-btn");
+        await yes(a);
+        assert.match(await text(a, "#resume-info"), /^2 items, \$2\.64/, "this window now shows the other window's donation");
+      } else if (act === "start") {
+        await a.click("#home-btn");
+        await a.click("#start-btn");
+        await yes(a);
+        assert.match(await text(a, "#warning"), /could not save the donation/, "the new donation is in this window only, and it says so");
+      } else {
+        await a.locator("#lines li:first-child [data-act=remove]").click();   // a smaller donation that would fit
+        assert.match(await text(a, "#warning"), /could not save the donation/);
+      }
+      assert.deepEqual((await stored(a, "sfbdi.donation.v2")).lines.map((l) => l.name), ["Carrots 1 lb"], "the other window's donation is still on the disk");
+      await b.bringToFront();
+      await b.waitForTimeout(300);
+      assert.equal(await visible(b, "#s-donation"), true, "the other window is still on its donation");
+      assert.equal(await total(b), theirs);
+      assert.deepEqual(await lines(b), ["Carrots 1 lb x2"]);
+      await ctx.close();
+    });
+  }
+}
+// 13, screens: two corrections 410-450 px wide, the total, the two forms
+{
+  /** The element is inside the dialog's scroll area and not under its answers (when they stay in view); a few pixels of
+   *  its lower border may be under the white space above the answers (Firefox brings a box into view only when it is not
+   *  in the area at all). */
+  const inForm = (page, dlg, id) => page.evaluate(([d, id]) => {
+    const dr = document.getElementById(d).getBoundingClientRect(), r = document.getElementById(id).getBoundingClientRect();
+    const f = document.querySelector("#" + d + " .foot"), fr = f.getBoundingClientRect();
+    const bottom = Math.min(dr.bottom, innerHeight, getComputedStyle(f).position === "sticky" ? fr.top : Infinity);
+    return r.height > 0 && r.top >= Math.max(dr.top, 0) - 0.5 && r.bottom <= bottom + 4 ? true : JSON.stringify({ top: r.top, bottom: r.bottom, area: [dr.top, bottom] });
+  }, [dlg, id]);
+  await check("two corrections in a window too narrow for them side by side (410-450 px): each stays one row, as before, not a column twice as tall", async () => {
+    const { ctx, page } = await fresh({ viewport: { width: 420, height: 236 } });
+    await page.click("#start-btn");
+    await page.click("#q");
+    await page.keyboard.type("candi", { delay: 20 });
+    await page.waitForFunction(() => document.querySelectorAll("#results .fix").length === 2);
+    for (const [w, h] of [[420, 236], [450, 253]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(100);
+      const f = await page.evaluate(() => Array.from(document.querySelectorAll("#results .fix")).map((x) => ({ dir: getComputedStyle(x).flexDirection, h: x.getBoundingClientRect().height })));
+      assert.deepEqual(f.map((x) => x.dir), ["row", "row"], w + " px");
+      assert.ok(f.every((x) => x.h < 70), w + " px: one row each: " + JSON.stringify(f));
+    }
+    await ctx.close();
+  });
+  await check("a total of $10,000 to $99,999.99 keeps its size at 300% and 400%; only a longer one is made smaller", async () => {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "bagels", 9999);
+    await yes(page);
+    await page.click("#finish-btn");
+    assert.equal(await text(page, "#finish-total"), money(9999 * cents("Bagels")));
+    for (const [w, h] of [[455, 210], [341, 158]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(100);
+      const m = await page.evaluate(() => {
+        const e = document.getElementById("finish-total"), probe = document.createElement("div");
+        probe.style.fontSize = "min(4rem, 16vw)"; document.body.appendChild(probe);
+        const want = parseFloat(getComputedStyle(probe).fontSize); probe.remove();
+        const r = document.createRange(); r.selectNodeContents(e);
+        return { got: parseFloat(getComputedStyle(e).fontSize), want, right: r.getBoundingClientRect().right, edge: document.documentElement.clientWidth };
+      });
+      assert.ok(Math.abs(m.got - m.want) < 0.2, w + " x " + h + ": the size of a total that fits: " + JSON.stringify(m));
+      assert.ok(m.right <= m.edge + 0.5, w + " x " + h + ": inside the window: " + JSON.stringify(m));
+    }
+    await ctx.close();
+  });
+  await check("300% and 400%: “Add an item” and “Change an item” open at their heading with the Description box whole; a refused Save shows the reason and the box", async () => {
+    const { ctx, page } = await fresh();
+    await signIn(page);
+    for (const [w, h] of [[455, 210], [341, 192]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(100);
+      for (const opener of ["#item-add", "#admin-table tbody tr:first-child [data-act=edit]"]) {
+        await page.click(opener);
+        await page.waitForSelector("#edit[open]");
+        await page.waitForTimeout(300);
+        assert.equal(await focusId(page), "e-name");
+        assert.equal(await inForm(page, "edit", "edit-title"), true, w + " x " + h + " " + opener + ": the heading");
+        assert.equal(await inForm(page, "edit", "e-name"), true, w + " x " + h + " " + opener + ": the box");
+        await page.keyboard.press("Escape");
+        if (await page.locator("#ask[open]").count()) await no(page);
+      }
+      await page.click("#item-add");
+      await page.waitForSelector("#edit[open]");
+      await page.keyboard.press("Enter");                               // nothing typed
+      await page.waitForTimeout(300);
+      assert.equal(await text(page, "#e-name-error"), "Type a description.");
+      for (const id of ["e-name-error", "e-name"]) assert.equal(await inForm(page, "edit", id), true, w + " x " + h + ", nothing typed: " + id);
+      await page.keyboard.type("Zebra Cakes box");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("1,25");
+      await page.keyboard.press("Enter");                               // not a price
+      await page.waitForTimeout(300);
+      assert.equal(await focusId(page), "e-price");
+      assert.notEqual(await text(page, "#e-price-error"), "");
+      for (const id of ["e-price-error", "e-price"]) assert.equal(await inForm(page, "edit", id), true, w + " x " + h + ", a wrong price: " + id);
+      await page.keyboard.press("Escape");
+      if (await page.locator("#ask[open]").count()) await yes(page);
+    }
+    await ctx.close();
+  });
+  await check("150% and 175%: the box the Tab key goes to in the two forms is not under their answers", async () => {
+    const { ctx, page } = await fresh();
+    await signIn(page);
+    for (const [w, h] of [[911, 420], [781, 360]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(100);
+      await page.click("#pw-change");
+      await page.waitForSelector("#pwd[open]");
+      for (const id of ["p-new", "p-new2"]) { await page.keyboard.press("Tab"); await page.waitForTimeout(200); assert.equal(await focusId(page), id); assert.equal(await inForm(page, "pwd", id), true, w + " x " + h + ": " + id); }
+      await page.click("#pwd-cancel");
+      await page.click("#item-add");
+      await page.waitForSelector("#edit[open]");
+      for (const id of ["e-price", "e-store", "e-also"]) { await page.keyboard.press("Tab"); await page.waitForTimeout(200); assert.equal(await focusId(page), id); assert.equal(await inForm(page, "edit", id), true, w + " x " + h + ": " + id); }
+      await page.click("#edit-cancel");
+    }
     await ctx.close();
   });
 }

@@ -43,8 +43,9 @@ Finish stay at the top. Finish shows the total to write in the donation log; Sta
   which total it was finished with, and after Finish the total screen says which total the new one replaces
   (finished again with the same total, it is still the donation that was finished).
   **Print this donation** on the total screen prints its lines and total.
-- A second mouse click in the same place within a moment (a double-click, also a slow or unsteady one) is not acted
-  on, so it never presses what the first click put under the pointer. Only − and + can be clicked again and again.
+- A second mouse click in the same place within a moment (a double-click, also a slow or unsteady one, and for 1.5 s
+  after the red warning at the top appeared or went away and moved the page) is not acted on, so it never presses what
+  the first click put under the pointer. Only − and + can be clicked again and again.
 
 ## The price list (administrators, password)
 Add, change or delete items; give an item other names ("Other names"); print the list (description and price);
@@ -89,6 +90,6 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts and the reviews found (179 checks; `BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
+  shifts and the reviews found (192 checks; `BROWSER=firefox` for Firefox; needs Playwright, not run in CI)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; not run in CI)

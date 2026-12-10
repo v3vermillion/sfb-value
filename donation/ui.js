@@ -20,11 +20,13 @@
 
   // ---- messages that stay at the top of the window ----
   const warnings = new Map();
+  let jumped = -Infinity;      // when the warning last appeared, went away or changed its height: the page under it moved (slips of the hand)
   function drawWarnings() {
-    const w = $("warning");
+    const w = $("warning"), high = () => (w.hidden ? 0 : w.getBoundingClientRect().height), was = high();
     w.textContent = "";
     for (const t of warnings.values()) w.appendChild(el("span", { text: t }));
     w.hidden = !warnings.size;
+    if (high() !== was) jumped = performance.now();
   }
   function warn(id, text) { if (warnings.get(id) !== text) { warnings.set(id, text); drawWarnings(); } }
   function unwarn(id) { if (warnings.delete(id)) drawWarnings(); }
@@ -76,9 +78,23 @@
     if (t == null) return null;
     try { return JSON.parse(t); } catch (e) { return null; }
   }
+  let unsavedDon = "";          // the start of the donation this window last could not write (its own, see othersDon)
+  /**
+   * This window's donation could not be saved, and its copy went from the disk (below): another window, which then showed
+   * no donation, may have started one and saved it. This window cannot see that one (rawGet reads its memory), so it is
+   * never overwritten or removed from here; one with nothing in it may be. started: the donation about to be written ("": none).
+   */
+  function othersDon(started) {
+    if (!unsaved.has(KEY.donation)) return false;
+    try {
+      const d = C.readDonation(JSON.parse(localStorage.getItem(KEY.donation)));
+      return !!(d && d.started !== started && d.started !== unsavedDon && (d.lines.length || d.was || d.finished));
+    } catch (e) { return false; }
+  }
   function save(key, value) {
     const text = JSON.stringify(value), late = unsaved.has(key);
     try {
+      if (key === KEY.donation && othersDon(value.started)) throw new Error("another window's donation");   // kept here, with the warning
       localStorage.setItem(key, text); unsaved.delete(key); delete memory[key]; storageWorked(key, true); mirror(key, text);
       // A list written while the copy kept for its one Undo is in this window only: a copy kept on the disk from an
       // earlier replacement must not stand in for it once this window is closed (an Undo that would put back an older list).
@@ -92,6 +108,7 @@
       // must not come back at the next start as the donation in progress, with a total the volunteer did not record.
       // A finished donation stays (it may be the one "Show it again" offers); removing frees room, so it normally works.
       if (key === KEY.donation) {
+        unsavedDon = value.started;
         try {
           const old = C.readDonation(JSON.parse(localStorage.getItem(key)));
           // only an older copy of this same donation: one that another window started and saved is not this one's
@@ -99,9 +116,10 @@
           // Finished, or finished before and changed: its total is in the log. The donation kept as the last one is the
           // one before it, which a window opened later must not name as the last donation (as in startFresh), also when
           // the copy of this one already went at an earlier change that could not be saved.
+          // Never a donation another window finished after this one was started: that one is not the one before.
           if (value.finished || value.was) {
             const l = C.readDonation(JSON.parse(localStorage.getItem(KEY.last)));
-            if (l && l.started !== value.started) { localStorage.removeItem(KEY.last); mirror(KEY.last, null); }
+            if (l && l.started < value.started) { localStorage.removeItem(KEY.last); mirror(KEY.last, null); }
           }
         } catch (err) { /* nothing can be removed either */ }
       }
@@ -110,6 +128,8 @@
     remember();
   }
   function drop(key) {
+    // erased here: another window's donation on the disk stays (othersDon), and is the one this window shows from now on (saveDon)
+    if (key === KEY.donation && othersDon("")) { delete memory[key]; unsaved.delete(key); storageWorked(key, false); remember(); return; }
     try { localStorage.removeItem(key); unsaved.delete(key); delete memory[key]; storageWorked(key, false); mirror(key, null); }
     catch (e) { delete memory[key]; unsaved.add(key); storageFailed(key); }
     remember();
@@ -275,6 +295,7 @@
   const lastDone = () => (don && don.finished ? don : last);
   let reopened = "";           // the last donation made the current one again ("Show it again") while it could not be written: its copy as the last one is still on the disk
   function saveDon() {
+    const theirs = !don && othersDon("");
     if (don) save(KEY.donation, don); else drop(KEY.donation);
     // The donation reopened from the last one is written now, or removed (erased, ended): its copy as the last one goes
     // too, unless it is the last donation again.
@@ -283,6 +304,7 @@
       if (l && l.started === reopened && !(last && last.started === reopened)) drop(KEY.last);
       reopened = "";
     }
+    if (theirs) { don = readDonNow(); last = readLast(); remember(); }
   }
   /** An edit of the list (add, change, delete). The one-step "Undo" of a replaced list ends here. */
   function saveList() { list.changed = today(); list.stamp = nowISO(); list.dirty = true; save(KEY.list, list); listStored = true; drop(KEY.before); }
@@ -375,11 +397,14 @@
       const b = e.target.closest("button,label"), was = lastClick;
       const step = b && b.matches('[data-act="plus"],[data-act="minus"]') ? b.getAttribute("data-act") + b.getAttribute("data-key") : "";
       const near = was && e.timeStamp - was.t < 800 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15;
+      // The warning at the top appeared or went away after the last click and moved the page under the pointer: a click
+      // in that same place within 1.5 s is a second click too (another line's − may now be there).
+      const moved = b && was && jumped > was.t && e.timeStamp - was.t < 1500 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15;
       const box = e.target.closest("input,textarea,select");
       // A box that the first click, on a button, put under the pointer: its press was not taken (mousedown below), and
       // it is not a new click either, so a third press is not taken as well.
       if (!b && box && (e.detail >= 2 || near) && was && was.order && was.box !== box) { /* nothing */ }
-      else if (b && (e.detail >= 2 || near) && !(step && was && was.step === step)) {
+      else if (b && (e.detail >= 2 || near || moved) && !(step && was && was.step === step)) {
         e.preventDefault(); e.stopPropagation();
         // the row or the line's button came up under the pointer: Enter must not choose it or press it
         if (current === "donation" && (b.classList.contains("result") || b.closest("#lines"))) focusBox();
@@ -397,7 +422,8 @@
   document.addEventListener("mousedown", (e) => {
     if (e.button !== 0 || !e.target.closest) return;
     const was = lastClick, box = e.target.closest("input,textarea,select");
-    const second = e.detail >= 2 || (was && e.timeStamp - was.t < 800 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15);
+    const same = was && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15;
+    const second = e.detail >= 2 || (same && e.timeStamp - was.t < 800) || (same && !box && jumped > was.t && e.timeStamp - was.t < 1500);
     if (second && !(box && was && (was.box === box || !was.order))) e.preventDefault();
   }, true);
   // A key held down repeats; a repeated Enter is never an order either.
@@ -433,6 +459,7 @@
     $("home-version").textContent = VERSION ? "Version " + VERSION : "";
   }
   function startFresh() {
+    const erased = don && !don.finished ? don.started : "";      // the donation the question said will be erased (also one shown again and changed)
     if (don && don.finished && don.lines.length) {
       last = don; save(KEY.last, last);
       // Not written (it stays in this window, with the warning): the donation kept on the disk as the last one is the one
@@ -446,6 +473,13 @@
     const t = nowISO();
     don = { lines: [], started: t, changed: t, finished: null, listDate: list.changed };
     saveDon();
+    // The new one could not be written in its place: the erased one's copy on the disk goes all the same (removing needs
+    // no room), also a finished copy of it that was shown again and changed. Only after the write, so that another
+    // window sees the new donation, not an erased one, whenever the write works.
+    if (erased && unsaved.has(KEY.donation)) {
+      try { const s = C.readDonation(JSON.parse(localStorage.getItem(KEY.donation))); if (s && s.started === erased) { localStorage.removeItem(KEY.donation); mirror(KEY.donation, null); } } catch (e) { /* nothing can be removed either */ }
+      remember();
+    }
     undo = null; viewLast = false; shownAgain = false;
     say("");
     show("donation");
@@ -986,7 +1020,9 @@
     $("finish-note").hidden = !finishNote || (open && finishNote === STARTED);    // a product chosen here and not added is still said
     $("finish-note").textContent = finishNote;
     $("finish-total").textContent = C.formatMoney(C.donationTotal(d.lines));
-    $("finish-total").style.setProperty("--n", String($("finish-total").textContent.length));   // its length: a long total is made smaller to fit (style.css)
+    // a total longer than "$99,999.99" is made smaller to fit (style.css); up to that length 16vw fits it and it keeps that size
+    const len = $("finish-total").textContent.length;
+    $("finish-total").style.setProperty("--n", String(len > 10 ? len : 1));
     $("finish-count").textContent = items(C.donationCount(d.lines));
     // opened again after it was finished, and changed: the first total may already be in the paper log
     const sum = C.donationTotal(d.lines), was = d.was && d.was.cents !== sum ? d.was : null;
@@ -1193,6 +1229,12 @@
     if (!opened) return [$("e-name"), $("e-price"), $("e-store"), $("e-also")].some((box) => box.value.trim());
     return $("e-name").value !== opened.name || $("e-price").value !== (opened.cents / 100).toFixed(2) || $("e-store").value !== (opened.store || "") || $("e-also").value !== (opened.also || "");
   }
+  /** A form's Save refused: the keyboard back in the box, and the box and the reason under it both in view on a zoomed page. */
+  function seeRefusal(box, why) {
+    box.focus({ preventScroll: true });
+    const see = () => { why.scrollIntoView({ block: "nearest" }); box.scrollIntoView({ block: "nearest" }); };
+    see(); requestAnimationFrame(see);     // again once the page is laid out (a scroll still under way from the Tab key, in Firefox)
+  }
   function openEdit(it) {
     editingId = it ? it.id : -1;
     opened = it ? Object.assign({}, it) : null;
@@ -1205,6 +1247,8 @@
     $("edit").showModal();
     $("edit").scrollTop = 0;
     $("e-name").focus();
+    // at its heading: Firefox rolls the form to the box a moment later (not once the keyboard has gone on to another box)
+    requestAnimationFrame(() => { if (document.activeElement === $("e-name")) $("edit").scrollTop = 0; });
   }
   $("item-add").addEventListener("click", () => { if (unlocked) openEdit(null); });
   $("edit-cancel").addEventListener("click", () => $("edit").close());
@@ -1216,7 +1260,7 @@
     const v = C.validateItem({ name: $("e-name").value, price: $("e-price").value, store: $("e-store").value, also: $("e-also").value }, list.items, editingId);
     $("e-name-error").textContent = (v.errors && v.errors.name) || "";
     $("e-price-error").textContent = (v.errors && v.errors.price) || "";
-    if (v.errors) { $(v.errors.name ? "e-name" : "e-price").focus(); return; }
+    if (v.errors) { seeRefusal($(v.errors.name ? "e-name" : "e-price"), $(v.errors.name ? "e-name-error" : "e-price-error")); return; }
     if (editingId !== -1 && !list.items.some((it) => it.id === editingId)) { $("e-name-error").textContent = "This item was deleted in another window. Click “Cancel”."; return; }
     const price = C.formatMoney(v.item.cents), old = list.items.find((it) => it.id === editingId);
     if (old && opened && !sameItem(old, opened)) {       // changed in another window while this box was open: said once, then "Save" replaces it
@@ -1434,15 +1478,12 @@
     if (!unlocked) return;
     $("p-old").value = ""; $("p-new").value = ""; $("p-new2").value = ""; $("pwd-error").textContent = "";
     $("pwd").showModal(); $("pwd").scrollTop = 0; $("p-old").focus();
+    requestAnimationFrame(() => { if (document.activeElement === $("p-old")) $("pwd").scrollTop = 0; });    // at its heading, as in openEdit
   });
   $("pwd-cancel").addEventListener("click", () => $("pwd").close());
-  /** Why the change was refused, beside the box the keyboard goes back to: both in view on a zoomed page. */
-  function pwdError(box, text) {
-    $("pwd-error").textContent = text;
-    box.focus({ preventScroll: true });
-    const see = () => { $("pwd-error").scrollIntoView({ block: "nearest" }); box.scrollIntoView({ block: "nearest" }); };
-    see(); requestAnimationFrame(see);     // again once the page is laid out (a scroll still under way from the Tab key, in Firefox)
-  }
+  /** Why the change was refused, right under the box the keyboard goes back to (a reason about the new password never
+   *  under "Current password"): both in view on a zoomed page. */
+  function pwdError(box, text) { box.after($("pwd-error")); $("pwd-error").textContent = text; seeRefusal(box, $("pwd-error")); }
   $("pwd-form").addEventListener("submit", (e) => {
     e.preventDefault();
     if (!unlocked) return;
@@ -1547,7 +1588,8 @@
       }
       else {
         // it is gone: erased, or a newer donation took its place as the last one. No other total is shown in its place.
-        const newer = [don, last].some((d) => d && d.finished && shown && d.started > shown.started);
+        // (finished after it: a donation of another window, whose own could not be saved, may have been started before it)
+        const newer = [don, last].some((d) => d && d.finished && shown && (d.started > shown.started || (shown.finished && d.finished > shown.finished)));
         viewLast = false;
         show("home");
         homeNote = newer ? "A newer donation was finished in another window. The total that was on this screen is no longer kept." : "The donation was erased in another window.";

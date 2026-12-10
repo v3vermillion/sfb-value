@@ -178,12 +178,14 @@ dialog .stack { max-width: none; }
 dialog h2 { margin-bottom: .3rem; }
 /* The buttons of a dialog stay in view however short the window is. */
 .foot { position: sticky; bottom: 0; background: #fff; margin: 0; padding: .6rem 0 1.1rem; }
+/* A form: a box the keyboard goes to is not left under the answers, at any size (150% and 175% too). */
+#pwd, #edit { scroll-padding-bottom: 5.5rem; }
 /* A short or narrow window (a zoomed page): the two answers side by side and the words a little smaller, so the question
    and what it says stay in view above the buttons. */
 @media (max-height: 330px), (max-width: 560px) {
   dialog { padding: .7rem .9rem 0; }
-  /* a form: a box the keyboard goes to is not left under the answers, and a message that appears does not move it (Firefox) */
-  #pwd, #edit { scroll-padding-bottom: 5.5rem; overflow-anchor: none; }
+  /* a form: a message that appears does not move the box (Firefox) */
+  #pwd, #edit { overflow-anchor: none; }
   dialog h2 { font-size: 1.2rem; }
   dialog p { font-size: 1rem; }
   .foot { flex-wrap: nowrap; padding: .4rem 0 .7rem; }
@@ -219,13 +221,22 @@ dialog h2 { margin-bottom: .3rem; }
   .plist { column-count: 2; column-gap: 28pt; }
   .prow { display: flex; justify-content: space-between; gap: 10pt; padding: 2.5pt 0; border-bottom: .5pt solid #888; font-size: 12pt; break-inside: avoid; }
 }
-/* Two corrections in a narrow window (a zoomed page): side by side, each word over its hint, so both are in view at once. */
-@media (max-width: 650px) { .fix:nth-last-child(n+2), .fix:nth-last-child(n+2) ~ .fix { flex-basis: 7rem; flex-direction: column; align-items: flex-start; gap: 0; } }
-/* The password form in a window 240 px tall or less (300%): its answers come after it, so the box and what is wrong with it are in view. */
-@media (max-height: 240px) { #pwd { scroll-padding-bottom: 0; } #pwd .foot { position: static; } }
+/* Two corrections in a narrow window (a zoomed page): side by side, each word over its hint, so both are in view at once.
+   Not under 451 px, where two of them no longer fit side by side ("condiment" / "conditioner") and would stand one under
+   the other, each as tall as two lines. */
+@media (min-width: 451px) and (max-width: 650px) { .fix:nth-last-child(n+2), .fix:nth-last-child(n+2) ~ .fix { flex-basis: 7rem; flex-direction: column; align-items: flex-start; gap: 0; } }
+/* The two forms in a window 240 px tall or less (300%): their answers come after them, so the box and what is wrong with it are in view
+   (Chrome brings a box of several lines into view by its first line: "Other names" keeps some room under it). */
+@media (max-height: 240px) { #pwd { scroll-padding-bottom: 0; } #edit { scroll-padding-bottom: 3rem; } #pwd .foot, #edit .foot { position: static; } }
+/* The total screen in the narrowest window (400%): its lines fit without "Each" (the price of one stands on the donation
+   screen and in the printout) and with less room between the columns, so no line total is cut at the window's edge. */
+@media (max-width: 400px) {
+  #finish-lines th:nth-child(3), #finish-lines td:nth-child(3) { display: none; }
+  #finish-lines th, #finish-lines td { padding-left: .2rem; padding-right: .2rem; }
+}
 </style>
 </head>
-<body data-version="2.8d1008">
+<body data-version="2.93b668">
 <header class="top no-print">
   <div class="brand">Strongsville Emergency Food Bank <span>Donation Inventory</span></div>
   <button type="button" id="home-btn" class="link" hidden>Home</button>
@@ -785,6 +796,10 @@ dialog h2 { margin-bottom: .3rem; }
    * unlisted: the typed products known to be other products (allOther: the whole entry is). count: a whole number
    * typed first, left out of the lookup. digits: the entry is only a number.
    */
+  /** Words a label puts after "Chicken Noodle" on a soup ("Condensed", "Light", "Family Size", "Low Sodium", "On The Go"). */
+  const SOUP_AFTER = /^(soups?|bowls?|cups?|can|condensed|light|lite|low|reduced|less|sodium|salt|fat|free|size|microwavable|lg|ready|to|serve|on|go|hearty|classic|original|homestyle|organic|healthy|request)$/;
+  /** Words before "Chicken Noodle" that say the item is another kind of product ("Baby Food", "Dog Food", "Hamburger Helper", "Pasta Sides"). */
+  const SOUP_NOT = /^(foods?|helpers?|sides?|kits?|meals?|dinners?|entrees?|casseroles?|skillets?)$/;
   /**
    * A soup typed by its kind alone, as the label prints it largest ("Chicken Noodle"): it is read with the word "soup",
    * so the soups are offered. Without it the two words belong to other products (canned chicken, pasta).
@@ -794,7 +809,7 @@ dialog h2 { margin-bottom: .3rem; }
   function impliedSoup(typed, listed) {
     // the words as typed, and what stands between them: "Chicken-Noodle" and "chicken/noodle" are the two words as well
     // ("chickennoodle" run together is the two words too)
-    const parts = String(typed == null ? "" : typed).trim().replace(/\b(chicken)(noodles?)(soups?)?\b/gi, (m, a, b, c) => a + " " + b + (c ? " " + c : "")).split(/([^A-Za-z0-9'’]+)/), at = [];
+    const parts = String(typed == null ? "" : typed).trim().replace(/\b(chicken)(noodles?)(soups?|sou?)?\b/gi, (m, a, b, c) => a + " " + b + (c ? " " + c : "")).split(/([^A-Za-z0-9'’]+)/), at = [];
     parts.forEach((p, j) => { if (j % 2 === 0 && p) at.push(j); });
     const ws = at.map((j) => loose(parts[j]));
     // also one slip of the hand ("chiken noodle", "chicken nodle"); a word the price list has is that word, not a slip ("chickpea")
@@ -844,6 +859,52 @@ dialog h2 { margin-bottom: .3rem; }
     });
     return changed ? out.join(" ") : null;
   }
+  /**
+   * The item is the product the words name, not one that merely has them: an other name of it is those words, they stand
+   * side by side in its name ("Sour Creme 16 oz", "Ice Creme Bars"), they are all that it is ("Cheese, Cottage"), or it is
+   * written in the list's own "Kind - variety" style ("Cheese - Cream 8 oz", "Food - Baby", "Plates - Paper"). Creme is cream.
+   */
+  function isProduct(it, text) {
+    const cm = (w) => (stem(w) === "creme" ? "cream" : stem(w)), W = words(text).filter((w) => !STOP.has(w) && !/^\d/.test(w)).map(cm);
+    const all = (a) => a.length === W.length && W.every((w) => a.includes(w));
+    const ix = index(it), n = ix.name.filter((w) => !STOP.has(w)).map(cm);
+    if (!W.length || ix.phrases.some((p) => all(p.map(cm))) || ix.heads.some((h) => all(h.map(cm)))) return W.length > 0;
+    for (let i = 0; i + W.length <= n.length; i++) if (W.every((w, j) => n[i + j] === w)) return true;
+    const parts = String(it.name).split(/\s+-\s+/), v = parts.length > 1 ? words(parts[1]).filter((w) => !STOP.has(w) && !SIZE.has(w) && !/^\d/.test(w)).map(cm) : [];
+    return W.length === 2 && v[0] === W[0] && ix.heads.some((h) => cm(h[h.length - 1]) === W[1]);
+  }
+  /**
+   * The words of a product of two words or more found in an item's name with one of them one letter off: { text: the
+   * words as the item spells them, items } or null. Only side by side in one part of the name (never across " - " or "/":
+   * "sour cream" is not "Soup - Cream"), every other word as typed, and the slipped word on no other item of the list
+   * (a slip of the list, not a word of it: "flour" is never Floor, which is never a slip of a two-word product anyway).
+   */
+  function slipped(items, entry) {
+    const toks = words(entry).filter((w) => !STOP.has(w));
+    if (toks.length < 2 || toks.some((t) => /^\d/.test(t))) return null;
+    const cm = (w) => (stem(w) === "creme" ? "cream" : stem(w)), T = toks.map(cm), used = new Map();
+    for (const it of items) for (const w of new Set(index(it).name)) used.set(w, (used.get(w) || 0) + 1);
+    let text = null;
+    const found = [];
+    for (const it of items) {
+      for (const part of String(it.name).split(/\s-|-\s|\//)) {
+        const pw = words(part).filter((w) => !STOP.has(w));
+        for (let i = 0; i + T.length <= pw.length; i++) {
+          let off = -1, ok = true;
+          for (let j = 0; j < T.length && ok; j++) {
+            const x = pw[i + j];
+            if (cm(x) === T[j]) continue;
+            if (off < 0 && /^[a-z]+$/.test(x) && near(toks[j], x, false, 1) === 1 && used.get(x) === 1) off = j; else ok = false;
+          }
+          if (!ok || off < 0) continue;
+          const t = toks.slice(); t[off] = pw[i + off];
+          if (text === null) text = t.join(" ");
+          if (t.join(" ") === text && !found.includes(it)) found.push(it);
+        }
+      }
+    }
+    return found.length ? { text, items: found } : null;
+  }
   function search(items, entry) {
     const r = look(items, entry);
     // Nothing at all is found, and a word is words of the list run together: they are offered apart ("Did you mean:
@@ -853,8 +914,17 @@ dialog h2 { margin-bottom: .3rem; }
     if (!r.starts.length && !r.others.length && !r.fixes.length && !r.closest.length) {
       const text = runApart(items, entry);
       if (text) {
-        const s = look(items, text), got = s.starts.concat(s.others);
+        const s = look(items, text);
+        // a product known not to be on the list: only an item that IS it, not one that merely has its two words
+        // ("Cream of Broccoli & Cheese Soup" is not cream cheese)
+        const got = s.starts.concat(s.others).filter((it) => !r.allOther || isProduct(it, text));
         if (got.length) { r.fixes = [{ text, items: got }]; r.allOther = false; r.unlisted = []; }
+      }
+      // A product known not to be on the list, typed in full, that an administrator added with a slip in one of its words
+      // ("Cottage Chese 24 oz" for cottage cheese): offered as the item spells it, never as a match.
+      if (r.allOther && !r.fixes.length) {
+        const f = slipped(items, text || entry);
+        if (f) { r.fixes = [f]; r.allOther = false; r.unlisted = []; }
       }
     }
     if (!r.fixes.length) return r;
@@ -863,6 +933,9 @@ dialog h2 { margin-bottom: .3rem; }
     const fixes = [];
     for (const f of r.fixes) {
       const sure = find(items, f.text, true), next = sure.starts.length || sure.others.length ? null : look(items, f.text);
+      // and one that, accepted, would not list the products shown under it ("chickennoodle" for a baby food, which the
+      // soup's two words do not name) is not offered
+      if (next && !next.starts.length && !next.others.length && !next.fixes.length) continue;
       for (const g of next && !next.starts.length && !next.others.length && next.fixes.length ? next.fixes : [f]) if (!fixes.some((x) => x.text === g.text)) fixes.push(g);
     }
     r.fixes = fixes.slice(0, 3);
@@ -899,25 +972,37 @@ dialog h2 { margin-bottom: .3rem; }
     // A name that has the two words side by side, in that order ("Progresso Chicken Noodle 19 oz", "Campbell's Chicken Noodle 10.75 oz can")
     // is the soup itself under its label's words, and is named by them as well.
     // Only when what the item IS says so: what it is ends with the two words ("Homestyle Chicken Noodle Bowl": a bowl, cup,
-    // can or soup may follow), or it is a soup that has them side by side ("Soup - Chicken Noodle"). Not a baby food, a kit
-    // or a meal that has them after its kind ("Baby Food - Chicken Noodle Dinner"), nor "Chicken & Noodles", a dish of its own.
+    // can or soup may follow, and the words a label puts after them: "Campbell's Chicken Noodle Condensed", "Progresso Chicken
+    // Noodle Light", "Swanson Chicken Noodle Family Size"), or it is a soup that has them side by side ("Soup - Chicken Noodle").
+    // Not a baby food, a kit or a meal that has them after its kind ("Baby Food - Chicken Noodle Dinner", "Dog Food Chicken
+    // Noodle", "Hamburger Helper Chicken Noodle"), nor "Chicken & Noodles", a dish of its own. (A brand alone, "Gerber Chicken
+    // Noodle", cannot be told from a soup's.)
     const pair = (ix) => {
       const n = ix.name.filter((w) => !STOP.has(w)), side = n.some((x, i) => i + 1 < n.length && same(x, "chicken") && n[i + 1] === "noodle");
       return side && ix.heads.some((h) => {
-        const k = h.filter((w) => !/^(soups?|bowls?|cups?|can)$/.test(w));
-        return h.some((w) => /^soups?$/.test(w)) || (k.length >= 2 && same(k[k.length - 2], "chicken") && k[k.length - 1] === "noodle");
+        if (h.some((w) => /^soups?$/.test(w))) return true;
+        const at = h.findIndex((w, i) => i + 1 < h.length && same(w, "chicken") && h[i + 1] === "noodle");
+        return at >= 0 && !h.slice(0, at).some((w) => SOUP_NOT.test(w)) && h.slice(at + 2).every((w) => SOUP_AFTER.test(w) || VARIANT.has(w));
       });
     };
     const named = (r, text) => {
       const tw = words(text).filter((w) => !STOP.has(w)), has = (p) => p.every((x) => tw.some((w) => same(x, w)));
       return r.starts.length > 0 || r.others.some((it) => { const ix = index(it); return ix.heads.some(has) || ix.phrases.some(has) || pair(ix); });
     };
-    let r = match(items, entry, entry, true);
-    if (named(r, entry)) return r;
     // A product found only after a spelling was put right is offered as a correction ("Did you mean"), never shown as a match.
     // Under it the products stand in the order the corrected words give when they are typed.
     // (the two words still being typed, "chicken noodl", are no slip: the list for the whole words is shown as it is)
     const slip = !loose(soup.fixed).startsWith(loose(entry));
+    // "soup" typed after the two words, or being typed ("chicken noodle s", "chicken noodle soup"): the soup named by its
+    // label's words ("Progresso Chicken Noodle 19 oz") stays listed, as it is for the two words, and the soups of the
+    // list are not offered in its place.
+    const sw = words(soup.fixed), soupWord = sw.length >= 3 && /^s(o(u(ps?)?)?)?$/.test(sw[sw.length - 1]);
+    const two = soupWord ? soup.fixed.replace(/[^A-Za-z0-9'’]*[A-Za-z]+[^A-Za-z0-9'’]*$/, "") : "";
+    const label = soupWord ? ((t) => t.starts.concat(t.others))(match(items, two, two, true)).filter((it) => pair(index(it))) : [];
+    const withLabel = (r) => { for (const it of label) if (!r.starts.includes(it) && !r.others.includes(it)) r.others.push(it); return r; };
+    let r = match(items, entry, entry, true);
+    if (named(r, entry)) return withLabel(r);
+    if (label.length && !slip) return withLabel(Object.assign(r, { others: [] }));
     const offer = (r, text) => {
       if (slip && !certain && !r.starts.length && r.others.length) {
         const as = find(items, norm(text), true), order = as.starts.concat(as.others), at = (it) => { const k = order.indexOf(it); return k < 0 ? order.length : k; };
@@ -928,6 +1013,7 @@ dialog h2 { margin-bottom: .3rem; }
     };
     if (slip) {
       r = match(items, entry, soup.fixed, true);
+      if (label.length) return offer(withLabel(named(match(items, soup.fixed, soup.fixed, true), soup.fixed) ? r : Object.assign(r, { others: [] })), soup.fixed);
       if (r.others.length && named(match(items, soup.fixed, soup.fixed, true), soup.fixed)) return offer(r, soup.fixed);
     }
     return offer(match(items, entry, soup.read, certain), soup.read);
@@ -1383,11 +1469,13 @@ dialog h2 { margin-bottom: .3rem; }
 
   // ---- messages that stay at the top of the window ----
   const warnings = new Map();
+  let jumped = -Infinity;      // when the warning last appeared, went away or changed its height: the page under it moved (slips of the hand)
   function drawWarnings() {
-    const w = $("warning");
+    const w = $("warning"), high = () => (w.hidden ? 0 : w.getBoundingClientRect().height), was = high();
     w.textContent = "";
     for (const t of warnings.values()) w.appendChild(el("span", { text: t }));
     w.hidden = !warnings.size;
+    if (high() !== was) jumped = performance.now();
   }
   function warn(id, text) { if (warnings.get(id) !== text) { warnings.set(id, text); drawWarnings(); } }
   function unwarn(id) { if (warnings.delete(id)) drawWarnings(); }
@@ -1439,9 +1527,23 @@ dialog h2 { margin-bottom: .3rem; }
     if (t == null) return null;
     try { return JSON.parse(t); } catch (e) { return null; }
   }
+  let unsavedDon = "";          // the start of the donation this window last could not write (its own, see othersDon)
+  /**
+   * This window's donation could not be saved, and its copy went from the disk (below): another window, which then showed
+   * no donation, may have started one and saved it. This window cannot see that one (rawGet reads its memory), so it is
+   * never overwritten or removed from here; one with nothing in it may be. started: the donation about to be written ("": none).
+   */
+  function othersDon(started) {
+    if (!unsaved.has(KEY.donation)) return false;
+    try {
+      const d = C.readDonation(JSON.parse(localStorage.getItem(KEY.donation)));
+      return !!(d && d.started !== started && d.started !== unsavedDon && (d.lines.length || d.was || d.finished));
+    } catch (e) { return false; }
+  }
   function save(key, value) {
     const text = JSON.stringify(value), late = unsaved.has(key);
     try {
+      if (key === KEY.donation && othersDon(value.started)) throw new Error("another window's donation");   // kept here, with the warning
       localStorage.setItem(key, text); unsaved.delete(key); delete memory[key]; storageWorked(key, true); mirror(key, text);
       // A list written while the copy kept for its one Undo is in this window only: a copy kept on the disk from an
       // earlier replacement must not stand in for it once this window is closed (an Undo that would put back an older list).
@@ -1455,6 +1557,7 @@ dialog h2 { margin-bottom: .3rem; }
       // must not come back at the next start as the donation in progress, with a total the volunteer did not record.
       // A finished donation stays (it may be the one "Show it again" offers); removing frees room, so it normally works.
       if (key === KEY.donation) {
+        unsavedDon = value.started;
         try {
           const old = C.readDonation(JSON.parse(localStorage.getItem(key)));
           // only an older copy of this same donation: one that another window started and saved is not this one's
@@ -1462,9 +1565,10 @@ dialog h2 { margin-bottom: .3rem; }
           // Finished, or finished before and changed: its total is in the log. The donation kept as the last one is the
           // one before it, which a window opened later must not name as the last donation (as in startFresh), also when
           // the copy of this one already went at an earlier change that could not be saved.
+          // Never a donation another window finished after this one was started: that one is not the one before.
           if (value.finished || value.was) {
             const l = C.readDonation(JSON.parse(localStorage.getItem(KEY.last)));
-            if (l && l.started !== value.started) { localStorage.removeItem(KEY.last); mirror(KEY.last, null); }
+            if (l && l.started < value.started) { localStorage.removeItem(KEY.last); mirror(KEY.last, null); }
           }
         } catch (err) { /* nothing can be removed either */ }
       }
@@ -1473,6 +1577,8 @@ dialog h2 { margin-bottom: .3rem; }
     remember();
   }
   function drop(key) {
+    // erased here: another window's donation on the disk stays (othersDon), and is the one this window shows from now on (saveDon)
+    if (key === KEY.donation && othersDon("")) { delete memory[key]; unsaved.delete(key); storageWorked(key, false); remember(); return; }
     try { localStorage.removeItem(key); unsaved.delete(key); delete memory[key]; storageWorked(key, false); mirror(key, null); }
     catch (e) { delete memory[key]; unsaved.add(key); storageFailed(key); }
     remember();
@@ -1638,6 +1744,7 @@ dialog h2 { margin-bottom: .3rem; }
   const lastDone = () => (don && don.finished ? don : last);
   let reopened = "";           // the last donation made the current one again ("Show it again") while it could not be written: its copy as the last one is still on the disk
   function saveDon() {
+    const theirs = !don && othersDon("");
     if (don) save(KEY.donation, don); else drop(KEY.donation);
     // The donation reopened from the last one is written now, or removed (erased, ended): its copy as the last one goes
     // too, unless it is the last donation again.
@@ -1646,6 +1753,7 @@ dialog h2 { margin-bottom: .3rem; }
       if (l && l.started === reopened && !(last && last.started === reopened)) drop(KEY.last);
       reopened = "";
     }
+    if (theirs) { don = readDonNow(); last = readLast(); remember(); }
   }
   /** An edit of the list (add, change, delete). The one-step "Undo" of a replaced list ends here. */
   function saveList() { list.changed = today(); list.stamp = nowISO(); list.dirty = true; save(KEY.list, list); listStored = true; drop(KEY.before); }
@@ -1738,11 +1846,14 @@ dialog h2 { margin-bottom: .3rem; }
       const b = e.target.closest("button,label"), was = lastClick;
       const step = b && b.matches('[data-act="plus"],[data-act="minus"]') ? b.getAttribute("data-act") + b.getAttribute("data-key") : "";
       const near = was && e.timeStamp - was.t < 800 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15;
+      // The warning at the top appeared or went away after the last click and moved the page under the pointer: a click
+      // in that same place within 1.5 s is a second click too (another line's − may now be there).
+      const moved = b && was && jumped > was.t && e.timeStamp - was.t < 1500 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15;
       const box = e.target.closest("input,textarea,select");
       // A box that the first click, on a button, put under the pointer: its press was not taken (mousedown below), and
       // it is not a new click either, so a third press is not taken as well.
       if (!b && box && (e.detail >= 2 || near) && was && was.order && was.box !== box) { /* nothing */ }
-      else if (b && (e.detail >= 2 || near) && !(step && was && was.step === step)) {
+      else if (b && (e.detail >= 2 || near || moved) && !(step && was && was.step === step)) {
         e.preventDefault(); e.stopPropagation();
         // the row or the line's button came up under the pointer: Enter must not choose it or press it
         if (current === "donation" && (b.classList.contains("result") || b.closest("#lines"))) focusBox();
@@ -1760,7 +1871,8 @@ dialog h2 { margin-bottom: .3rem; }
   document.addEventListener("mousedown", (e) => {
     if (e.button !== 0 || !e.target.closest) return;
     const was = lastClick, box = e.target.closest("input,textarea,select");
-    const second = e.detail >= 2 || (was && e.timeStamp - was.t < 800 && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15);
+    const same = was && Math.abs(e.clientX - was.x) <= 15 && Math.abs(e.clientY - was.y) <= 15;
+    const second = e.detail >= 2 || (same && e.timeStamp - was.t < 800) || (same && !box && jumped > was.t && e.timeStamp - was.t < 1500);
     if (second && !(box && was && (was.box === box || !was.order))) e.preventDefault();
   }, true);
   // A key held down repeats; a repeated Enter is never an order either.
@@ -1796,6 +1908,7 @@ dialog h2 { margin-bottom: .3rem; }
     $("home-version").textContent = VERSION ? "Version " + VERSION : "";
   }
   function startFresh() {
+    const erased = don && !don.finished ? don.started : "";      // the donation the question said will be erased (also one shown again and changed)
     if (don && don.finished && don.lines.length) {
       last = don; save(KEY.last, last);
       // Not written (it stays in this window, with the warning): the donation kept on the disk as the last one is the one
@@ -1809,6 +1922,13 @@ dialog h2 { margin-bottom: .3rem; }
     const t = nowISO();
     don = { lines: [], started: t, changed: t, finished: null, listDate: list.changed };
     saveDon();
+    // The new one could not be written in its place: the erased one's copy on the disk goes all the same (removing needs
+    // no room), also a finished copy of it that was shown again and changed. Only after the write, so that another
+    // window sees the new donation, not an erased one, whenever the write works.
+    if (erased && unsaved.has(KEY.donation)) {
+      try { const s = C.readDonation(JSON.parse(localStorage.getItem(KEY.donation))); if (s && s.started === erased) { localStorage.removeItem(KEY.donation); mirror(KEY.donation, null); } } catch (e) { /* nothing can be removed either */ }
+      remember();
+    }
     undo = null; viewLast = false; shownAgain = false;
     say("");
     show("donation");
@@ -2349,7 +2469,9 @@ dialog h2 { margin-bottom: .3rem; }
     $("finish-note").hidden = !finishNote || (open && finishNote === STARTED);    // a product chosen here and not added is still said
     $("finish-note").textContent = finishNote;
     $("finish-total").textContent = C.formatMoney(C.donationTotal(d.lines));
-    $("finish-total").style.setProperty("--n", String($("finish-total").textContent.length));   // its length: a long total is made smaller to fit (style.css)
+    // a total longer than "$99,999.99" is made smaller to fit (style.css); up to that length 16vw fits it and it keeps that size
+    const len = $("finish-total").textContent.length;
+    $("finish-total").style.setProperty("--n", String(len > 10 ? len : 1));
     $("finish-count").textContent = items(C.donationCount(d.lines));
     // opened again after it was finished, and changed: the first total may already be in the paper log
     const sum = C.donationTotal(d.lines), was = d.was && d.was.cents !== sum ? d.was : null;
@@ -2556,6 +2678,12 @@ dialog h2 { margin-bottom: .3rem; }
     if (!opened) return [$("e-name"), $("e-price"), $("e-store"), $("e-also")].some((box) => box.value.trim());
     return $("e-name").value !== opened.name || $("e-price").value !== (opened.cents / 100).toFixed(2) || $("e-store").value !== (opened.store || "") || $("e-also").value !== (opened.also || "");
   }
+  /** A form's Save refused: the keyboard back in the box, and the box and the reason under it both in view on a zoomed page. */
+  function seeRefusal(box, why) {
+    box.focus({ preventScroll: true });
+    const see = () => { why.scrollIntoView({ block: "nearest" }); box.scrollIntoView({ block: "nearest" }); };
+    see(); requestAnimationFrame(see);     // again once the page is laid out (a scroll still under way from the Tab key, in Firefox)
+  }
   function openEdit(it) {
     editingId = it ? it.id : -1;
     opened = it ? Object.assign({}, it) : null;
@@ -2568,6 +2696,8 @@ dialog h2 { margin-bottom: .3rem; }
     $("edit").showModal();
     $("edit").scrollTop = 0;
     $("e-name").focus();
+    // at its heading: Firefox rolls the form to the box a moment later (not once the keyboard has gone on to another box)
+    requestAnimationFrame(() => { if (document.activeElement === $("e-name")) $("edit").scrollTop = 0; });
   }
   $("item-add").addEventListener("click", () => { if (unlocked) openEdit(null); });
   $("edit-cancel").addEventListener("click", () => $("edit").close());
@@ -2579,7 +2709,7 @@ dialog h2 { margin-bottom: .3rem; }
     const v = C.validateItem({ name: $("e-name").value, price: $("e-price").value, store: $("e-store").value, also: $("e-also").value }, list.items, editingId);
     $("e-name-error").textContent = (v.errors && v.errors.name) || "";
     $("e-price-error").textContent = (v.errors && v.errors.price) || "";
-    if (v.errors) { $(v.errors.name ? "e-name" : "e-price").focus(); return; }
+    if (v.errors) { seeRefusal($(v.errors.name ? "e-name" : "e-price"), $(v.errors.name ? "e-name-error" : "e-price-error")); return; }
     if (editingId !== -1 && !list.items.some((it) => it.id === editingId)) { $("e-name-error").textContent = "This item was deleted in another window. Click “Cancel”."; return; }
     const price = C.formatMoney(v.item.cents), old = list.items.find((it) => it.id === editingId);
     if (old && opened && !sameItem(old, opened)) {       // changed in another window while this box was open: said once, then "Save" replaces it
@@ -2797,15 +2927,12 @@ dialog h2 { margin-bottom: .3rem; }
     if (!unlocked) return;
     $("p-old").value = ""; $("p-new").value = ""; $("p-new2").value = ""; $("pwd-error").textContent = "";
     $("pwd").showModal(); $("pwd").scrollTop = 0; $("p-old").focus();
+    requestAnimationFrame(() => { if (document.activeElement === $("p-old")) $("pwd").scrollTop = 0; });    // at its heading, as in openEdit
   });
   $("pwd-cancel").addEventListener("click", () => $("pwd").close());
-  /** Why the change was refused, beside the box the keyboard goes back to: both in view on a zoomed page. */
-  function pwdError(box, text) {
-    $("pwd-error").textContent = text;
-    box.focus({ preventScroll: true });
-    const see = () => { $("pwd-error").scrollIntoView({ block: "nearest" }); box.scrollIntoView({ block: "nearest" }); };
-    see(); requestAnimationFrame(see);     // again once the page is laid out (a scroll still under way from the Tab key, in Firefox)
-  }
+  /** Why the change was refused, right under the box the keyboard goes back to (a reason about the new password never
+   *  under "Current password"): both in view on a zoomed page. */
+  function pwdError(box, text) { box.after($("pwd-error")); $("pwd-error").textContent = text; seeRefusal(box, $("pwd-error")); }
   $("pwd-form").addEventListener("submit", (e) => {
     e.preventDefault();
     if (!unlocked) return;
@@ -2910,7 +3037,8 @@ dialog h2 { margin-bottom: .3rem; }
       }
       else {
         // it is gone: erased, or a newer donation took its place as the last one. No other total is shown in its place.
-        const newer = [don, last].some((d) => d && d.finished && shown && d.started > shown.started);
+        // (finished after it: a donation of another window, whose own could not be saved, may have been started before it)
+        const newer = [don, last].some((d) => d && d.finished && shown && (d.started > shown.started || (shown.finished && d.finished > shown.finished)));
         viewLast = false;
         show("home");
         homeNote = newer ? "A newer donation was finished in another window. The total that was on this screen is no longer kept." : "The donation was erased in another window.";

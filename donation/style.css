@@ -170,12 +170,14 @@ dialog .stack { max-width: none; }
 dialog h2 { margin-bottom: .3rem; }
 /* The buttons of a dialog stay in view however short the window is. */
 .foot { position: sticky; bottom: 0; background: #fff; margin: 0; padding: .6rem 0 1.1rem; }
+/* A form: a box the keyboard goes to is not left under the answers, at any size (150% and 175% too). */
+#pwd, #edit { scroll-padding-bottom: 5.5rem; }
 /* A short or narrow window (a zoomed page): the two answers side by side and the words a little smaller, so the question
    and what it says stay in view above the buttons. */
 @media (max-height: 330px), (max-width: 560px) {
   dialog { padding: .7rem .9rem 0; }
-  /* a form: a box the keyboard goes to is not left under the answers, and a message that appears does not move it (Firefox) */
-  #pwd, #edit { scroll-padding-bottom: 5.5rem; overflow-anchor: none; }
+  /* a form: a message that appears does not move the box (Firefox) */
+  #pwd, #edit { overflow-anchor: none; }
   dialog h2 { font-size: 1.2rem; }
   dialog p { font-size: 1rem; }
   .foot { flex-wrap: nowrap; padding: .4rem 0 .7rem; }
@@ -211,7 +213,16 @@ dialog h2 { margin-bottom: .3rem; }
   .plist { column-count: 2; column-gap: 28pt; }
   .prow { display: flex; justify-content: space-between; gap: 10pt; padding: 2.5pt 0; border-bottom: .5pt solid #888; font-size: 12pt; break-inside: avoid; }
 }
-/* Two corrections in a narrow window (a zoomed page): side by side, each word over its hint, so both are in view at once. */
-@media (max-width: 650px) { .fix:nth-last-child(n+2), .fix:nth-last-child(n+2) ~ .fix { flex-basis: 7rem; flex-direction: column; align-items: flex-start; gap: 0; } }
-/* The password form in a window 240 px tall or less (300%): its answers come after it, so the box and what is wrong with it are in view. */
-@media (max-height: 240px) { #pwd { scroll-padding-bottom: 0; } #pwd .foot { position: static; } }
+/* Two corrections in a narrow window (a zoomed page): side by side, each word over its hint, so both are in view at once.
+   Not under 451 px, where two of them no longer fit side by side ("condiment" / "conditioner") and would stand one under
+   the other, each as tall as two lines. */
+@media (min-width: 451px) and (max-width: 650px) { .fix:nth-last-child(n+2), .fix:nth-last-child(n+2) ~ .fix { flex-basis: 7rem; flex-direction: column; align-items: flex-start; gap: 0; } }
+/* The two forms in a window 240 px tall or less (300%): their answers come after them, so the box and what is wrong with it are in view
+   (Chrome brings a box of several lines into view by its first line: "Other names" keeps some room under it). */
+@media (max-height: 240px) { #pwd { scroll-padding-bottom: 0; } #edit { scroll-padding-bottom: 3rem; } #pwd .foot, #edit .foot { position: static; } }
+/* The total screen in the narrowest window (400%): its lines fit without "Each" (the price of one stands on the donation
+   screen and in the printout) and with less room between the columns, so no line total is cut at the window's edge. */
+@media (max-width: 400px) {
+  #finish-lines th:nth-child(3), #finish-lines td:nth-child(3) { display: none; }
+  #finish-lines th, #finish-lines td { padding-left: .2rem; padding-right: .2rem; }
+}

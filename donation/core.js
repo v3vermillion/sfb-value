@@ -272,6 +272,10 @@
    * unlisted: the typed products known to be other products (allOther: the whole entry is). count: a whole number
    * typed first, left out of the lookup. digits: the entry is only a number.
    */
+  /** Words a label puts after "Chicken Noodle" on a soup ("Condensed", "Light", "Family Size", "Low Sodium", "On The Go"). */
+  const SOUP_AFTER = /^(soups?|bowls?|cups?|can|condensed|light|lite|low|reduced|less|sodium|salt|fat|free|size|microwavable|lg|ready|to|serve|on|go|hearty|classic|original|homestyle|organic|healthy|request)$/;
+  /** Words before "Chicken Noodle" that say the item is another kind of product ("Baby Food", "Dog Food", "Hamburger Helper", "Pasta Sides"). */
+  const SOUP_NOT = /^(foods?|helpers?|sides?|kits?|meals?|dinners?|entrees?|casseroles?|skillets?)$/;
   /**
    * A soup typed by its kind alone, as the label prints it largest ("Chicken Noodle"): it is read with the word "soup",
    * so the soups are offered. Without it the two words belong to other products (canned chicken, pasta).
@@ -281,7 +285,7 @@
   function impliedSoup(typed, listed) {
     // the words as typed, and what stands between them: "Chicken-Noodle" and "chicken/noodle" are the two words as well
     // ("chickennoodle" run together is the two words too)
-    const parts = String(typed == null ? "" : typed).trim().replace(/\b(chicken)(noodles?)(soups?)?\b/gi, (m, a, b, c) => a + " " + b + (c ? " " + c : "")).split(/([^A-Za-z0-9'’]+)/), at = [];
+    const parts = String(typed == null ? "" : typed).trim().replace(/\b(chicken)(noodles?)(soups?|sou?)?\b/gi, (m, a, b, c) => a + " " + b + (c ? " " + c : "")).split(/([^A-Za-z0-9'’]+)/), at = [];
     parts.forEach((p, j) => { if (j % 2 === 0 && p) at.push(j); });
     const ws = at.map((j) => loose(parts[j]));
     // also one slip of the hand ("chiken noodle", "chicken nodle"); a word the price list has is that word, not a slip ("chickpea")
@@ -331,6 +335,52 @@
     });
     return changed ? out.join(" ") : null;
   }
+  /**
+   * The item is the product the words name, not one that merely has them: an other name of it is those words, they stand
+   * side by side in its name ("Sour Creme 16 oz", "Ice Creme Bars"), they are all that it is ("Cheese, Cottage"), or it is
+   * written in the list's own "Kind - variety" style ("Cheese - Cream 8 oz", "Food - Baby", "Plates - Paper"). Creme is cream.
+   */
+  function isProduct(it, text) {
+    const cm = (w) => (stem(w) === "creme" ? "cream" : stem(w)), W = words(text).filter((w) => !STOP.has(w) && !/^\d/.test(w)).map(cm);
+    const all = (a) => a.length === W.length && W.every((w) => a.includes(w));
+    const ix = index(it), n = ix.name.filter((w) => !STOP.has(w)).map(cm);
+    if (!W.length || ix.phrases.some((p) => all(p.map(cm))) || ix.heads.some((h) => all(h.map(cm)))) return W.length > 0;
+    for (let i = 0; i + W.length <= n.length; i++) if (W.every((w, j) => n[i + j] === w)) return true;
+    const parts = String(it.name).split(/\s+-\s+/), v = parts.length > 1 ? words(parts[1]).filter((w) => !STOP.has(w) && !SIZE.has(w) && !/^\d/.test(w)).map(cm) : [];
+    return W.length === 2 && v[0] === W[0] && ix.heads.some((h) => cm(h[h.length - 1]) === W[1]);
+  }
+  /**
+   * The words of a product of two words or more found in an item's name with one of them one letter off: { text: the
+   * words as the item spells them, items } or null. Only side by side in one part of the name (never across " - " or "/":
+   * "sour cream" is not "Soup - Cream"), every other word as typed, and the slipped word on no other item of the list
+   * (a slip of the list, not a word of it: "flour" is never Floor, which is never a slip of a two-word product anyway).
+   */
+  function slipped(items, entry) {
+    const toks = words(entry).filter((w) => !STOP.has(w));
+    if (toks.length < 2 || toks.some((t) => /^\d/.test(t))) return null;
+    const cm = (w) => (stem(w) === "creme" ? "cream" : stem(w)), T = toks.map(cm), used = new Map();
+    for (const it of items) for (const w of new Set(index(it).name)) used.set(w, (used.get(w) || 0) + 1);
+    let text = null;
+    const found = [];
+    for (const it of items) {
+      for (const part of String(it.name).split(/\s-|-\s|\//)) {
+        const pw = words(part).filter((w) => !STOP.has(w));
+        for (let i = 0; i + T.length <= pw.length; i++) {
+          let off = -1, ok = true;
+          for (let j = 0; j < T.length && ok; j++) {
+            const x = pw[i + j];
+            if (cm(x) === T[j]) continue;
+            if (off < 0 && /^[a-z]+$/.test(x) && near(toks[j], x, false, 1) === 1 && used.get(x) === 1) off = j; else ok = false;
+          }
+          if (!ok || off < 0) continue;
+          const t = toks.slice(); t[off] = pw[i + off];
+          if (text === null) text = t.join(" ");
+          if (t.join(" ") === text && !found.includes(it)) found.push(it);
+        }
+      }
+    }
+    return found.length ? { text, items: found } : null;
+  }
   function search(items, entry) {
     const r = look(items, entry);
     // Nothing at all is found, and a word is words of the list run together: they are offered apart ("Did you mean:
@@ -340,8 +390,17 @@
     if (!r.starts.length && !r.others.length && !r.fixes.length && !r.closest.length) {
       const text = runApart(items, entry);
       if (text) {
-        const s = look(items, text), got = s.starts.concat(s.others);
+        const s = look(items, text);
+        // a product known not to be on the list: only an item that IS it, not one that merely has its two words
+        // ("Cream of Broccoli & Cheese Soup" is not cream cheese)
+        const got = s.starts.concat(s.others).filter((it) => !r.allOther || isProduct(it, text));
         if (got.length) { r.fixes = [{ text, items: got }]; r.allOther = false; r.unlisted = []; }
+      }
+      // A product known not to be on the list, typed in full, that an administrator added with a slip in one of its words
+      // ("Cottage Chese 24 oz" for cottage cheese): offered as the item spells it, never as a match.
+      if (r.allOther && !r.fixes.length) {
+        const f = slipped(items, text || entry);
+        if (f) { r.fixes = [f]; r.allOther = false; r.unlisted = []; }
       }
     }
     if (!r.fixes.length) return r;
@@ -350,6 +409,9 @@
     const fixes = [];
     for (const f of r.fixes) {
       const sure = find(items, f.text, true), next = sure.starts.length || sure.others.length ? null : look(items, f.text);
+      // and one that, accepted, would not list the products shown under it ("chickennoodle" for a baby food, which the
+      // soup's two words do not name) is not offered
+      if (next && !next.starts.length && !next.others.length && !next.fixes.length) continue;
       for (const g of next && !next.starts.length && !next.others.length && next.fixes.length ? next.fixes : [f]) if (!fixes.some((x) => x.text === g.text)) fixes.push(g);
     }
     r.fixes = fixes.slice(0, 3);
@@ -386,25 +448,37 @@
     // A name that has the two words side by side, in that order ("Progresso Chicken Noodle 19 oz", "Campbell's Chicken Noodle 10.75 oz can")
     // is the soup itself under its label's words, and is named by them as well.
     // Only when what the item IS says so: what it is ends with the two words ("Homestyle Chicken Noodle Bowl": a bowl, cup,
-    // can or soup may follow), or it is a soup that has them side by side ("Soup - Chicken Noodle"). Not a baby food, a kit
-    // or a meal that has them after its kind ("Baby Food - Chicken Noodle Dinner"), nor "Chicken & Noodles", a dish of its own.
+    // can or soup may follow, and the words a label puts after them: "Campbell's Chicken Noodle Condensed", "Progresso Chicken
+    // Noodle Light", "Swanson Chicken Noodle Family Size"), or it is a soup that has them side by side ("Soup - Chicken Noodle").
+    // Not a baby food, a kit or a meal that has them after its kind ("Baby Food - Chicken Noodle Dinner", "Dog Food Chicken
+    // Noodle", "Hamburger Helper Chicken Noodle"), nor "Chicken & Noodles", a dish of its own. (A brand alone, "Gerber Chicken
+    // Noodle", cannot be told from a soup's.)
     const pair = (ix) => {
       const n = ix.name.filter((w) => !STOP.has(w)), side = n.some((x, i) => i + 1 < n.length && same(x, "chicken") && n[i + 1] === "noodle");
       return side && ix.heads.some((h) => {
-        const k = h.filter((w) => !/^(soups?|bowls?|cups?|can)$/.test(w));
-        return h.some((w) => /^soups?$/.test(w)) || (k.length >= 2 && same(k[k.length - 2], "chicken") && k[k.length - 1] === "noodle");
+        if (h.some((w) => /^soups?$/.test(w))) return true;
+        const at = h.findIndex((w, i) => i + 1 < h.length && same(w, "chicken") && h[i + 1] === "noodle");
+        return at >= 0 && !h.slice(0, at).some((w) => SOUP_NOT.test(w)) && h.slice(at + 2).every((w) => SOUP_AFTER.test(w) || VARIANT.has(w));
       });
     };
     const named = (r, text) => {
       const tw = words(text).filter((w) => !STOP.has(w)), has = (p) => p.every((x) => tw.some((w) => same(x, w)));
       return r.starts.length > 0 || r.others.some((it) => { const ix = index(it); return ix.heads.some(has) || ix.phrases.some(has) || pair(ix); });
     };
-    let r = match(items, entry, entry, true);
-    if (named(r, entry)) return r;
     // A product found only after a spelling was put right is offered as a correction ("Did you mean"), never shown as a match.
     // Under it the products stand in the order the corrected words give when they are typed.
     // (the two words still being typed, "chicken noodl", are no slip: the list for the whole words is shown as it is)
     const slip = !loose(soup.fixed).startsWith(loose(entry));
+    // "soup" typed after the two words, or being typed ("chicken noodle s", "chicken noodle soup"): the soup named by its
+    // label's words ("Progresso Chicken Noodle 19 oz") stays listed, as it is for the two words, and the soups of the
+    // list are not offered in its place.
+    const sw = words(soup.fixed), soupWord = sw.length >= 3 && /^s(o(u(ps?)?)?)?$/.test(sw[sw.length - 1]);
+    const two = soupWord ? soup.fixed.replace(/[^A-Za-z0-9'’]*[A-Za-z]+[^A-Za-z0-9'’]*$/, "") : "";
+    const label = soupWord ? ((t) => t.starts.concat(t.others))(match(items, two, two, true)).filter((it) => pair(index(it))) : [];
+    const withLabel = (r) => { for (const it of label) if (!r.starts.includes(it) && !r.others.includes(it)) r.others.push(it); return r; };
+    let r = match(items, entry, entry, true);
+    if (named(r, entry)) return withLabel(r);
+    if (label.length && !slip) return withLabel(Object.assign(r, { others: [] }));
     const offer = (r, text) => {
       if (slip && !certain && !r.starts.length && r.others.length) {
         const as = find(items, norm(text), true), order = as.starts.concat(as.others), at = (it) => { const k = order.indexOf(it); return k < 0 ? order.length : k; };
@@ -415,6 +489,7 @@
     };
     if (slip) {
       r = match(items, entry, soup.fixed, true);
+      if (label.length) return offer(withLabel(named(match(items, soup.fixed, soup.fixed, true), soup.fixed) ? r : Object.assign(r, { others: [] })), soup.fixed);
       if (r.others.length && named(match(items, soup.fixed, soup.fixed, true), soup.fixed)) return offer(r, soup.fixed);
     }
     return offer(match(items, entry, soup.read, certain), soup.read);
