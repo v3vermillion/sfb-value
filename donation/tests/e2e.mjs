@@ -3484,10 +3484,10 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.keyboard.type("o");
     assert.deepEqual(await listAt(), { top: 0, firstInView: true }, "typed on after the list was scrolled");
     assert.equal((await rows(page))[0], "Soup - (Broth-based) 32 oz carton");
-    await page.fill("#q", "e");                                 // a long list, wheeled far down, a product clicked there and added
+    await page.fill("#q", "s");                                 // a long list (19 products), wheeled to its end, the last one clicked and added
     await wheelList(3600);
     await page.rest();
-    await page.locator("#results .result", { hasText: "Mixed Vegetables" }).first().click();
+    await page.locator("#results .result", { hasText: "Spaghetti-O's" }).first().click();
     await page.keyboard.type("1");
     await page.keyboard.press("Enter");
     assert.equal((await lines(page)).length, 1);
@@ -3509,7 +3509,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     }, i);
     const reach = () => page.evaluate(() => { const b = document.getElementById("results"); return Math.round(b.getBoundingClientRect().top + parseFloat(b.style.maxHeight)); });   // how far down the list may grow
     const said = await text(page, "#added");
-    assert.match(said, /^Added 1 × Mixed Vegetables/);
+    assert.match(said, /^Added 1 × Spaghetti-O's 15 oz/);
     for (const typed of ["spageti", "chiken noodle", "peanutbuter"]) {
       await page.focus("#q");
       for (const ch of typed) {
@@ -3975,8 +3975,8 @@ await check("a finished donation opened again in a window 30 px shorter: the ↓
 await check("125%: at the end of the list the mouse wheel moves the page on, so its last products can be read", async () => {
   const { ctx, page } = await fresh({ viewport: { width: 1093, height: 504 } });
   await page.click("#start-btn");
-  await page.keyboard.type("e");                                 // a long list: the list shows only while a name is typed
-  assert.ok((await page.locator("#results .result").count()) >= 60);
+  await page.keyboard.type("s");                                 // a long list (19 products): the list shows only while a name is typed
+  assert.ok((await page.locator("#results .result").count()) >= 15);
   const box = await page.locator("#results").boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + 40);
   // to the list's end, then on: a browser hands the wheel to the page only after a pause (Firefox: a second and a half)
