@@ -1100,6 +1100,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await page.click(eyeOf("v-new"));
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#vsi[open]").count(), 0);
+    await page.waitForFunction(() => document.getElementById("v-new").type === "password", null, { timeout: 2000 }).catch(() => {});   // a dialog's "close" comes a moment after it closes
     assert.equal(await page.getAttribute("#v-new", "type"), "password", "closed with Esc: hidden");
     await page.click("#home-btn");
   });
@@ -3491,7 +3492,8 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.keyboard.type("1");
     await page.keyboard.press("Enter");
     assert.equal((await lines(page)).length, 1);
-    assert.deepEqual(await listAt(), { top: 0, firstInView: true }, "the list shown again after Add");
+    assert.equal(await page.locator("#results .result").count(), 0, "after Add the box is empty: no list");
+    assert.equal((await listAt()).top, 0);
     await page.fill("#q", "soup");
     assert.deepEqual(await listAt(), { top: 0, firstInView: true });
     await page.fill("#q", "s");                                 // the arrow keys still bring the highlighted product into view
