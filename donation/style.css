@@ -28,6 +28,10 @@ main { max-width: 1500px; margin: 0 auto; padding: .6rem 1rem 1.2rem; }
 .notice { background: var(--amber); border-left: 8px solid var(--amber-line); border-radius: .4rem; padding: .5rem .8rem; text-align: left; }
 .error { color: var(--red); font-weight: 600; margin: .25rem 0; }
 .error:empty { display: none; }
+/* The sign-in and password screens keep a line for the reason under the boxes: the button below is never against the
+   last box, and does not move down when a reason appears. */
+#signin-error, #login-error { display: block; min-height: 1.35em; margin: .5rem 0; }
+@media (max-height: 330px), (max-width: 560px) { #signin-error, #login-error { min-height: 2.7em; } }   /* a zoomed page: a reason of two lines */
 .status { min-height: 1.4em; margin: 0 0 .3rem; }
 .added { color: var(--green-dark); font-weight: 600; }
 .text { max-width: 60rem; }
@@ -171,13 +175,13 @@ dialog h2 { margin-bottom: .3rem; }
 /* The buttons of a dialog stay in view however short the window is. */
 .foot { position: sticky; bottom: 0; background: #fff; margin: 0; padding: .6rem 0 1.1rem; }
 /* A form: a box the keyboard goes to is not left under the answers, at any size (150% and 175% too). */
-#pwd, #edit { scroll-padding-bottom: 5.5rem; }
+#pwd, #edit, #vsi { scroll-padding-bottom: 5.5rem; }
 /* A short or narrow window (a zoomed page): the two answers side by side and the words a little smaller, so the question
    and what it says stay in view above the buttons. */
 @media (max-height: 330px), (max-width: 560px) {
   dialog { padding: .7rem .9rem 0; }
   /* a form: a message that appears does not move the box (Firefox) */
-  #pwd, #edit { overflow-anchor: none; }
+  #pwd, #edit, #vsi { overflow-anchor: none; }
   dialog h2 { font-size: 1.2rem; }
   dialog p { font-size: 1rem; }
   .foot { flex-wrap: nowrap; padding: .4rem 0 .7rem; }
@@ -212,6 +216,7 @@ dialog h2 { margin-bottom: .3rem; }
   /* The price list: description and price, in two columns down the page. */
   .plist { column-count: 2; column-gap: 28pt; }
   .prow { display: flex; justify-content: space-between; gap: 10pt; padding: 2.5pt 0; border-bottom: .5pt solid #888; font-size: 12pt; break-inside: avoid; }
+  .prow > span:first-child { min-width: 0; overflow-wrap: anywhere; }   /* a long description with no space ("a/b/c") wraps: its price stays in its column */
 }
 /* Two corrections in a narrow window (a zoomed page): side by side, each word over its hint, so both are in view at once.
    Not under 451 px, where two of them no longer fit side by side ("condiment" / "conditioner") and would stand one under
@@ -219,7 +224,7 @@ dialog h2 { margin-bottom: .3rem; }
 @media (min-width: 451px) and (max-width: 650px) { .fix:nth-last-child(n+2), .fix:nth-last-child(n+2) ~ .fix { flex-basis: 7rem; flex-direction: column; align-items: flex-start; gap: 0; } }
 /* The two forms in a window 240 px tall or less (300%): their answers come after them, so the box and what is wrong with it are in view
    (Chrome brings a box of several lines into view by its first line: "Other names" keeps some room under it). */
-@media (max-height: 240px) { #pwd { scroll-padding-bottom: 0; } #edit { scroll-padding-bottom: 3rem; } #pwd .foot, #edit .foot { position: static; } }
+@media (max-height: 240px) { #pwd, #vsi { scroll-padding-bottom: 0; } #edit { scroll-padding-bottom: 3rem; } #pwd .foot, #edit .foot, #vsi .foot { position: static; } }
 /* The total screen in a narrow window (250% in a 1024 x 576 window, 400%): its lines fit without "Each" (the price of one
    stands on the donation screen and in the printout) and with less room between the columns, and a long word of a product
    ("Conditioner") breaks where it must, so no line total is cut at the window's edge. */

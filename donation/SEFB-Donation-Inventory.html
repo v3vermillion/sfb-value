@@ -36,6 +36,10 @@ main { max-width: 1500px; margin: 0 auto; padding: .6rem 1rem 1.2rem; }
 .notice { background: var(--amber); border-left: 8px solid var(--amber-line); border-radius: .4rem; padding: .5rem .8rem; text-align: left; }
 .error { color: var(--red); font-weight: 600; margin: .25rem 0; }
 .error:empty { display: none; }
+/* The sign-in and password screens keep a line for the reason under the boxes: the button below is never against the
+   last box, and does not move down when a reason appears. */
+#signin-error, #login-error { display: block; min-height: 1.35em; margin: .5rem 0; }
+@media (max-height: 330px), (max-width: 560px) { #signin-error, #login-error { min-height: 2.7em; } }   /* a zoomed page: a reason of two lines */
 .status { min-height: 1.4em; margin: 0 0 .3rem; }
 .added { color: var(--green-dark); font-weight: 600; }
 .text { max-width: 60rem; }
@@ -179,13 +183,13 @@ dialog h2 { margin-bottom: .3rem; }
 /* The buttons of a dialog stay in view however short the window is. */
 .foot { position: sticky; bottom: 0; background: #fff; margin: 0; padding: .6rem 0 1.1rem; }
 /* A form: a box the keyboard goes to is not left under the answers, at any size (150% and 175% too). */
-#pwd, #edit { scroll-padding-bottom: 5.5rem; }
+#pwd, #edit, #vsi { scroll-padding-bottom: 5.5rem; }
 /* A short or narrow window (a zoomed page): the two answers side by side and the words a little smaller, so the question
    and what it says stay in view above the buttons. */
 @media (max-height: 330px), (max-width: 560px) {
   dialog { padding: .7rem .9rem 0; }
   /* a form: a message that appears does not move the box (Firefox) */
-  #pwd, #edit { overflow-anchor: none; }
+  #pwd, #edit, #vsi { overflow-anchor: none; }
   dialog h2 { font-size: 1.2rem; }
   dialog p { font-size: 1rem; }
   .foot { flex-wrap: nowrap; padding: .4rem 0 .7rem; }
@@ -220,6 +224,7 @@ dialog h2 { margin-bottom: .3rem; }
   /* The price list: description and price, in two columns down the page. */
   .plist { column-count: 2; column-gap: 28pt; }
   .prow { display: flex; justify-content: space-between; gap: 10pt; padding: 2.5pt 0; border-bottom: .5pt solid #888; font-size: 12pt; break-inside: avoid; }
+  .prow > span:first-child { min-width: 0; overflow-wrap: anywhere; }   /* a long description with no space ("a/b/c") wraps: its price stays in its column */
 }
 /* Two corrections in a narrow window (a zoomed page): side by side, each word over its hint, so both are in view at once.
    Not under 451 px, where two of them no longer fit side by side ("condiment" / "conditioner") and would stand one under
@@ -227,7 +232,7 @@ dialog h2 { margin-bottom: .3rem; }
 @media (min-width: 451px) and (max-width: 650px) { .fix:nth-last-child(n+2), .fix:nth-last-child(n+2) ~ .fix { flex-basis: 7rem; flex-direction: column; align-items: flex-start; gap: 0; } }
 /* The two forms in a window 240 px tall or less (300%): their answers come after them, so the box and what is wrong with it are in view
    (Chrome brings a box of several lines into view by its first line: "Other names" keeps some room under it). */
-@media (max-height: 240px) { #pwd { scroll-padding-bottom: 0; } #edit { scroll-padding-bottom: 3rem; } #pwd .foot, #edit .foot { position: static; } }
+@media (max-height: 240px) { #pwd, #vsi { scroll-padding-bottom: 0; } #edit { scroll-padding-bottom: 3rem; } #pwd .foot, #edit .foot, #vsi .foot { position: static; } }
 /* The total screen in a narrow window (250% in a 1024 x 576 window, 400%): its lines fit without "Each" (the price of one
    stands on the donation screen and in the printout) and with less room between the columns, and a long word of a product
    ("Conditioner") breaks where it must, so no line total is cut at the window's edge. */
@@ -242,7 +247,7 @@ dialog h2 { margin-bottom: .3rem; }
 @media (max-width: 540px) { #finish-lines { width: calc(100% + 1rem); margin-left: 0; margin-right: -1rem; } }
 </style>
 </head>
-<body data-version="2.2ecb0a">
+<body data-version="3.172b48">
 <header class="top no-print">
   <div class="brand">Strongsville Emergency Food Bank <span>Donation Inventory</span></div>
   <button type="button" id="home-btn" class="link" hidden>Home</button>
@@ -251,6 +256,22 @@ dialog h2 { margin-bottom: .3rem; }
 <p id="warning" class="warning no-print" role="alert" hidden></p>
 
 <main class="no-print">
+  <!-- Volunteers: sign in (every screen is behind it) -->
+  <section id="s-signin" class="screen center" hidden>
+    <h1>Donation Inventory</h1>
+    <form id="signin-form" class="stack" novalidate>
+      <label for="si-user">Username</label>
+      <input id="si-user" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60">
+      <label for="si-pw">Password</label>
+      <input id="si-pw" type="password" autocomplete="off" maxlength="100">
+      <p id="signin-error" class="error" role="alert"></p>
+      <button type="submit" class="primary big" id="signin-submit">Sign in</button>
+    </form>
+    <p class="quiet">The administrators have the username and password.</p>
+    <p id="signin-admin-row" hidden><button type="button" id="signin-admin" class="link">Administrators: forgot the username or password?</button></p>
+    <p class="quiet" id="signin-version"></p>
+  </section>
+
   <!-- Home -->
   <section id="s-home" class="screen center" hidden>
     <h1>Donation Inventory</h1>
@@ -261,7 +282,7 @@ dialog h2 { margin-bottom: .3rem; }
     <button type="button" id="start-btn" class="primary huge">Start Donation</button>
     <p id="home-last" hidden><span id="home-last-text"></span> <button type="button" id="home-last-show" class="link">Show it again</button></p>
     <p class="quiet" id="home-list-info"></p>
-    <p><button type="button" id="admin-btn" class="link">Price list (administrators)</button> <button type="button" id="help-btn" class="link">Help</button></p>
+    <p><button type="button" id="admin-btn" class="link">Price list (administrators)</button> <button type="button" id="help-btn" class="link">Help</button> <button type="button" id="signout-btn" class="link">Sign out</button></p>
     <p class="quiet" id="home-version"></p>
   </section>
 
@@ -337,7 +358,6 @@ dialog h2 { margin-bottom: .3rem; }
   <section id="s-login" class="screen center" hidden>
     <h1 id="login-title">Administrator</h1>
     <p id="login-lead" class="lead"></p>
-    <p id="login-first" class="notice" hidden>This is the first-time setup screen. If the food bank already uses the app on this computer, the saved price list and password are missing. Stop and tell an administrator. To get the price list back, an administrator chooses a password here, then clicks “Load a backup copy” on the Price list screen.</p>
     <form id="login-form" class="stack" novalidate>
       <label for="pw">Password</label>
       <input id="pw" type="password" autocomplete="off" maxlength="100" aria-describedby="pw-hint">
@@ -358,16 +378,15 @@ dialog h2 { margin-bottom: .3rem; }
       <h1>Price list</h1>
       <p class="quiet" id="admin-info"></p>
     </div>
-    <p id="admin-backup" class="notice" hidden>The price list has changes that are not in a backup copy. Save a backup copy now, then email the file to yourself or copy it to a USB drive.</p>
+    <p id="admin-backup" class="notice" hidden>The price list has changes that are not in a backup copy. When you finish your changes, save a backup copy. Then move it from the Downloads folder to Documents or OneDrive.</p>
     <div class="row wrap">
       <button type="button" id="item-add" class="primary">Add an item</button>
       <button type="button" id="list-print" class="secondary">Print the list</button>
       <button type="button" id="list-backup" class="secondary">Save a backup copy</button>
       <button type="button" id="list-restore" class="secondary">Load a backup copy</button>
-      <button type="button" id="list-csv" class="secondary">Make an Excel copy</button>
       <button type="button" id="pw-change" class="secondary">Change password</button>
+      <button type="button" id="signin-change" class="secondary">Change volunteers’ sign-in</button>
       <button type="button" id="guide-btn" class="secondary">Instructions</button>
-      <button type="button" id="admin-lock" class="secondary">Lock and leave</button>
       <input type="file" id="restore-file" accept=".json,application/json" hidden>
     </div>
     <div class="row">
@@ -395,30 +414,34 @@ dialog h2 { margin-bottom: .3rem; }
       <h2>Where the price list is kept</h2>
       <p>The price list and every change to it are kept by the web browser on this computer only. They are not on the internet and not in the app file.</p>
       <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer breaks. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the starting list and says so on the Home screen.</p>
-      <h2>Save a backup copy after every change</h2>
+      <h2>The volunteers’ sign-in</h2>
+      <p>Everyone, administrators included, first signs in with the volunteers’ username and password (not printed here). Signing in lasts for that window until it is closed or someone clicks <b>Sign out</b>. If the browser offers to save the password, click <b>Never</b>.</p>
+      <p>To change them, click <b>Change volunteers’ sign-in</b> on the Price list screen. The browser keeps the new ones with the price list. Where the list is lost, or on a new computer, the app’s own username and password apply again. If they are forgotten, click <b>Administrators: forgot the username or password?</b> on the sign-in screen and type the administrator password.</p>
+      <h2>Save a backup copy after a batch of changes</h2>
       <ol>
         <li>On the Price list screen, click <b>Save a backup copy</b>. The file is saved in the Downloads folder.</li>
-        <li>Email the file to yourself or copy it to a USB drive. A copy kept only on this computer is lost if the computer breaks.</li>
+        <li>Move the file from the Downloads folder to Documents or OneDrive. A copy in OneDrive is kept even if this computer breaks.</li>
       </ol>
       <h2>Get the price list back</h2>
       <p>Follow these steps on this computer or a new one:</p>
       <ol>
         <li>Open the app and open the price list.</li>
-        <li>Click <b>Load a backup copy</b> and choose the file. The file name includes the date and time it was saved.</li>
+        <li>Click <b>Load a backup copy</b> and choose the file. Its name includes the date and time.</li>
         <li>Read the question that opens. It shows how the backup copy differs from the current list and whether it is older. Nothing is replaced until you click <b>Yes, replace the list</b>.</li>
       </ol>
       <p>If you load the wrong copy or put back the starting list by mistake, click <b>Undo</b> on the Price list screen. The app shows how the two lists differ and asks before changing anything. <b>Undo</b> is available until the next change to the list.</p>
-      <p>A printed price list is a paper backup. Click <b>Make an Excel copy</b> to read the list in Excel. An Excel copy cannot be loaded as a backup copy.</p>
+      <p>A printed price list has the descriptions and prices only. Only a backup copy can bring the list back.</p>
       <h2>Change the price list</h2>
       <p>Click <b>Add an item</b>, or click <b>Change</b> or <b>Delete</b> beside an item. Products already added to a donation keep the price they were added with. Products added after the change use the new price.</p>
       <p>In “Other names”, type what else people call the item, separated by commas (for Jam: jelly, preserves, marmalade). Volunteers who type one of these names are shown the item. You do not need to add misspellings. The app recognizes close spellings.</p>
       <p>Add a brand only if it sells one kind of product (Jif for peanut butter). A brand that sells several kinds (Kraft) would bring up the item for all of them. Volunteers who type the brand with the product (“Kraft mac and cheese”) are shown the product anyway.</p>
       <p>An item that comes in several sizes needs the same names on every size. When you add a size, copy the names from another size. Words without commas between them are read as one name, and all of them must be typed to find the item. After you click <b>Save</b>, the app shows the names as it read them.</p>
+      <p>When you finish, click <b>Home</b>. It locks the price list and offers a backup copy if one is needed.</p>
       <h2>If the password is forgotten</h2>
       <ol>
-        <li>Open the app and click <b>Price list (administrators)</b>.</li>
+        <li>Open the app, sign in, and click <b>Price list (administrators)</b>.</li>
         <li>In the Password box, type <b>#reset-password</b> and press Enter. The box shows dots, not the letters you type.</li>
-        <li>Click <b>Yes, clear it</b>. The price list is kept. The next person to open the price list chooses a new password.</li>
+        <li>Click <b>Yes, clear it</b>. The price list is kept. The next person chooses a new password.</li>
       </ol>
       <p>The same words also work in the browser’s address bar:</p>
       <ol>
@@ -426,15 +449,15 @@ dialog h2 { margin-bottom: .3rem; }
         <li>Press the End key or the right-arrow key once. The blue disappears.</li>
         <li>Type <b>#reset-password</b> and press Enter.</li>
       </ol>
-      <p>If a search page or an error page opens instead, click the browser’s Back arrow and try again.</p>
-      <p>The password screen and the Price list screen show when the password was set, so you can tell if someone else has changed it.</p>
+      <p>If a search or error page opens, click the browser’s Back arrow, sign in, and try again.</p>
+      <p>The Price list screen shows when the password was set.</p>
       <h2>A newer version of the app</h2>
       <ol>
         <li>Save a backup copy.</li>
         <li>Put the new file where the old one was and delete the old one.</li>
         <li>Open the new file and check the version shown on the Home screen.</li>
       </ol>
-      <p>In Microsoft Edge and Google Chrome, the price list is kept. In another browser, load the backup copy.</p>
+      <p>Edge and Chrome keep the price list. In another browser, load the backup copy.</p>
       <h2>If the app says “This browser is not saving anything”</h2>
       <p>Save a backup copy and write down the total of the donation in progress. Then check that the browser window is not a private (InPrivate or Incognito) window, and ask the person who looks after the computer to free up disk space, or the browser’s own storage if the disk is not full.</p>
       <h2>This computer</h2>
@@ -460,6 +483,8 @@ dialog h2 { margin-bottom: .3rem; }
       <p>To correct a finished donation, click <b>← Change this donation</b> on its total screen. From the Home screen, click <b>Show it again</b> first. Make the correction, click <b>Finish</b>, and correct the total in the donation log. After a product is added to the next donation, the earlier donation can be corrected only in the donation log.</p>
       <p>Closing the window does not lose a donation. Open the app again and click <b>Continue the donation in progress</b>.</p>
       <p>If a product is not on the price list, ask an administrator what to do.</p>
+      <h2>Signing in</h2>
+      <p>The app asks for the volunteers’ username and password in each new window, again after the browser is closed, and after the browser’s Back arrow brings it back. Capitals do not matter in the username; they do in the password. When you leave the computer, click <b>Sign out</b> on the Home screen: every window of the app signs out. A donation in progress is kept. If you forget the username or password, ask an administrator.</p>
       <h2>This computer</h2>
       <p id="help-computer"></p>
     </div>
@@ -515,12 +540,35 @@ dialog h2 { margin-bottom: .3rem; }
     <p id="pwd-error" class="error" role="alert"></p>
     <label for="p-new">New password</label>
     <input id="p-new" type="password" autocomplete="off" maxlength="100" aria-describedby="p-hint">
-    <p id="p-hint" class="quiet">Use at least 4 characters.</p>
+    <p id="p-hint" class="quiet">Use at least 4 characters. Do not use the volunteers’ password.</p>
     <label for="p-new2">Type the new password again</label>
     <input id="p-new2" type="password" autocomplete="off" maxlength="100">
     <div class="row end foot">
       <button type="button" id="pwd-cancel" class="secondary big">Cancel</button>
       <button type="submit" class="primary big">Change password</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Change the volunteers' sign-in -->
+<dialog id="vsi" class="no-print">
+  <form id="vsi-form" class="stack" novalidate>
+    <h2>Change the volunteers’ sign-in</h2>
+    <p class="quiet">Everyone signs in with the new username and password from now on, in this browser.</p>
+    <label for="v-admin">Administrator password</label>
+    <input id="v-admin" type="password" autocomplete="off" maxlength="100">
+    <p id="vsi-error" class="error" role="alert"></p>
+    <label for="v-user">New username</label>
+    <input id="v-user" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60" aria-describedby="v-user-hint">
+    <p id="v-user-hint" class="quiet">Use at least 3 characters. Capitals and extra spaces do not matter.</p>
+    <label for="v-new">New password</label>
+    <input id="v-new" type="password" autocomplete="off" maxlength="100" aria-describedby="v-hint">
+    <p id="v-hint" class="quiet">Use at least 4 characters. Capitals matter. Do not use the administrator password.</p>
+    <label for="v-new2">Type the new password again</label>
+    <input id="v-new2" type="password" autocomplete="off" maxlength="100">
+    <div class="row end foot">
+      <button type="button" id="vsi-cancel" class="secondary big">Cancel</button>
+      <button type="submit" class="primary big">Change sign-in</button>
     </div>
   </form>
 </dialog>
@@ -1278,7 +1326,7 @@ dialog h2 { margin-bottom: .3rem; }
   function cleanAlso(text) {
     const seen = new Set(), out = [];
     for (const p of String(text == null ? "" : text).split(/[,;\n]/)) {
-      const w = clean(p).slice(0, 40);
+      const w = clean(p).slice(0, 40).trim();          // trimmed again: a cut at a space must not leave one behind
       if (w && !seen.has(norm(w))) { seen.add(norm(w)); out.push(w); }
     }
     let s = out.join(", ");
@@ -1337,19 +1385,6 @@ dialog h2 { margin-bottom: .3rem; }
       backup: isTime(v.backup) ? v.backup : "", dirty: v.dirty === true };
   }
 
-  function csvCell(v) {
-    let s = String(v == null ? "" : v);
-    if (/^[=+\-@]/.test(s)) s = "'" + s;                       // Excel would read it as a formula
-    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  }
-
-  /** The list as a spreadsheet file (opens in Excel). */
-  function toCSV(items) {
-    const rows = [["Description", "Price", "Store", "Other names"]];
-    for (const it of sortItems(items)) rows.push([it.name, (it.cents / 100).toFixed(2), it.store, it.also]);
-    return rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
-  }
-
   function makeBackup(items, listDate, counter, stamp) {
     return JSON.stringify({ app: "sfb-donation-inventory", version: 2, savedAt: new Date().toISOString(), listDate: listDate || "", listStamp: stamp || "", nextId: nextId(items, counter),
       items: items.map((it) => ({ id: it.id, name: it.name, cents: it.cents, store: it.store || "", also: it.also || "" })) }, null, 1);
@@ -1376,12 +1411,13 @@ dialog h2 { margin-bottom: .3rem; }
   /** How list b differs from list a, item by item (by name): how many prices differ, how many items only one of them has. */
   function listDiff(a, b) {
     const A = new Map(a.map((it) => [norm(it.name), it])), B = new Map(b.map((it) => [norm(it.name), it]));
-    const d = { price: 0, onlyA: 0, onlyB: 0, other: 0 };
+    const d = { price: 0, onlyA: 0, onlyB: 0, other: 0, caps: 0 };
     for (const [k, x] of A) {
       const y = B.get(k);
       if (!y) d.onlyA++;
       else if (x.cents !== y.cents) d.price++;
-      else if (x.name !== y.name || (x.store || "") !== (y.store || "") || (x.also || "") !== (y.also || "")) d.other++;
+      else if ((x.store || "") !== (y.store || "") || (x.also || "") !== (y.also || "")) d.other++;
+      else if (x.name !== y.name) d.caps++;          // the same description but for its capitals ("Applesauce 24 oz", "Applesauce 24 Oz")
     }
     for (const k of B.keys()) if (!A.has(k)) d.onlyB++;
     return d;
@@ -1469,9 +1505,39 @@ dialog h2 { margin-bottom: .3rem; }
     return diff === 0;
   }
 
+  // ---- the volunteers' sign-in: one username and password shared by everyone who totals donations ----
+  /** The username as it is compared: capitals and extra spaces do not matter. The password is compared exactly. */
+  function normUser(user) { return String(user == null ? "" : user).trim().replace(/\s+/g, " ").toLowerCase(); }
+  /** What is kept of a sign-in: a salted, repeated SHA-256 of the username and the password together, never either of them. */
+  function makeSignIn(user, password, salt) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(normUser(user) + "\n" + password, salt, PW_ROUNDS) }; }
+  function checkSignIn(user, password, rec) { return checkPassword(normUser(user) + "\n" + String(password == null ? "" : password), rec); }
+  /**
+   * The food bank's sign-in as the file comes: the owner's username of 2026-12-10 and, since 2026-12-14, a password of
+   * four random words (the hash is public and can be tried offline: docs/DECISIONS.md, "the final pass"). The repository
+   * is public, so only this is in it. The administrators can choose another one on the computer (the price list, "Change volunteers' sign-in"): that
+   * one is kept by the browser, made the same way, and read with readSignIn.
+   */
+  const SIGN_IN = { salt: "dc262fe8a4e10502aaf998b0b80b8b2a", rounds: PW_ROUNDS, hash: "f307cdf0d004879df724702f4ecc421a1c472941f67da3cd2cf70e4e8b8f20e7" };
+  const USER_MIN = 3;
+  /** A sign-in chosen on the computer, as the browser kept it ({ salt, rounds, hash, set, base }), or null. */
+  function readSignIn(rec, builtIn) {
+    if (!rec || typeof rec !== "object" || !builtIn) return null;
+    if (typeof rec.salt !== "string" || !/^[0-9a-f]{32}$/.test(rec.salt) || typeof rec.hash !== "string" || !/^[0-9a-f]{64}$/.test(rec.hash) || rec.rounds !== PW_ROUNDS) return null;
+    // It replaced the sign-in this file comes with. A new version of the file with another one of its own starts from
+    // that one: the way back when both the volunteers' sign-in and the administrator password are forgotten.
+    return rec.base === builtIn.hash ? rec : null;
+  }
+  /** Why a new username cannot be used ("" when it can). The password follows passwordProblem. */
+  function usernameProblem(user) {
+    const u = normUser(user);
+    if (!u) return "Type the new username.";
+    if (u.length < USER_MIN) return "Use at least " + USER_MIN + " characters in the username.";
+    return "";
+  }
+
   function passwordProblem(pw, again) {
     if (String(pw).length < PW_MIN) return "Use at least " + PW_MIN + " characters.";
-    if (isResetText(pw)) return "Those words are used to clear a forgotten password. Choose a different password.";
+    if (isResetText(pw)) return "Those words clear a forgotten password. Choose others.";   // one line: "Save password" does not move
     if (pw !== again) return "The passwords do not match. Type both again.";
     return "";
   }
@@ -1490,8 +1556,9 @@ dialog h2 { margin-bottom: .3rem; }
     CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,
     parsePrice, priceNeedsConfirm, formatMoney, parseQty, needsConfirm,
     findLine, addLine, canAdd, setLineQty, removeLine, lineTotal, donationTotal, donationCount, readDonation,
-    cleanAlso, validateItem, nextId, readList, toCSV, makeBackup, parseBackup, listDiff, isOlder,
+    cleanAlso, validateItem, nextId, readList, makeBackup, parseBackup, listDiff, isOlder,
     sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash, isResetText,
+    normUser, makeSignIn, checkSignIn, SIGN_IN, readSignIn, usernameProblem,
   };
 });
 </script>
@@ -1502,7 +1569,7 @@ dialog h2 { margin-bottom: .3rem; }
   const $ = (id) => document.getElementById(id);
   const KEY = {
     list: "sfbdi.list.v1", auth: "sfbdi.auth.v1", donation: "sfbdi.donation.v2", donationV1: "sfbdi.donation.v1",
-    last: "sfbdi.last.v1", damaged: "sfbdi.list.damaged", before: "sfbdi.list.before",
+    last: "sfbdi.last.v1", damaged: "sfbdi.list.damaged", before: "sfbdi.list.before", signin: "sfbdi.signin.v1",
   };
   const IDLE_MS = 10 * 60 * 1000;      // the price list locks itself after this long without use
   const VERSION = document.body.getAttribute("data-version") || "";
@@ -1540,8 +1607,8 @@ dialog h2 { margin-bottom: .3rem; }
    * lesser loss: the warning names the other part.
    */
   function failedPart() {
-    const kinds = new Set(Array.from(failed, (k) => (k === "all" ? "all" : /donation|last/.test(k) ? "donation" : k === KEY.before ? "undo" : "list")));
-    if (kinds.size > 1) kinds.delete("undo");
+    const kinds = new Set(Array.from(failed, (k) => (k === "all" ? "all" : /donation|last/.test(k) ? "donation" : k === KEY.before ? "undo" : k === KEY.signin ? "signin" : "list")));
+    if (kinds.size > 1) { kinds.delete("undo"); kinds.delete("signin"); }
     return kinds.size === 1 ? Array.from(kinds)[0] : "all";
   }
   function storageFailed(key) {
@@ -1554,6 +1621,7 @@ dialog h2 { margin-bottom: .3rem; }
     warn("storage", part === "donation" ? "This browser could not save the donation. It will be lost when this window is closed. Write down its total, then tell an administrator."
       : part === "list" ? "This browser could not save the last change to the price list or its password. It will be lost when this window is closed. Save a backup copy, then tell an administrator."
       : part === "undo" ? "This browser could not save the previous list. “Undo” works only until this window is closed. The price list itself is saved."
+      : part === "signin" ? "This browser could not save the volunteers’ new username and password. The earlier ones apply again when this window is closed."
       : "This browser is not saving anything. The donation and any changes to the price list will be lost when this window is closed. Tell an administrator.");
   }
   /**
@@ -1642,7 +1710,7 @@ dialog h2 { margin-bottom: .3rem; }
     catch (e) { delete memory[key]; unsaved.add(key); storageFailed(key); }
     remember();
   }
-  const KEPT = [KEY.list, KEY.auth, KEY.donation, KEY.donationV1, KEY.last, KEY.before];
+  const KEPT = [KEY.list, KEY.auth, KEY.donation, KEY.donationV1, KEY.last, KEY.before, KEY.signin];
   const stored = () => KEPT.map(rawGet).join("\u0001");
   function remember() { if (seen !== null) seen = stored(); }
   try { localStorage.setItem("sfbdi.probe", "1"); localStorage.removeItem("sfbdi.probe"); } catch (e) { storageFailed(); }
@@ -1778,7 +1846,40 @@ dialog h2 { margin-bottom: .3rem; }
   }
   let last = readLast();
   if (!last && don && rawGet(KEY.last) != null && C.readDonation(load(KEY.last))) drop(KEY.last);   // the window was closed, or the power went, in that moment
+  // The volunteers' sign-in holds for this window (sessionStorage) until it is closed or "Sign out" is clicked. Edge and
+  // Chrome bring a window's sessionStorage back when they reopen the tabs of a browser that was closed ("Continue where
+  // you left off"): a window brought back that way (a "back_forward" start), or one last seen more than a few minutes
+  // ago, asks again. A reload keeps the sign-in.
+  // "Sign out" in one window signs out every window of the app: SIGNED_OUT (localStorage) counts the sign-outs, and a
+  // window is signed in only under the count it signed in with.
+  const SIGNED = "sfbdi.signedIn";      // in sessionStorage: { g: the count it signed in under, t: when it was last seen signed in, v: a salted hash of the volunteers' password it signed in with }
+  const SIGNED_OUT = "sfbdi.signedOut";
+  const SIGNED_GAP = 3 * 60 * 1000;
+  const signOuts = () => { try { return Number(localStorage.getItem(SIGNED_OUT)) || 0; } catch (e) { return 0; } };
+  let signedIn = false, signedUnder = 0;
+  let signedPw = null;        // a salted hash of the volunteers' password this window signed in with (null for an administrator who came in with the password)
+  try {
+    const nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
+    const rec = JSON.parse(sessionStorage.getItem(SIGNED) || "null");
+    signedIn = !(nav && nav.type === "back_forward") && !!rec && typeof rec.t === "number" && Math.abs(Date.now() - rec.t) < SIGNED_GAP && rec.g === signOuts();
+    signedUnder = signedIn ? rec.g : 0;
+    signedPw = signedIn && rec.v && typeof rec.v.salt === "string" && typeof rec.v.hash === "string" ? { salt: rec.v.salt, rounds: rec.v.rounds, hash: rec.v.hash } : null;
+    if (!signedIn) sessionStorage.removeItem(SIGNED);
+  } catch (e) { signedIn = false; }      // not kept, or unreadable: sign in again
+  function seenSignedIn() { if (signedIn) { try { sessionStorage.setItem(SIGNED, JSON.stringify({ g: signedUnder, t: Date.now(), v: signedPw || undefined })); } catch (e) { /* this window stays signed in until it is closed */ } } }
+  seenSignedIn();
+  setInterval(seenSignedIn, 30000);
+  window.addEventListener("pagehide", seenSignedIn);
+  // The browser's Back arrow can bring the window back as it was left (the back/forward cache), without starting it
+  // again: it then starts again, signed out, like a window brought back the other way. A donation in progress is kept.
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    signedIn = false;                  // not written back as the window goes ("pagehide")
+    try { sessionStorage.removeItem(SIGNED); } catch (err) { /* it is refused anyway: a back_forward start */ }
+    location.reload();
+  });
   let unlocked = false;        // the administrator area; never kept past this window
+  let adminDoor = false;       // the administrator password screen was opened from the sign-in screen (not signed in)
   let picked = null;           // the item chosen, waiting for its quantity
   let shown = [];              // the items listed under the search box, in order
   let active = -1;             // the one Enter would choose; -1: none
@@ -1851,11 +1952,19 @@ dialog h2 { margin-bottom: .3rem; }
   const readBefore = () => C.readList(load(KEY.before), original.items);
 
   // ---- screens ----
-  const screens = ["home", "donation", "finish", "login", "admin", "guide", "help"];
+  const screens = ["signin", "home", "donation", "finish", "login", "admin", "guide", "help"];
   function show(name) {
+    // Every screen is behind the volunteers' sign-in, whatever asked for it. The one exception: the administrator password
+    // screen, reached from the sign-in screen's "Administrators: forgot the username or password?" while an administrator
+    // password is set (never the screen that chooses one).
+    if (!signedIn && !(name === "login" && adminDoor && load(KEY.auth))) {
+      if (current === "signin") return;  // already there: what is being typed stays
+      name = "signin";
+    }
+    if (name !== "login") adminDoor = false;
     current = name;
     for (const s of screens) $("s-" + s).hidden = s !== name;
-    $("home-btn").hidden = name === "home";
+    $("home-btn").hidden = name === "home" || name === "signin";
     if (name !== "admin" && name !== "guide") unlocked = false;
     if (name !== "home") homeNote = "";
     if (name !== "donation") moved = "";
@@ -1864,6 +1973,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (name === "home") renderHome();
     if (name === "donation") { renderLines(); renderOpened(); backToSearch(false); }
     if (name === "finish") { renderFinish(); $("finish-title").focus(); }    // never a button: a stray Enter or Space must do nothing here
+    if (name === "signin") renderSignin();
     if (name === "login") renderLogin();
     if (name === "admin") { renderAdmin(); $("admin-q").focus(); }
     if (name === "guide") { facts($("guide-computer")); $("guide-back").focus(); }
@@ -1948,6 +2058,71 @@ dialog h2 { margin-bottom: .3rem; }
     if (e.key === "Backspace" || (e.key.length === 1 && !(e.key === " " && tag === "BUTTON"))) focusBox();
   });
 
+  // ---- volunteers: sign in ----
+  // One username and password shared by everyone who totals donations (the specification: "All donation people will
+  // share one login/password"); only a salted hash of them is in the file (core.js, SIGN_IN). Signing in lasts for this
+  // window until it is closed or "Sign out" is clicked (which signs out every window); a window the browser brings back,
+  // one reached with the Back arrow, or one long unseen asks again (sessionStorage, below). The price list still
+  // needs the administrator password as well. The administrators can choose another username and password on this
+  // computer (the price list, "Change volunteers' sign-in"); the browser keeps only its hash, like the file's own.
+  /** The sign-in that applies: the one chosen on this computer, else the one this file comes with. */
+  function signInRecord() { return C.readSignIn(load(KEY.signin), C.SIGN_IN) || C.SIGN_IN; }
+  function chosenSignIn() { return C.readSignIn(load(KEY.signin), C.SIGN_IN); }
+  function renderSignin() {
+    $("si-user").value = ""; $("si-pw").value = ""; $("signin-error").textContent = "";
+    $("signin-admin-row").hidden = !load(KEY.auth);      // the way in for an administrator who forgot them: only with a password to type
+    $("signin-version").textContent = VERSION ? "Version " + VERSION : "";
+    $("si-user").focus();
+  }
+  $("signin-admin").addEventListener("click", () => {
+    if (signedIn || !load(KEY.auth)) { renderSignin(); return; }
+    adminDoor = true;
+    show("login");
+  });
+  $("signin-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (signedIn) return;
+    const user = $("si-user").value, pw = $("si-pw").value;
+    // the reason and the box the keyboard goes to are both in view on a zoomed page
+    if (!user.trim() || !pw) {
+      $("signin-error").textContent = "Type the username and the password.";
+      seeRefusal($(user.trim() ? "si-pw" : "si-user"), $("signin-error"));
+      return;
+    }
+    if (!C.checkSignIn(user, pw, signInRecord())) {
+      $("signin-error").textContent = "The username or password is incorrect. Try again.";
+      $("si-pw").value = ""; seeRefusal($("si-pw"), $("signin-error"));
+      return;
+    }
+    signIn(pw);
+    $("si-user").value = ""; $("si-pw").value = ""; $("signin-error").textContent = "";
+    reread();
+    show("home");
+    resetAsked();                      // #reset-password at the end of the address waited for the sign-in
+  });
+  function signIn(pw) { signedIn = true; signedUnder = signOuts(); signedPw = pw ? pwRecord(pw) : null; seenSignedIn(); }
+  /** A salted hash of the volunteers' password, kept with the window's sign-in: neither the username nor the password is kept. */
+  function pwRecord(pw) { const a = C.makeAuth(pw, newSalt(), ""); return { salt: a.salt, rounds: a.rounds, hash: a.hash }; }
+  /** The volunteers' password, typed as an administrator password: refused, or the volunteers' sign-in would open the
+   *  price list too. Known in a window signed in with it, or where it was chosen. */
+  function volunteersPassword(pw) { return !!signedPw && C.checkPassword(pw, signedPw); }
+  const VOLUNTEERS_PW = "Choose a password the volunteers do not use.";    // one line: "Save password" does not move
+  /** Back to the sign-in screen: what was open closes (a price list locks), a donation in progress is kept. */
+  function signOutHere() {
+    closeDialogs();
+    signedIn = false; signedPw = null;
+    try { sessionStorage.removeItem(SIGNED); } catch (err) { /* nothing was kept */ }
+    show("signin");
+  }
+  /** "Sign out" clicked in another window signs this one out too. */
+  function signedOutElsewhere() { if (signedIn && signOuts() !== signedUnder) signOutHere(); }
+  window.addEventListener("storage", (e) => { if (e.key === SIGNED_OUT || e.key === null) signedOutElsewhere(); });
+  window.addEventListener("focus", signedOutElsewhere);
+  $("signout-btn").addEventListener("click", () => {
+    try { localStorage.setItem(SIGNED_OUT, String(signOuts() + 1)); } catch (err) { /* other windows stay signed in */ }
+    signOutHere();
+  });
+
   // ---- home ----
   function renderHome() {
     const auth = load(KEY.auth), note = $("setup-notice");
@@ -1955,7 +2130,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (!auth) {
       note.textContent = listStored
         ? "No administrator password is set on this computer. An administrator needs to open the price list and choose one."
-        : "Setup is not finished on this computer. No administrator password is set, and the price list is the starting list dated " + longDate(original.listDate) + ", with no later changes. Tell an administrator before totaling donations. Until setup is finished, totals use the starting list’s prices.";
+        : "Setup is not finished on this computer. No administrator password for the price list is set, and the price list is the starting list dated " + longDate(original.listDate) + ", with no later changes. Tell an administrator before totaling donations. Until setup is finished, totals use the starting list’s prices.";
     }
     $("home-note").hidden = !homeNote;
     $("home-note").textContent = homeNote;
@@ -2033,6 +2208,7 @@ dialog h2 { margin-bottom: .3rem; }
   $("home-last-show").addEventListener("click", showLast);
   $("don-last-show").addEventListener("click", async () => { if (await pendingOk("Leave")) showLast(); else $("qty").focus(); });
   $("home-btn").addEventListener("click", async () => {
+    if (!signedIn) { show("signin"); return; }          // from the administrator password screen reached from the sign-in
     if (current === "admin" || current === "guide") { leaveAdmin(); return; }
     if (current === "donation" && !(await pendingOk("Leave"))) { $("qty").focus(); return; }
     if (don && !don.finished && !don.lines.length && !don.was) { don = null; saveDon(); }   // a donation with nothing in it is not kept
@@ -2572,7 +2748,7 @@ dialog h2 { margin-bottom: .3rem; }
     else if (don && !don.finished && !inProgress()) { viewLast = false; show("donation"); }     // the donation another window started, still empty
     else if (!don) startFresh();
   });
-  $("finish-print").addEventListener("click", () => printNow("donation"));
+  $("finish-print").addEventListener("click", (e) => printNow("donation", e));
 
   // ---- printing: the page to print is made when printing starts (also from Ctrl+P) and removed afterwards ----
   let printJob = "";
@@ -2585,6 +2761,7 @@ dialog h2 { margin-bottom: .3rem; }
       head("Donation price list", items(list.items.length) + " · last changed " + longDate(list.changed) + " · printed " + longDate(today()));
       area.appendChild(el("div", { class: "plist" }, C.sortItems(list.items).map((it) => el("div", { class: "prow" }, [el("span", { text: it.name }), el("span", { class: "num", text: C.formatMoney(it.cents) })]))));
     } else if (job === "guide" && unlocked) {
+      facts($("guide-computer"));                            // as it is now (another window may have saved a backup copy)
       area.appendChild($("guide-text").cloneNode(true));
       for (const n of area.querySelectorAll("[id]")) n.removeAttribute("id");
     } else if (job === "donation") {
@@ -2603,7 +2780,15 @@ dialog h2 { margin-bottom: .3rem; }
   }
   window.addEventListener("beforeprint", fillPrint);
   window.addEventListener("afterprint", () => { printJob = ""; $("print-area").textContent = ""; document.body.classList.remove("print-job"); });
-  function printNow(job) { printJob = job; fillPrint(); window.print(); }
+  // The browser's print window holds the page until it closes. A click made while it was opening or open (the button
+  // clicked again because nothing seemed to happen) waits until then and would open a second one: it is not taken.
+  let printClosed = -1, printing = false;
+  function printNow(job, e) {
+    if (printing || (e && e.timeStamp <= printClosed)) return;
+    printJob = job; fillPrint();
+    printing = true;
+    try { window.print(); } finally { printing = false; printClosed = performance.now(); }
+  }
 
   // ---- this computer (Help, and the administrator instructions) ----
   function facts(box) {
@@ -2615,6 +2800,7 @@ dialog h2 { margin-bottom: .3rem; }
       "Saving on this computer: " + (storageOk ? "working." : failedPart() === "donation" ? "not working for the donation. It will be lost when this window is closed. No change to the price list has failed to save."
         : failedPart() === "list" ? "not working for the last change to the price list or its password. It will be lost when this window is closed. No donation has failed to save."
         : failedPart() === "undo" ? "not working for the previous list. “Undo” works only until this window is closed."
+        : failedPart() === "signin" ? "not working for the volunteers’ new username and password. The earlier ones apply again when this window is closed. The price list and donations are saved."
         : "not working. Nothing is kept when this window is closed."),
       "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the starting list. No changes to it are saved on this computer."),
       "Last backup copy: " + (list.backup ? new Date(list.backup).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) + (list.dirty ? ". The list has changed since then." : ".") : "never."),
@@ -2627,6 +2813,15 @@ dialog h2 { margin-bottom: .3rem; }
 
   // ---- administrator: sign in ----
   let wrong = 0, lockedUntil = 0, lockTimer = 0, lockSaid = "";
+  let waitHash = "";           // the administrator password the incorrect ones, and the wait, are about
+  /** The incorrect passwords and the wait belong to one administrator password: when it is cleared or another is
+   *  chosen (here or in another window), they end, and the reason line is read aloud again. */
+  function samePassword(auth) {
+    const h = auth && typeof auth.hash === "string" ? auth.hash : "";
+    if (h === waitHash) return;
+    waitHash = h; wrong = 0; lockedUntil = 0; clearInterval(lockTimer); lockTimer = 0;
+    $("login-error").removeAttribute("aria-live");
+  }
   /** The wait after five incorrect passwords, counted down on the screen. It is read aloud once, not every second. */
   function lockShow(tick) {
     const wait = Math.ceil((lockedUntil - Date.now()) / 1000), box = $("login-error");
@@ -2646,16 +2841,18 @@ dialog h2 { margin-bottom: .3rem; }
   }
   function renderLogin() {
     const first = !load(KEY.auth);
+    samePassword(load(KEY.auth));
+    const door = !signedIn;                                       // reached from the sign-in screen: the password also signs in
     $("login-title").textContent = first ? "Choose the administrator password" : "Administrator";
     const set = first ? "" : pwSet(load(KEY.auth), true);       // seen before the password is typed: a password someone else chose shows here
-    $("login-lead").textContent = !first ? "Type the administrator password to change or print the price list." + (set ? " The password was set " + (/^[A-Z]/.test(set) ? "on " : "") + set + "." : "")
+    $("login-lead").textContent = door ? "Type the administrator password. The price list opens, and “Change volunteers’ sign-in” there sets a new username and password."
+      : !first ? "Type the administrator password to change or print the price list." + (set ? " The password was set " + (/^[A-Z]/.test(set) ? "on " : "") + set + "." : "")
       : listStored ? "The administrator password was cleared. The price list was kept. Choose a new password and keep it somewhere safe."
-      : "The price list can only be changed with this password. Choose one now and keep it somewhere safe.";
-    $("login-first").hidden = !first || listStored;              // "the saved list is missing" is said only when it is
+      : "The price list can only be changed with this password. Choose one now and keep it somewhere safe. If the food bank already used the app on this computer, its saved price list is missing: choose a password, then click “Load a backup copy” to get it back.";
     $("pw2-wrap").hidden = !first;
     $("login-submit").textContent = first ? "Save password" : "Open the price list";
-    $("login-forgot").hidden = first;
-    $("pw-hint").hidden = !first;
+    $("login-forgot").hidden = first || door;
+    $("pw-hint").hidden = !first; $("pw-hint").style.visibility = "";
     $("pw").value = ""; $("pw2").value = ""; $("login-error").textContent = "";
     if (!first && lockedUntil > Date.now()) lockWait("Too many incorrect passwords.");
     $("pw").focus();
@@ -2670,20 +2867,27 @@ dialog h2 { margin-bottom: .3rem; }
     e.preventDefault();
     reread();
     const auth = load(KEY.auth), pw = $("pw").value;
+    if (!signedIn && !auth) { $("pw").value = ""; show("signin"); return; }   // the password was cleared meanwhile: there is nothing to type
     if (!auth) {
       if ($("pw2-wrap").hidden) { renderLogin(); return; }       // the password was cleared in the meantime: show the right form
-      const problem = C.passwordProblem(pw, $("pw2").value);
+      const problem = C.passwordProblem(pw, $("pw2").value) || (volunteersPassword(pw) ? VOLUNTEERS_PW : "");
       if (problem) {
         $("login-error").textContent = problem; $("pw").value = ""; $("pw2").value = ""; $("pw").focus();   // both are typed again: neither box shows what it holds
-        $("pw-hint").hidden = problem === $("pw-hint").textContent;     // the rule is not said twice
+        $("pw-hint").style.visibility = problem === $("pw-hint").textContent ? "hidden" : "";   // the rule is not said twice; its line stays (nothing moves)
         $("login-submit").scrollIntoView({ block: "nearest" });         // the line that was added does not push the button out of the window
+        (document.querySelector("label[for=pw]") || $("pw")).scrollIntoView({ block: "nearest" });   // nor, on a zoomed page, the box the keyboard is in (with its name)
         return;
       }
       save(KEY.auth, C.makeAuth(pw, newSalt(), nowISO()));
       save(KEY.list, list); listStored = true;                   // from now on the list and the password are kept together
     } else {
       if (!$("pw2-wrap").hidden) { renderLogin(); return; }      // a password was chosen in another window meanwhile
-      if (C.isResetText(pw)) { $("pw").value = ""; askReset(true); return; }   // the forgotten-password words, typed where the password goes
+      if (C.isResetText(pw)) {                                   // the forgotten-password words, typed where the password goes
+        $("pw").value = "";
+        if (!signedIn) { $("login-error").textContent = "Sign in first to clear the password."; $("pw").focus(); return; }
+        askReset(true); return;
+      }
+      samePassword(auth);
       if (lockedUntil > Date.now()) { $("pw").value = ""; lockWait("Too many incorrect passwords."); return; }   // typed again after the wait, like every refused password
       if (!C.checkPassword(pw, auth)) {
         wrong++;
@@ -2693,13 +2897,49 @@ dialog h2 { margin-bottom: .3rem; }
         return;
       }
       wrong = 0;
+      if (!signedIn) signIn();                                  // an administrator who came from the sign-in screen
     }
     $("pw").value = ""; $("pw2").value = "";
-    unlocked = true;
+    unlocked = true; unlockedUnder = locks();
     lastUse = Date.now();
     $("admin-q").value = ""; said("");
     show("admin");
+    keepStorage();
   });
+  // Ask the browser to keep what this app saves even when the disk runs low ("persistent storage"), once the
+  // administrator password is chosen, and again when the price list is opened while it is not kept yet (a computer set
+  // up before this version). Edge and Chrome answer by themselves; Firefox may ask once. At most once per window.
+  let storageAsked = false;
+  function keepStorage() {
+    if (storageAsked) return;
+    storageAsked = true;
+    try {
+      const st = navigator.storage;
+      if (st && st.persist && st.persisted) st.persisted().then((kept) => kept || st.persist()).catch(() => {});
+    } catch (e) { /* not offered by this browser */ }
+  }
+
+  // A red reason goes as soon as a box it is about is changed: a corrected entry never looks still wrong. (The wait
+  // after too many incorrect passwords stays: it counts down by itself.)
+  for (const [boxes, why] of [[["si-user", "si-pw"], "signin-error"], [["pw", "pw2"], "login-error"],
+    [["p-old", "p-new", "p-new2"], "pwd-error"], [["v-admin", "v-user", "v-new", "v-new2"], "vsi-error"]]) {
+    for (const b of boxes) $(b).addEventListener("input", () => {
+      if (why === "login-error" && lockedUntil > Date.now()) return;
+      $(why).textContent = "";
+      if (why === "login-error") $("pw-hint").style.visibility = "";     // the rule it stood in for is shown again
+    });
+  }
+  // "Add an item" and "Change": the description's or the price's reason goes as soon as that box is right by the rules
+  // "Save" uses. While it is still wrong its reason stays, and says what is wrong now (a description typed in, but one
+  // another item has). A box that shows no reason gets none before "Save".
+  // Only such a reason: a note about another window under the description stays until "Save" or "Cancel".
+  for (const [box, why, part] of [["e-name", "e-name-error", "name"], ["e-price", "e-price-error", "price"]]) {
+    $(box).addEventListener("input", () => {
+      if (!$(why).textContent || $(why).textContent !== itemWhy[part]) return;
+      const v = C.validateItem({ name: $("e-name").value, price: $("e-price").value, store: "", also: "" }, list.items, editingId);
+      $(why).textContent = itemWhy[part] = (v.errors && v.errors[part]) || "";
+    });
+  }
 
   // ---- administrator: the list ----
   function renderAdmin() {
@@ -2717,7 +2957,8 @@ dialog h2 { margin-bottom: .3rem; }
     }
     if (!found.length) body.appendChild(el("tr", null, [el("td", { colspan: "5", text: list.items.length ? "No item matches." : "The price list is empty." })]));
     $("admin-info").textContent = items(list.items.length) + " · last changed " + longDate(list.changed) + " · last backup copy: " + (list.backup ? when(list.backup) : "never")
-      + " · password set " + (pwSet(auth, true) || "(date not recorded)");
+      + " · password set " + (pwSet(auth, true) || "(date not recorded)")
+      + (chosenSignIn() ? " · volunteers’ sign-in changed " + (pwSet(chosenSignIn(), true) || "(date not recorded)") : "");
     $("admin-backup").hidden = !list.dirty;
     const was = readBefore(), kept = was ? load(KEY.before) || {} : {};
     $("list-undo-row").hidden = !was;
@@ -2750,6 +2991,7 @@ dialog h2 { margin-bottom: .3rem; }
     const see = () => { why.scrollIntoView({ block: "nearest" }); box.scrollIntoView({ block: "nearest" }); };
     see(); requestAnimationFrame(see);     // again once the page is laid out (a scroll still under way from the Tab key, in Firefox)
   }
+  const itemWhy = { name: "", price: "" };     // the reasons of the rules shown under the two boxes (not a note about another window)
   function openEdit(it) {
     editingId = it ? it.id : -1;
     opened = it ? Object.assign({}, it) : null;
@@ -2773,8 +3015,8 @@ dialog h2 { margin-bottom: .3rem; }
     reread();                                           // another window may have changed the list: the change is made to the list as it is now
     if (!unlocked) return;
     const v = C.validateItem({ name: $("e-name").value, price: $("e-price").value, store: $("e-store").value, also: $("e-also").value }, list.items, editingId);
-    $("e-name-error").textContent = (v.errors && v.errors.name) || "";
-    $("e-price-error").textContent = (v.errors && v.errors.price) || "";
+    $("e-name-error").textContent = itemWhy.name = (v.errors && v.errors.name) || "";
+    $("e-price-error").textContent = itemWhy.price = (v.errors && v.errors.price) || "";
     if (v.errors) { seeRefusal($(v.errors.name ? "e-name" : "e-price"), $(v.errors.name ? "e-name-error" : "e-price-error")); return; }
     if (editingId !== -1 && !list.items.some((it) => it.id === editingId)) { $("e-name-error").textContent = "This item was deleted in another window. Click “Cancel”."; return; }
     const price = C.formatMoney(v.item.cents), old = list.items.find((it) => it.id === editingId);
@@ -2846,7 +3088,7 @@ dialog h2 { margin-bottom: .3rem; }
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
-  const AWAY = "Now email the file to yourself or copy it to a USB drive. A copy kept only on this computer is lost if the computer breaks.";
+  const AWAY = "Now move it from the Downloads folder to Documents or OneDrive. A copy in OneDrive is kept even if this computer breaks.";
   function saveBackup() {
     const d = new Date();                // the time is in the name, so two copies of one day can be told apart
     download("SEFB-price-list-backup-" + today() + "-" + p2(d.getHours()) + p2(d.getMinutes()) + ".json", C.makeBackup(list.items, list.changed, list.nextId, list.stamp), "application/json");
@@ -2854,15 +3096,10 @@ dialog h2 { margin-bottom: .3rem; }
     list.dirty = false;
     save(KEY.list, list); listStored = true;
   }
-  $("list-print").addEventListener("click", () => { if (unlocked) printNow("list"); });
-  $("list-csv").addEventListener("click", () => {
-    if (!unlocked) return;
-    download("SEFB-price-list-" + today() + ".csv", "﻿" + C.toCSV(list.items), "text/csv");
-    said("Made an Excel copy in the Downloads folder. It is for reading only and cannot be loaded as a backup copy.");
-  });
+  $("list-print").addEventListener("click", (e) => { if (unlocked) printNow("list", e); });
   $("list-backup").addEventListener("click", () => { if (!unlocked) return; reread(); if (!unlocked) return; saveBackup(); renderAdmin(); said("Saved a backup copy in the Downloads folder. " + AWAY); });
   $("list-restore").addEventListener("click", () => { if (unlocked) { said(""); $("restore-file").value = ""; $("restore-file").click(); } });
-  const differs = (d) => d.price + d.onlyA + d.onlyB + d.other > 0;
+  const differs = (d) => d.price + d.onlyA + d.onlyB + d.other + d.caps > 0;
   $("restore-file").addEventListener("change", () => {
     const f = $("restore-file").files[0];
     if (!f || !unlocked) return;
@@ -2884,6 +3121,7 @@ dialog h2 { margin-bottom: .3rem; }
       if (diff.onlyB) parts.push(items(diff.onlyB) + " only in the backup copy");
       if (diff.onlyA) parts.push(items(diff.onlyA) + " only on the current list (" + (diff.onlyA === 1 ? "it" : "they") + " will be removed)");
       if (diff.other) parts.push(items(diff.other) + " with a different store or other names");
+      if (diff.caps) parts.push(items(diff.caps) + " whose description differs only in capitals");
       // the time of day is given when both are known: two copies of one day are otherwise told apart by nothing
       const both = r.listStamp && list.stamp, changed = (stamp, date) => (both ? when(stamp) : longDate(date));
       const text = (older && parts.length ? "This backup copy is older than the current list. Loading it will undo the changes made since.\n" : "")
@@ -2949,6 +3187,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (diff.onlyB) parts.push(items(diff.onlyB) + " only on the previous list");
     if (diff.onlyA) parts.push(items(diff.onlyA) + " only on the current list (" + (diff.onlyA === 1 ? "it" : "they") + " will be removed)");
     if (diff.other) parts.push(items(diff.other) + " with a different store or other names");
+    if (diff.caps) parts.push(items(diff.caps) + " whose description differs only in capitals");
     const how = kept.how === "load" ? "A backup copy was loaded" : kept.how === "reset" ? "The starting list was put back" : "The whole list was replaced";
     const again = kept.how === "load" ? "load that backup copy again" : kept.how === "reset" ? "click “Put back the starting list”" : "load a backup copy";
     const text = how + (when(kept.at) ? " " + when(kept.at) : "") + ".\n"
@@ -2981,13 +3220,13 @@ dialog h2 { margin-bottom: .3rem; }
       if (a === null && unlocked) return;                // Esc is neither answer: the price list stays open
       if (a && unlocked) { saveBackup(); note = "Saved a backup copy in the Downloads folder. " + AWAY; }
     }
+    if (unlocked) { try { localStorage.setItem(LOCKS, String(locks() + 1)); } catch (err) { /* other windows lock after 10 minutes */ } }
     show("home");
     if (note) { homeNote = note; renderHome(); }
   }
-  $("admin-lock").addEventListener("click", leaveAdmin);
   $("guide-btn").addEventListener("click", () => { if (unlocked) show("guide"); });
   $("guide-back").addEventListener("click", () => { if (unlocked) show("admin"); else show("home"); });
-  $("guide-print").addEventListener("click", () => { if (unlocked) printNow("guide"); });
+  $("guide-print").addEventListener("click", (e) => { if (unlocked) printNow("guide", e); });
 
   $("pw-change").addEventListener("click", () => {
     if (!unlocked) return;
@@ -3003,7 +3242,7 @@ dialog h2 { margin-bottom: .3rem; }
     e.preventDefault();
     if (!unlocked) return;
     if (!C.checkPassword($("p-old").value, load(KEY.auth))) { $("p-old").value = ""; pwdError($("p-old"), "The current password is incorrect."); return; }
-    const problem = C.passwordProblem($("p-new").value, $("p-new2").value);
+    const problem = C.passwordProblem($("p-new").value, $("p-new2").value) || (volunteersPassword($("p-new").value) ? VOLUNTEERS_PW : "");
     if (problem) { $("p-new").value = ""; $("p-new2").value = ""; pwdError($("p-new"), problem); return; }
     save(KEY.auth, C.makeAuth($("p-new").value, newSalt(), nowISO()));
     $("pwd").close();
@@ -3016,9 +3255,54 @@ dialog h2 { margin-bottom: .3rem; }
     else said("The password was changed.");
   });
 
-  // An unattended price list locks itself.
+  // The volunteers' sign-in, chosen again by an administrator. The browser keeps only its salted hash (as core.js keeps
+  // the file's own), with the sign-in it replaced: a new version of the file with another sign-in of its own starts
+  // from that one. Nothing is said to have changed unless the new username and password now open the sign-in.
+  $("signin-change").addEventListener("click", () => {
+    if (!unlocked) return;
+    for (const id of ["v-admin", "v-user", "v-new", "v-new2"]) $(id).value = "";
+    $("vsi-error").textContent = "";
+    $("vsi").showModal(); $("vsi").scrollTop = 0; $("v-admin").focus();
+    requestAnimationFrame(() => { if (document.activeElement === $("v-admin")) { $("vsi").scrollTop = 0; $("v-admin").scrollIntoView({ block: "nearest" }); } });
+  });
+  $("vsi-cancel").addEventListener("click", () => $("vsi").close());
+  function vsiError(box, text) { box.after($("vsi-error")); $("vsi-error").textContent = text; seeRefusal(box, $("vsi-error")); }
+  $("vsi-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    reread();
+    if (!unlocked) return;
+    const auth = load(KEY.auth), user = $("v-user").value, pw = $("v-new").value;
+    if (!C.checkPassword($("v-admin").value, auth)) { $("v-admin").value = ""; vsiError($("v-admin"), "The administrator password is incorrect."); return; }
+    const userProblem = C.usernameProblem(user);
+    if (userProblem) { vsiError($("v-user"), userProblem); return; }
+    const problem = C.passwordProblem(pw, $("v-new2").value)
+      || (C.checkPassword(pw, auth) ? "This is the administrator password. Choose a different password for the volunteers." : "");
+    if (problem) { $("v-new").value = ""; $("v-new2").value = ""; vsiError($("v-new"), problem); return; }
+    let kept = null;                                            // what the browser holds now: what applies if this cannot be saved
+    try { kept = localStorage.getItem(KEY.signin); } catch (err) { /* nothing is held */ }
+    save(KEY.signin, Object.assign(C.makeSignIn(user, pw, newSalt()), { set: nowISO(), base: C.SIGN_IN.hash }));
+    if (!C.checkSignIn(user, pw, signInRecord())) {             // never "changed" unless it is
+      vsiError($("v-new"), "The sign-in could not be changed. Try again."); return;
+    }
+    if (!notSaved(KEY.signin)) {                                // the app's other windows ask for the new ones (as after "Sign out"); this one stays signed in
+      try { localStorage.setItem(SIGNED_OUT, String(signOuts() + 1)); } catch (err) { /* they ask when they are next opened */ }
+      signedUnder = signOuts();
+    }
+    signedPw = pwRecord(pw); seenSignedIn();                     // the volunteers' password from now on
+    for (const id of ["v-admin", "v-user", "v-new", "v-new2"]) $(id).value = "";
+    $("vsi").close();
+    renderAdmin();
+    if (notSaved(KEY.signin)) {
+      said("The volunteers’ username and password were changed in this window only. This browser could not save them. After this window is closed, " + (C.readSignIn(JSON.parse(kept || "null"), C.SIGN_IN) ? "the earlier ones apply." : "the ones the app came with apply."), true);
+    }
+    else said("The volunteers’ username and password were changed. From now on, everyone signs in with the new ones in this browser, which keeps them with the price list.");
+  });
+
+  // An unattended price list locks itself: checked every 15 seconds, and at the first use after the time is up (the
+  // check may not have run yet: up to 15 seconds, or a minute in a window in the background), which locks instead of
+  // counting as use.
   let lastUse = Date.now();
-  for (const ev of ["pointerdown", "pointermove", "keydown", "input", "wheel"]) document.addEventListener(ev, () => { lastUse = Date.now(); }, true);
+  for (const ev of ["pointerdown", "pointermove", "keydown", "input", "wheel"]) document.addEventListener(ev, () => { idleLock(); lastUse = Date.now(); }, true);
   let dayShown = today();
   setInterval(() => {
     const day = today();
@@ -3029,14 +3313,28 @@ dialog h2 { margin-bottom: .3rem; }
       else if (current === "finish") renderFinish();
       else if (current === "admin" && !document.querySelector("dialog[open]")) renderAdmin();
     }
-    if (!unlocked || Date.now() - lastUse < IDLE_MS) return;
+    idleLock();
+  }, 15000);
+  function idleLock() { if (unlocked && Date.now() - lastUse >= IDLE_MS) lockNow("The price list was locked after 10 minutes without use."); }
+  // "Home" from the price list locks it in every window of the app, as "Sign out" signs out every window: LOCKS
+  // (localStorage) counts the times it was clicked, and a window's price list stays open only under the count it was
+  // opened with.
+  const LOCKS = "sfbdi.locked";
+  const locks = () => { try { return Number(localStorage.getItem(LOCKS)) || 0; } catch (e) { return 0; } };
+  let unlockedUnder = 0;
+  function lockedElsewhere() { if (unlocked && locks() > unlockedUnder) lockNow("The price list was locked by “Home” in another window."); }   // not when the count went (the browser's data cleared: said otherwise)
+  window.addEventListener("storage", (e) => { if (e.key === LOCKS) lockedElsewhere(); });
+  window.addEventListener("focus", lockedElsewhere);
+  /** The price list closes (what was typed in a box is said to be lost) and Home says why. */
+  function lockNow(why) {
     const lost = editTyped() ? (opened ? "The change to “" + opened.name + "” was not saved." : "The new item was not saved.")
-      : $("pwd").open && ($("p-new").value || $("p-new2").value) ? "The password was not changed." : "";
+      : $("pwd").open && ($("p-new").value || $("p-new2").value) ? "The password was not changed."
+      : $("vsi").open && ($("v-user").value || $("v-new").value || $("v-new2").value) ? "The volunteers’ sign-in was not changed." : "";
     closeDialogs();
     show("home");
-    homeNote = "The price list was locked after 10 minutes without use." + (lost ? " " + lost : "");
+    homeNote = why + (lost ? " " + lost : "");
     renderHome();
-  }, 15000);
+  }
 
   // ---- the same file open in a second window, or changed while this one was in the background ----
   function reread() {
@@ -3126,6 +3424,7 @@ dialog h2 { margin-bottom: .3rem; }
       // what the line said (“click Undo below”) may no longer hold; an Undo that was offered here and is gone is said
       const hadUndo = !$("list-undo-row").hidden;
       said(""); renderAdmin();
+      if (current === "guide") facts($("guide-computer"));    // "This computer" as it is now, on the screen and on paper
       if (hadUndo && $("list-undo-row").hidden) said("The price list was changed in another window, so “Undo” is no longer offered here.");
     }
     // A question asked on the donation screen goes with what it was about, answered "No": one about the chosen product
@@ -3138,7 +3437,12 @@ dialog h2 { margin-bottom: .3rem; }
       const to = current === "finish" ? $("finish-title") : current === "donation" ? $(picked ? "qty" : "q") : null;
       if (to) { to.focus({ preventScroll: true }); if (document.activeElement !== to) to.focus({ preventScroll: true }); }
     }
-    if (current === "login") { if (!!load(KEY.auth) === !$("pw2-wrap").hidden) renderLogin(); }
+    if (current === "signin") $("signin-admin-row").hidden = !load(KEY.auth);
+    if (current === "login" && !signedIn && !load(KEY.auth)) show("signin");      // the password went: the administrators' way in goes with it
+    if (current === "login") {
+      const a = load(KEY.auth);
+      if (!!a === !$("pw2-wrap").hidden || (lockedUntil > Date.now() && (a ? a.hash : "") !== waitHash)) renderLogin();   // another password chosen meanwhile: the wait ends here too
+    }
     if (unlocked && !load(KEY.auth)) {                  // the password is gone under an open price list: it does not stay open
       closeDialogs();
       show("home");
@@ -3154,7 +3458,7 @@ dialog h2 { margin-bottom: .3rem; }
   // #reset-password typed in the password box, or at the end of the file's address, clears the password and keeps
   // the list (the steps are in the administrator instructions and in the README).
   function resetAsked() {
-    if (!C.isResetHash(location.hash)) return;
+    if (!C.isResetHash(location.hash) || !signedIn) return;      // before the sign-in, the words wait in the address
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }
     askReset();
   }

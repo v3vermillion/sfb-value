@@ -1,0 +1,8 @@
+# The Donation Inventory at https://sfb-value.forgetraining.workers.dev: Cloudflare Workers static assets, no Worker code.
+# .github/workflows/donation.yml fills ./dist (index.html = ../SEFB-Donation-Inventory.html, plus sw.js and _headers
+# from this folder) and deploys it when a change to donation/ reaches main. dist/ is never committed.
+name = "sfb-value"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./dist"

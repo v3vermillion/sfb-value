@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 const here = (name) => new URL(name, import.meta.url);
 const read = (name) => readFileSync(here(name), "utf8");
 const OUT = "SEFB-Donation-Inventory.html";
-const RELEASE = "2";      // raise it when a new file is handed to the food bank
+const RELEASE = "3";      // raise it when a new file is handed to the food bank
 
 const sources = ["page.html", "style.css", "items.json", "core.js", "ui.js"].map(read);
 const data = JSON.parse(sources[2]);

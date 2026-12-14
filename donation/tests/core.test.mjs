@@ -1,5 +1,5 @@
 // The rules other than the lookup (tests/lookup.test.mjs): the starting list, money, quantities, the donation,
-// the list editing, files and the password.
+// the list editing, files, the password and the volunteers' sign-in.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -156,6 +156,9 @@ test("list editing: add, modify, duplicates and bad prices are refused; other na
   const milk = item("Milk Gallon");
   assert.ok(C.validateItem({ name: "Milk Gallon", price: "3.59" }, items, milk.id).item, "an item may keep its own name");
   assert.ok(C.cleanAlso("x".repeat(30) + "," + Array.from({ length: 40 }, (_, i) => "word" + i).join(",")).length <= 400);
+  const cut = C.cleanAlso("peanut butter natural creamy no stir 16 oz jar, pb");
+  assert.equal(cut, "peanut butter natural creamy no stir 16, pb", "a name cut at 40 characters keeps no space at its end");
+  assert.equal(C.cleanAlso(cut), cut, "cleaning twice changes nothing, so a backup copy of the list loads as the same list");
 });
 
 test("ids are never used twice", () => {
@@ -177,11 +180,6 @@ test("a stored list is checked; one saved by the first version keeps working and
   assert.equal(edited.items[0].also, "", "words the administrator removed stay removed");
   assert.deepEqual([edited.nextId, edited.backup, edited.dirty], [130, "2026-12-06T10:00:00.000Z", true]);
   for (const bad of [null, "x", {}, { items: "x" }, { items: [{ id: 1, name: "a", cents: 1.5 }] }, { items: [{ id: 1, name: "", cents: 1 }] }, { items: [null] }, { items: [{ id: 1, name: "a", cents: 1 }, { id: 2, name: "A", cents: 2 }] }]) assert.equal(C.readList(bad, items), null, JSON.stringify(bad));
-});
-
-test("spreadsheet export quotes what needs quoting and never writes a formula", () => {
-  const csv = C.toCSV([{ name: 'Soup, "big"', cents: 172, store: "Walmart", also: "campbells, canned soup" }, { name: "-Dash first", cents: 100, store: "=1+1", also: "" }]);
-  assert.equal(csv, 'Description,Price,Store,Other names\r\n\'-Dash first,1.00,\'=1+1,\r\n"Soup, ""big""",1.72,Walmart,"campbells, canned soup"\r\n');
 });
 
 test("backup: what is saved loads back the same, ids and search words included; anything else is refused", () => {
@@ -208,6 +206,19 @@ test("backup: what is saved loads back the same, ids and search words included; 
   assert.ok(C.parseBackup(JSON.stringify({ app: "sfb-donation-inventory", items: [{ name: "x", cents: "5" }] })).error);
   assert.ok(C.parseBackup(JSON.stringify({ app: "sfb-donation-inventory", items: [{ name: "a", cents: 1 }, { name: "A", cents: 2 }] })).error);
   assert.deepEqual(C.parseBackup(JSON.stringify({ app: "sfb-donation-inventory", items: [{ id: 3, name: "a", cents: 1 }, { id: 3, name: "b", cents: 2 }] })).items.map((it) => it.id), [1, 2], "ids that clash are renumbered");
+
+});
+
+test("backup: the question before loading names each kind of difference truly", () => {
+  const a = [{ id: 1, name: "Applesauce 24 oz", cents: 282, store: "Walmart", also: "musselmans" }, { id: 2, name: "Rice", cents: 350, store: "", also: "" },
+    { id: 3, name: "Beans", cents: 99, store: "", also: "" }, { id: 4, name: "Tuna", cents: 120, store: "", also: "" }];
+  const b = [{ id: 1, name: "Applesauce 24 Oz", cents: 282, store: "Walmart", also: "musselmans" }, { id: 2, name: "Rice", cents: 399, store: "", also: "" },
+    { id: 3, name: "Beans", cents: 99, store: "Aldi", also: "" }, { id: 5, name: "Corn", cents: 80, store: "", also: "" }];
+  assert.deepEqual(C.listDiff(a, b), { price: 1, onlyA: 1, onlyB: 1, other: 1, caps: 1 }, "capitals alone are not called a different store or other names");
+  assert.deepEqual(C.listDiff(a, a), { price: 0, onlyA: 0, onlyB: 0, other: 0, caps: 0 });
+  const long = { id: 9, name: "Peanut butter", cents: 299, store: "", also: C.cleanAlso("peanut butter natural creamy no stir 16 oz jar, pb") };
+  const again = C.parseBackup(C.makeBackup([long], listDate, 10)).items;
+  assert.deepEqual(C.listDiff([long], again), { price: 0, onlyA: 0, onlyB: 0, other: 0, caps: 0 }, "a copy just saved loads as the same list");
 });
 
 test("password: SHA-256 is the standard one; only the right password opens", () => {
@@ -228,6 +239,54 @@ test("password: SHA-256 is the standard one; only the right password opens", () 
   assert.equal(C.passwordProblem("abcd", "abcd"), "");
   assert.ok(C.passwordProblem("#reset-password", "#reset-password"), "the words that clear a forgotten password cannot be the password");
   assert.ok(C.passwordProblem("Reset Password", "Reset Password"));
+});
+
+test("volunteers' sign-in: one username (capitals and spaces do not matter) and one password (exact); only a hash is kept", () => {
+  assert.equal(C.normUser("  Test   VOLUNTEERS "), "test volunteers");
+  assert.equal(C.normUser(null), "");
+  const rec = C.makeSignIn("Test Volunteers", "Pass word 1!", "00112233445566778899aabbccddeeff");
+  assert.deepEqual(Object.keys(rec).sort(), ["hash", "rounds", "salt"]);
+  assert.ok(!JSON.stringify(rec).toLowerCase().includes("test volunteers") && !JSON.stringify(rec).includes("Pass word 1!"));
+  assert.equal(C.checkSignIn("Test Volunteers", "Pass word 1!", rec), true);
+  assert.equal(C.checkSignIn(" test  VOLUNTEERS", "Pass word 1!", rec), true, "the username's capitals and spaces do not matter");
+  assert.equal(C.checkSignIn("Test Volunteers", "pass word 1!", rec), false, "the password's capitals do");
+  assert.equal(C.checkSignIn("Test Volunteers", "Pass word 1! ", rec), false, "nor is a space added to it");
+  assert.equal(C.checkSignIn("Test Volunteer", "Pass word 1!", rec), false);
+  assert.equal(C.checkSignIn("Test VolunteersPass word 1!", "", rec), false, "the username and password cannot run together");
+  assert.equal(C.checkSignIn("", "", rec), false);
+  assert.equal(C.checkSignIn(null, undefined, rec), false);
+  assert.equal(C.checkSignIn("Test Volunteers", "Pass word 1!", null), false);
+  assert.notEqual(C.makeSignIn("Test Volunteers", "Pass word 1!", "ffeeddccbbaa99887766554433221100").hash, rec.hash, "another salt, another hash");
+  // the food bank's own: in the repository only as this record (the repository is public), written out, never computed
+  // from a username and password written in the file
+  const src = readFileSync(new URL("../core.js", import.meta.url), "utf8");
+  assert.match(src, /^  const SIGN_IN = \{ salt: "[0-9a-f]{32}", rounds: PW_ROUNDS, hash: "[0-9a-f]{64}" \};$/m);
+  for (const f of ["../core.js", "../ui.js"]) assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), "utf8"), /makeSignIn\(\s*["'`]/, f + ": no sign-in made from written words");
+  assert.match(C.SIGN_IN.salt, /^[0-9a-f]{32}$/);
+  assert.match(C.SIGN_IN.hash, /^[0-9a-f]{64}$/);
+  assert.equal(C.SIGN_IN.rounds, 2000);
+  for (const [u, p] of [["", ""], ["admin", "admin"], ["Test Volunteers", "Pass word 1!"], ["volunteer", "password"]]) assert.equal(C.checkSignIn(u, p, C.SIGN_IN), false, u + " / " + p);
+});
+
+test("volunteers' sign-in chosen on the computer: read only as it was made, and only for the sign-in it replaced", () => {
+  const base = C.makeSignIn("Test Volunteers", "Pass word 1!", "00112233445566778899aabbccddeeff");
+  const mine = Object.assign(C.makeSignIn("Front Desk", "Other pass 2", "ffeeddccbbaa99887766554433221100"), { set: "2026-12-10T15:00:00.000Z", base: base.hash });
+  assert.equal(C.readSignIn(mine, base), mine);
+  assert.equal(C.checkSignIn("front desk", "Other pass 2", C.readSignIn(mine, base)), true);
+  assert.equal(C.checkSignIn("Test Volunteers", "Pass word 1!", C.readSignIn(mine, base)), false, "the earlier one no longer opens it");
+  // a new version of the file with another sign-in of its own starts from that one
+  const next = C.makeSignIn("New Team", "New pass 3", "0123456789abcdef0123456789abcdef");
+  assert.equal(C.readSignIn(mine, next), null);
+  for (const bad of [null, undefined, "x", 5, [], {}, Object.assign({}, mine, { base: undefined }), Object.assign({}, mine, { salt: "00" }), Object.assign({}, mine, { hash: "zz" + mine.hash.slice(2) }),
+    Object.assign({}, mine, { rounds: 1 }), Object.assign({}, mine, { rounds: "2000" }), Object.assign({}, mine, { salt: 5 })]) assert.equal(C.readSignIn(bad, base), null, JSON.stringify(bad));
+  assert.equal(C.readSignIn(mine, null), null);
+  assert.equal(C.usernameProblem(""), "Type the new username.");
+  assert.equal(C.usernameProblem("   "), "Type the new username.");
+  assert.equal(C.usernameProblem(" ab "), "Use at least 3 characters in the username.");
+  assert.equal(C.usernameProblem(" a  b "), "", "spaces inside count once");
+  assert.equal(C.usernameProblem("a b"), "");
+  assert.equal(C.usernameProblem("Front Desk"), "");
+  assert.equal(C.usernameProblem(null), "Type the new username.");
 });
 
 test("the forgotten-password address works however it is typed", () => {

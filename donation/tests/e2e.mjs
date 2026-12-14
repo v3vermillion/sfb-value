@@ -20,6 +20,28 @@ const money = (c) => "$" + (c / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,
 const shots = process.argv[2];
 const SIZE = { width: 1366, height: 630 };          // a 1366 x 768 screen, less the browser's own bars
 const PASSWORD = "pantry-2026";
+// Every screen is behind the volunteers' sign-in. The real username and password are not in the repository (only their
+// salted hash is, core.js SIGN_IN), so the sign-in screen is driven with these, put in place of SIGN_IN on the page.
+const TEST_USER = "Test Volunteers", TEST_PW = "Test-pass 2026!";
+/**
+ * This window has signed in, as after "Sign in" (sessionStorage); a browser that blocks storage signs in on the screen.
+ * g: the number of sign-outs it signed in under, 0: the browsers given this never click "Sign out" (sections 0 and 0b,
+ * which do, start signed out). It does not read localStorage: read this early, Chromium can give the page an older copy.
+ */
+const SIGNED_IN = () => { try { sessionStorage.setItem("sfbdi.signedIn", JSON.stringify({ g: 0, t: Date.now() })); } catch (e) { /* storage blocked */ } };
+/**
+ * The same for a page whose clock is faked (page.clock): the faked clock is put in place after the scripts above run, and
+ * a page reloaded after the clock was moved on would find its sign-in minutes old. Its time is the page's own, read when
+ * the app first asks for it.
+ */
+const SIGNED_IN_FAKED_CLOCK = () => {
+  const get = Storage.prototype.getItem;
+  Storage.prototype.getItem = function (k) {
+    if (k === "sfbdi.signedIn" && this === window.sessionStorage) { Storage.prototype.getItem = get; return JSON.stringify({ g: 0, t: Date.now() }); }
+    return get.call(this, k);
+  };
+};
+const signedRecord = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("sfbdi.signedIn") || "null"));
 
 const problems = [];
 function watch(p) {
@@ -42,7 +64,7 @@ function removeOnClose(ctx, profile) {
     finally { try { rmSync(profile, { recursive: true, force: true }); profiles.delete(profile); } catch (e) { /* at the end of the run */ } }
   };
 }
-/** A browser with nothing saved in it, on the app's first screen. */
+/** A browser with nothing saved in it, signed in (unless opts.signedOut), on the app's first screen. */
 async function fresh(opts = {}) {
   const profile = newProfile();
   const launch = { viewport: opts.viewport || SIZE, acceptDownloads: true };
@@ -51,9 +73,13 @@ async function fresh(opts = {}) {
   const ctx = await engine.launchPersistentContext(profile, launch);
   removeOnClose(ctx, profile);
   open.push(ctx);
+  if (!opts.signedOut) await ctx.addInitScript(SIGNED_IN);
   const page = person(ctx.pages()[0] || (await ctx.newPage()));
   watch(page);
-  if (opts.clock) await page.clock.install();
+  if (opts.clock) {
+    await page.clock.install();
+    if (!opts.signedOut) await page.addInitScript(SIGNED_IN_FAKED_CLOCK);
+  }
   await page.goto(file.href);
   return { ctx, page };
 }
@@ -120,6 +146,14 @@ async function add(page, typed, qty) {
   await page.keyboard.type(String(qty));
   await page.keyboard.press("Enter");
 }
+/** The volunteers' sign-in, typed on its screen with the stand-in username and password (TEST_USER, TEST_PW). */
+const useTestSignIn = (page) => page.evaluate(([u, p]) => { window.SFBCore.SIGN_IN = window.SFBCore.makeSignIn(u, p, "0123456789abcdef0123456789abcdef"); }, [TEST_USER, TEST_PW]);
+async function volunteerSignIn(page, user = TEST_USER, password = TEST_PW) {
+  await useTestSignIn(page);
+  await page.fill("#si-user", user);
+  await page.fill("#si-pw", password);
+  await page.click("#signin-submit");
+}
 async function signIn(page, password = PASSWORD) {
   await page.click("#admin-btn");
   await page.fill("#pw", password);
@@ -160,6 +194,834 @@ const inWindow = (page, sel) => page.evaluate((s) => {
 }, sel);
 
 // =====================================================================================================================
+// 0. The volunteers' sign-in (docs/DECISIONS.md 2026-12-10, "the volunteers' sign-in")
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh({ signedOut: true });
+  await check("sign-in: the app opens on the sign-in screen and shows nothing else", async () => {
+    assert.equal(await visible(page, "#s-signin"), true);
+    for (const s of ["home", "donation", "finish", "login", "admin", "guide", "help"]) assert.equal(await visible(page, "#s-" + s), false, s + " is hidden");
+    assert.equal(await visible(page, "#home-btn"), false, "no Home link");
+    assert.equal(await focusId(page), "si-user", "the cursor is in the Username box");
+    assert.match(await text(page, "#signin-version"), /^Version 3\.[0-9a-f]{6}$/);
+    assert.deepEqual(await smallText(page), [], "no text under 20 px");
+    assert.equal(await sideways(page), 0);
+    await shot(page, "00-signin");
+  });
+  await check("sign-in: the file's own sign-in is a salted hash record (core.test.mjs checks it is written out, not computed)", async () => {
+    const rec = await page.evaluate(() => window.SFBCore.SIGN_IN);
+    assert.match(rec.salt, /^[0-9a-f]{32}$/);
+    assert.match(rec.hash, /^[0-9a-f]{64}$/);
+    assert.equal(rec.rounds, 2000);
+  });
+  await check("sign-in: empty boxes, a wrong password or a wrong username are refused, and nothing opens", async () => {
+    await page.click("#signin-submit");
+    assert.equal(await text(page, "#signin-error"), "Type the username and the password.");
+    assert.equal(await focusId(page), "si-user");
+    await useTestSignIn(page);
+    await page.fill("#si-user", TEST_USER);
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#signin-error"), "Type the username and the password.");
+    assert.equal(await focusId(page), "si-pw", "the empty box gets the cursor");
+    await page.keyboard.type(TEST_PW.toLowerCase());              // the password's capitals matter
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#signin-error"), "The username or password is incorrect. Try again.");
+    assert.equal(await page.inputValue("#si-pw"), "", "the password is typed again");
+    assert.equal(await page.inputValue("#si-user"), TEST_USER, "the username stays");
+    assert.equal(await focusId(page), "si-pw");
+    await page.fill("#si-user", "Test Volunteer");
+    await page.fill("#si-pw", TEST_PW);
+    await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#signin-error"), "The username or password is incorrect. Try again.");
+    assert.equal(await visible(page, "#s-signin"), true);
+    assert.equal(await visible(page, "#s-home"), false);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("sfbdi.signedIn")), null);
+  });
+  await check("sign-in: the right username (capitals and spaces do not matter) and password open the Home screen", async () => {
+    await page.fill("#si-user", "  test   VOLUNTEERS ");
+    await page.fill("#si-pw", TEST_PW);
+    await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#s-home"), true);
+    assert.equal(await visible(page, "#s-signin"), false);
+    assert.match(await text(page, "#setup-notice"), /Setup is not finished on this computer/);
+    const rec = await signedRecord(page);
+    assert.ok(rec && typeof rec.t === "number" && Math.abs(rec.t - (await page.evaluate(() => Date.now()))) < 5000 && rec.g === 0, JSON.stringify(rec));
+    const kept = await page.evaluate(() => JSON.stringify(Object.assign({}, localStorage, sessionStorage)));
+    assert.ok(!kept.includes(TEST_PW) && !kept.toLowerCase().includes("test volunteers"), "neither the username nor the password is kept");
+    assert.equal(await page.inputValue("#si-pw"), "", "the password box is emptied");
+  });
+  await check("sign-in: it lasts while the window is open (a reload); a new window asks again", async () => {
+    await page.click("#start-btn");
+    await add(page, "corn", 2);
+    await page.reload();
+    assert.equal(await visible(page, "#s-home"), true, "no sign-in after a reload");
+    assert.equal(await visible(page, "#resume-btn"), true);
+    const b = person(await ctx.newPage());
+    watch(b);
+    await b.goto(file.href);
+    assert.equal(await visible(b, "#s-signin"), true, "a new window asks for the sign-in");
+    assert.equal(await visible(b, "#s-home"), false);
+    await b.close();
+  });
+  await check("sign-in: a window the browser brings back after it was closed (its tabs reopened) asks again, as does one last seen minutes ago", async () => {
+    // Edge and Chrome keep a window's sessionStorage when they reopen the tabs of a closed browser; such a start is a
+    // "back_forward" one. A window left for long (a computer asleep) is the other case.
+    const b = person(await ctx.newPage());
+    watch(b);
+    await b.addInitScript(() => {
+      sessionStorage.setItem("sfbdi.signedIn", JSON.stringify({ g: 0, t: Date.now() }));
+      const real = performance.getEntriesByType.bind(performance);
+      performance.getEntriesByType = (t) => (t === "navigation" ? [{ type: "back_forward" }] : real(t));
+    });
+    await b.goto(file.href);
+    assert.equal(await visible(b, "#s-signin"), true, "brought back: the sign-in is asked");
+    assert.equal(await b.evaluate(() => sessionStorage.getItem("sfbdi.signedIn")), null);
+    await b.close();
+    const c = person(await ctx.newPage());
+    watch(c);
+    // set by the page, not by a script run as the page starts: in Chromium, storage written that early is now and then
+    // missing after the page's own sign-in and a reload (never so without such a script)
+    await c.goto(file.href);
+    await c.evaluate(() => sessionStorage.setItem("sfbdi.signedIn", JSON.stringify({ g: 0, t: Date.now() - 4 * 60 * 1000 })));
+    await c.reload();
+    assert.equal(await visible(c, "#s-signin"), true, "last seen 4 minutes ago: the sign-in is asked");
+    await volunteerSignIn(c);
+    assert.equal(await visible(c, "#s-home"), true);
+    await c.reload();
+    assert.equal(await visible(c, "#s-home"), true, "a reload right after keeps it");
+    await c.close();
+  });
+  await check("sign-in at 200%: the reason and the box the keyboard is in are in the window", async () => {
+    const b = person(await ctx.newPage());
+    watch(b);
+    await b.setViewportSize({ width: 683, height: 315 });
+    await b.goto(file.href);
+    await useTestSignIn(b);
+    const seen = async (what) => {
+      const r = await b.evaluate(() => ["signin-error", document.activeElement.id].map((id) => { const x = document.getElementById(id).getBoundingClientRect(); return [id, x.top, x.bottom]; }));
+      for (const [id, top, bottom] of r) assert.ok(top >= 0 && bottom <= 315 + 0.5, what + ": " + id + " at " + Math.round(top) + "-" + Math.round(bottom));
+    };
+    await b.keyboard.press("Enter");
+    assert.equal(await text(b, "#signin-error"), "Type the username and the password.");
+    await seen("empty boxes");
+    await b.fill("#si-user", TEST_USER); await b.fill("#si-pw", "wrong"); await b.keyboard.press("Enter");
+    assert.equal(await text(b, "#signin-error"), "The username or password is incorrect. Try again.");
+    assert.equal(await focusId(b), "si-pw");
+    await seen("a wrong pair");
+    await b.close();
+  });
+  await check("sign-out in one window signs out every window of the app; signing in again in one does not open the others", async () => {
+    const b = person(await ctx.newPage());
+    watch(b);
+    await b.goto(file.href);
+    await volunteerSignIn(b);
+    assert.equal(await visible(b, "#s-home"), true);
+    await b.click("#help-btn");
+    await page.click("#signout-btn");
+    await b.waitForSelector("#s-signin:not([hidden])");
+    assert.equal(await visible(b, "#s-help"), false, "the other window is back on the sign-in screen");
+    assert.equal(await b.evaluate(() => sessionStorage.getItem("sfbdi.signedIn")), null);
+    await b.reload();
+    assert.equal(await visible(b, "#s-signin"), true, "also after a reload");
+    await volunteerSignIn(page);
+    assert.equal(await visible(page, "#s-home"), true);
+    await b.bringToFront(); await b.waitForTimeout(300);
+    assert.equal(await visible(b, "#s-signin"), true, "signing in again in one window does not open the other");
+    await b.close();
+  });
+  await check("sign-out: back to the sign-in screen, also after a reload; the donation in progress is kept", async () => {
+    await page.click("#signout-btn");
+    assert.equal(await visible(page, "#s-signin"), true);
+    assert.equal(await visible(page, "#home-btn"), false);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("sfbdi.signedIn")), null);
+    assert.equal(await page.inputValue("#si-user"), "");
+    await page.reload();
+    assert.equal(await visible(page, "#s-signin"), true, "and after a reload");
+    await volunteerSignIn(page);
+    assert.equal(await visible(page, "#resume-btn"), true);
+    await page.click("#resume-btn");
+    assert.deepEqual(await lines(page), ["Corn - 15 oz can x2"]);
+  });
+  await check("sign-in: #reset-password in the address waits for the sign-in, then asks", async () => {
+    await page.click("#home-btn");
+    await signIn(page);                                            // the administrator password is chosen
+    await page.click("#home-btn");
+    await page.click("#signout-btn");
+    await page.goto(file.href + "#reset-password");
+    await page.waitForTimeout(300);
+    assert.equal(await visible(page, "#s-signin"), true);
+    assert.equal(await page.locator("#ask[open]").count(), 0, "no question before the sign-in");
+    await volunteerSignIn(page);
+    await page.waitForSelector("#ask[open]");
+    assert.equal(await text(page, "#ask-title"), "Clear the administrator password?");
+    await no(page);
+    assert.equal(await visible(page, "#s-home"), true);
+    assert.ok(await stored(page, "sfbdi.auth.v1"), "the password is kept");
+  });
+  await check("sign-in: a change made in another window does not open anything here", async () => {
+    await page.click("#signout-btn");
+    const b = person(await ctx.newPage());
+    watch(b);
+    await b.goto(file.href);
+    await volunteerSignIn(b);
+    await b.click("#resume-btn");
+    await add(b, "tuna 5", 1);
+    await b.click("#finish-btn");
+    await b.close();
+    await page.bringToFront();
+    await page.waitForTimeout(500);
+    assert.equal(await visible(page, "#s-signin"), true);
+    for (const s of ["home", "donation", "finish"]) assert.equal(await visible(page, "#s-" + s), false, s + " stays hidden");
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
+// 0b. The volunteers' sign-in changed by an administrator, and the administrators' way in when it is forgotten
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh({ signedOut: true });
+  const NEW_USER = "Front Desk", NEW_PW = "Desk-pass 1";
+  /** The screen's own sign-in, typed: the username and password given (the file's own is the stand-in, TEST_USER). */
+  const typeSignIn = async (p, user, password) => { await useTestSignIn(p); await p.fill("#si-user", user); await p.fill("#si-pw", password); await p.keyboard.press("Enter"); };
+  const change = async (adminPw, user, pw, again = pw) => {
+    await page.fill("#v-admin", adminPw); await page.fill("#v-user", user); await page.fill("#v-new", pw); await page.fill("#v-new2", again);
+    await page.click("#vsi-form button[type=submit]");
+  };
+  const under = (id) => page.evaluate((b) => document.getElementById(b).nextElementSibling && document.getElementById(b).nextElementSibling.id, id);
+  await check("sign-in screen: the boxes and the button only; no way in for administrators before an administrator password is set", async () => {
+    assert.equal(await page.locator("#s-signin .lead").count(), 0, "no line above the boxes");
+    assert.equal(await visible(page, "#signin-admin"), false);
+    await page.evaluate(() => document.getElementById("signin-admin").click());   // even pressed by a script: the screen that chooses a password is never shown
+    assert.equal(await visible(page, "#s-signin"), true);
+    assert.equal(await visible(page, "#s-login"), false);
+  });
+  await check("choosing the administrator password: “Save password” stands clear of the box above it and stays put when a reason appears; the reason goes when a box is typed in", async () => {
+    await typeSignIn(page, TEST_USER, TEST_PW);
+    await page.click("#admin-btn");
+    const at = () => page.evaluate(() => { const b = document.getElementById("login-submit").getBoundingClientRect(), p = document.getElementById("pw2").getBoundingClientRect(); return { gap: Math.round(b.top - p.bottom), top: Math.round(b.top + scrollY) }; });
+    const was = await at();
+    assert.ok(was.gap >= 24, "the button is " + was.gap + " px under the box");
+    for (const [a, b, said] of [["abc", "abc", "Use at least 4 characters."], ["pantry-1", "pantry-2", "The passwords do not match. Type both again."]]) {
+      await page.fill("#pw", a); await page.fill("#pw2", b); await page.keyboard.press("Enter");
+      assert.equal(await text(page, "#login-error"), said);
+      assert.equal((await at()).top, was.top, "“" + said + "”: the button did not move");
+      await page.keyboard.type("p");
+      assert.equal(await text(page, "#login-error"), "", "typing again takes the reason away");
+    }
+    await page.fill("#pw", PASSWORD); await page.fill("#pw2", PASSWORD); await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#s-admin"), true);
+  });
+  await check("“Add an item” and “Change”: a red reason stays while its box is still wrong and goes as soon as it is right", async () => {
+    await page.click("#item-add");
+    await page.fill("#e-price", "abc");
+    await page.click("#edit button[type=submit]");
+    assert.equal(await text(page, "#e-name-error"), "Type a description.");
+    assert.equal(await text(page, "#e-price-error"), "Type the price as a number, for example 1.25.");
+    await page.fill("#e-price", "1.2x");
+    assert.equal(await text(page, "#e-price-error"), "Type the price as a number, for example 1.25.", "still not a price");
+    await page.fill("#e-store", "Aldi");
+    assert.equal(await text(page, "#e-price-error"), "Type the price as a number, for example 1.25.", "another box changes nothing");
+    await page.fill("#e-price", "1.25");
+    assert.equal(await text(page, "#e-price-error"), "", "the price is right");
+    assert.equal(await text(page, "#e-name-error"), "Type a description.", "the description is still missing");
+    await page.fill("#e-name", "bread");
+    assert.equal(await text(page, "#e-name-error"), "Another item already has this description.", "typed, but another item's: what is wrong now");
+    await page.fill("#e-name", "Test soup");
+    assert.equal(await text(page, "#e-name-error"), "", "the description is right");
+    await page.fill("#e-name", "bread");
+    assert.equal(await text(page, "#e-name-error"), "", "no reason before “Save” for a box that showed none");
+    await page.click("#edit-cancel");
+    if (await page.locator("#ask[open]").count()) await page.click("#ask-yes");
+    await page.fill("#admin-q", "bread");
+    await page.click("#admin-table [data-act=edit]");
+    await page.fill("#e-price", "");
+    await page.click("#edit button[type=submit]");
+    assert.equal(await text(page, "#e-price-error"), "Type the price as a number, for example 1.25.");
+    await page.fill("#e-price", "1.48");
+    assert.equal(await text(page, "#e-price-error"), "", "the same in “Change”");
+    await page.click("#edit-cancel");
+    await page.fill("#admin-q", "");
+    if (await page.locator("#ask[open]").count()) await page.click("#ask-yes");
+    assert.equal(await page.locator("#edit[open]").count(), 0);
+  });
+  await check("“Change volunteers’ sign-in”: refused without the administrator password, for a short username, a short or mismatched password, or the administrator password; each reason under its box, gone once it is typed in", async () => {
+    await page.click("#signin-change");
+    assert.equal(await page.locator("#vsi[open]").count(), 1);
+    assert.equal(await focusId(page), "v-admin");
+    await change("wrong", NEW_USER, NEW_PW);
+    assert.equal(await text(page, "#vsi-error"), "The administrator password is incorrect.");
+    assert.equal(await under("v-admin"), "vsi-error");
+    assert.equal(await focusId(page), "v-admin");
+    await page.keyboard.type("x");
+    assert.equal(await text(page, "#vsi-error"), "", "typing again takes the reason away");
+    await change(PASSWORD, " ab ", NEW_PW);
+    assert.equal(await text(page, "#vsi-error"), "Use at least 3 characters in the username.");
+    assert.equal(await under("v-user"), "vsi-error");
+    await change(PASSWORD, NEW_USER, "abc");
+    assert.equal(await text(page, "#vsi-error"), "Use at least 4 characters.");
+    assert.equal(await under("v-new"), "vsi-error");
+    assert.equal(await page.inputValue("#v-new"), "", "both new passwords are typed again");
+    await change(PASSWORD, NEW_USER, NEW_PW, NEW_PW + "x");
+    assert.equal(await text(page, "#vsi-error"), "The passwords do not match. Type both again.");
+    await change(PASSWORD, NEW_USER, PASSWORD);
+    assert.equal(await text(page, "#vsi-error"), "This is the administrator password. Choose a different password for the volunteers.");
+    assert.equal(await stored(page, "sfbdi.signin.v1"), null, "nothing was kept");
+    await page.click("#vsi-cancel");
+    assert.equal(await page.locator("#vsi[open]").count(), 0);
+  });
+  await check("“Change volunteers’ sign-in” works: the new username and password open the app, the earlier ones do not, in this window, a new window and after a reload; only a hash is kept", async () => {
+    await page.click("#signin-change");
+    await change(PASSWORD, NEW_USER, NEW_PW);
+    assert.equal(await page.locator("#vsi[open]").count(), 0);
+    assert.equal(await text(page, "#admin-status"), "The volunteers’ username and password were changed. From now on, everyone signs in with the new ones in this browser, which keeps them with the price list.");
+    assert.match(await text(page, "#admin-info"), / · volunteers’ sign-in changed today at \d{1,2}:\d{2}\s[AP]M$/);
+    const rec = await stored(page, "sfbdi.signin.v1");
+    assert.deepEqual(Object.keys(rec).sort(), ["base", "hash", "rounds", "salt", "set"]);
+    const kept = await page.evaluate(() => JSON.stringify(Object.assign({}, localStorage)));
+    assert.ok(!kept.includes(NEW_PW) && !kept.toLowerCase().includes("front desk"), "neither the username nor the password is kept");
+    await page.click("#home-btn");
+    if (await page.locator("#ask[open]").count()) await page.click("#ask-no");
+    assert.equal(await visible(page, "#s-home"), true, "whoever changed it stays signed in");
+    await page.click("#signout-btn");
+    await typeSignIn(page, TEST_USER, TEST_PW);
+    assert.equal(await text(page, "#signin-error"), "The username or password is incorrect. Try again.", "the earlier sign-in no longer opens the app");
+    await typeSignIn(page, "  front   DESK ", NEW_PW);
+    assert.equal(await visible(page, "#s-home"), true, "the new one does (capitals and spaces in the username do not matter)");
+    await page.click("#signout-btn");
+    await typeSignIn(page, NEW_USER, NEW_PW.toLowerCase());
+    assert.equal(await text(page, "#signin-error"), "The username or password is incorrect. Try again.", "capitals in the password do");
+    const b = person(await ctx.newPage());
+    watch(b);
+    await b.goto(file.href);
+    assert.equal(await visible(b, "#s-signin"), true, "a new window asks");
+    await typeSignIn(b, TEST_USER, TEST_PW);
+    assert.equal(await visible(b, "#s-home"), false);
+    await typeSignIn(b, NEW_USER, NEW_PW);
+    assert.equal(await visible(b, "#s-home"), true);
+    await b.close();
+    await page.reload();
+    await typeSignIn(page, NEW_USER, NEW_PW);
+    assert.equal(await visible(page, "#s-home"), true, "after a reload");
+  });
+  await check("the new sign-in survives a lost copy in the browser's ordinary storage (the second copy brings it back)", async () => {
+    await page.click("#signout-btn");
+    await page.evaluate(() => { localStorage.removeItem("sfbdi.signin.v1"); localStorage.removeItem("sfbdi.at.sfbdi.signin.v1"); });
+    await page.reload();
+    await page.waitForFunction(() => localStorage.getItem("sfbdi.signin.v1") !== null);
+    await typeSignIn(page, TEST_USER, TEST_PW);
+    assert.equal(await visible(page, "#s-home"), false, "not the earlier one");
+    await typeSignIn(page, NEW_USER, NEW_PW);
+    assert.equal(await visible(page, "#s-home"), true);
+  });
+  await check("a new version of the file with another sign-in of its own: that one applies, not the one chosen for the earlier version", async () => {
+    await page.click("#signout-btn");
+    await page.evaluate(() => { window.SFBCore.SIGN_IN = window.SFBCore.makeSignIn("Next Team", "Next pass 4", "fedcba9876543210fedcba9876543210"); });
+    for (const [u, p] of [[NEW_USER, NEW_PW], [TEST_USER, TEST_PW]]) {
+      await page.fill("#si-user", u); await page.fill("#si-pw", p); await page.keyboard.press("Enter");
+      assert.equal(await visible(page, "#s-home"), false, u);
+    }
+    await page.fill("#si-user", "next team"); await page.fill("#si-pw", "Next pass 4"); await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#s-home"), true);
+    await page.click("#signout-btn");
+    await typeSignIn(page, NEW_USER, NEW_PW);                    // the stand-in again: the chosen one applies again
+    assert.equal(await visible(page, "#s-home"), true);
+    await page.click("#signout-btn");
+  });
+  await check("administrators who forgot the username or password: the administrator password opens the price list and signs in; the forgotten-password words do nothing there", async () => {
+    await useTestSignIn(page);
+    assert.equal(await visible(page, "#signin-admin"), true);
+    await page.click("#signin-admin");
+    assert.equal(await visible(page, "#s-login"), true);
+    assert.equal(await text(page, "#login-title"), "Administrator");
+    assert.match(await text(page, "#login-lead"), /^Type the administrator password\. The price list opens/);
+    assert.equal(await visible(page, "#pw2"), false);
+    assert.equal(await visible(page, "#login-forgot"), false);
+    assert.equal(await focusId(page), "pw");
+    await page.fill("#pw", "#reset-password"); await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#login-error"), "Sign in first to clear the password.");
+    assert.equal(await page.locator("#ask[open]").count(), 0);
+    assert.ok(await stored(page, "sfbdi.auth.v1"), "the password is kept");
+    await page.fill("#pw", "wrong"); await page.keyboard.press("Enter");
+    assert.equal(await text(page, "#login-error"), "That password is incorrect. Try again.");
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("sfbdi.signedIn")), null);
+    await page.click("#home-btn");
+    assert.equal(await visible(page, "#s-signin"), true, "Home leads back to the sign-in");
+    for (const s of ["home", "login", "admin"]) assert.equal(await visible(page, "#s-" + s), false, s);
+    await page.click("#signin-admin");
+    await page.fill("#pw", PASSWORD); await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#s-admin"), true);
+    assert.ok(await signedRecord(page), "signed in");
+    await page.click("#signin-change");
+    await change(PASSWORD, "Second Desk", "Second-pass 2");
+    assert.match(await text(page, "#admin-status"), /^The volunteers’ username and password were changed\./);
+    await page.click("#home-btn");
+    if (await page.locator("#ask[open]").count()) await page.click("#ask-no");
+    assert.equal(await visible(page, "#s-home"), true, "still signed in after leaving the price list");
+    await page.click("#signout-btn");
+    await typeSignIn(page, "second desk", "Second-pass 2");
+    assert.equal(await visible(page, "#s-home"), true);
+    await page.click("#signout-btn");
+  });
+  await check("the administrators' way in goes when the administrator password does (cleared in another window)", async () => {
+    await page.click("#signin-admin");
+    assert.equal(await visible(page, "#s-login"), true);
+    await page.evaluate(() => { localStorage.removeItem("sfbdi.auth.v1"); window.dispatchEvent(new Event("focus")); });
+    assert.equal(await visible(page, "#s-signin"), true);
+    assert.equal(await visible(page, "#signin-admin"), false);
+    assert.equal(await visible(page, "#pw2"), false, "the screen that chooses a password is not shown");
+  });
+  await check("a sign-in that could not be saved: the line and the warning say so, it works in this window, and the earlier one applies after a reload", async () => {
+    await typeSignIn(page, "Second Desk", "Second-pass 2");
+    await page.click("#admin-btn");
+    await page.fill("#pw", PASSWORD); await page.fill("#pw2", PASSWORD); await page.keyboard.press("Enter");     // a password again
+    await page.evaluate(() => {
+      const set = Storage.prototype.setItem;
+      window.putBack = () => { Storage.prototype.setItem = set; };
+      Storage.prototype.setItem = function (k, v) { if (k === "sfbdi.signin.v1") throw new Error("full"); return set.call(this, k, v); };
+    });
+    await page.click("#signin-change");
+    await change(PASSWORD, "Third Desk", "Third-pass 3");
+    assert.equal(await text(page, "#admin-status"), "The volunteers’ username and password were changed in this window only. This browser could not save them. After this window is closed, the earlier ones apply.");
+    assert.equal(await page.getAttribute("#admin-status", "class"), "error");
+    assert.equal(await text(page, "#warning"), "This browser could not save the volunteers’ new username and password. The earlier ones apply again when this window is closed.");
+    await page.click("#guide-btn");
+    assert.match(await text(page, "#guide-computer"), /Saving on this computer: not working for the volunteers’ new username and password\. The earlier ones apply again when this window is closed\. The price list and donations are saved\./);
+    await page.click("#guide-back");
+    await page.click("#home-btn");
+    if (await page.locator("#ask[open]").count()) await page.click("#ask-no");
+    await page.click("#signout-btn");
+    await typeSignIn(page, "Third Desk", "Third-pass 3");
+    assert.equal(await visible(page, "#s-home"), true, "in this window");
+    await page.click("#signout-btn");
+    await page.reload();
+    await typeSignIn(page, "Third Desk", "Third-pass 3");
+    assert.equal(await visible(page, "#s-home"), false, "not after the window is gone");
+    await typeSignIn(page, "Second Desk", "Second-pass 2");
+    assert.equal(await visible(page, "#s-home"), true);
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
+// 0c. The final pass before launch (docs/DECISIONS.md 2026-12-10, "the final pass"): the Price list's buttons, printing
+// once, the starting list asked about, the backup's place, persistent storage, and the sign-in on PC screens
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh();
+  const buttons = () => page.locator("#s-admin .row.wrap button").allInnerTexts();
+  await check("Price list: no “Make an Excel copy” and no “Lock and leave”; Home closes the price list, and it asks for the password again", async () => {
+    await signIn(page);
+    assert.deepEqual(await buttons(), ["Add an item", "Print the list", "Save a backup copy", "Load a backup copy", "Change password", "Change volunteers’ sign-in", "Instructions"]);
+    assert.equal(await page.locator("#list-csv, #admin-lock").count(), 0);
+    await page.click("#home-btn");
+    if (await page.locator("#ask[open]").count()) await page.click("#ask-no");
+    assert.equal(await visible(page, "#s-home"), true);
+    await page.click("#admin-btn");
+    assert.equal(await visible(page, "#s-login"), true, "locked: the password is asked for");
+    assert.equal(await visible(page, "#s-admin"), false);
+    await page.fill("#pw", PASSWORD);
+    await page.click("#login-submit");
+    assert.equal(await visible(page, "#s-admin"), true);
+  });
+  await check("the backup notice and the message after saving say to move the copy to Documents or OneDrive, after a batch of changes", async () => {
+    await page.fill("#admin-q", "bread");
+    await page.click("#admin-table [data-act=edit]");
+    await page.fill("#e-price", "1.49");
+    await page.click("#edit button[type=submit]");
+    await page.fill("#admin-q", "");
+    assert.equal(await text(page, "#admin-backup"), "The price list has changes that are not in a backup copy. When you finish your changes, save a backup copy. Then move it from the Downloads folder to Documents or OneDrive.");
+    assert.ok(!/\b(e-?mail|USB)\b/i.test(await page.evaluate(() => document.body.innerText + " " + document.getElementById("s-guide").textContent)), "email and USB are not suggested on the screen or in the instructions");
+    await download(page, () => page.click("#list-backup"));
+    assert.equal(await text(page, "#admin-status"), "Saved a backup copy in the Downloads folder. Now move it from the Downloads folder to Documents or OneDrive. A copy in OneDrive is kept even if this computer breaks.");
+    assert.equal(await visible(page, "#admin-backup"), false);
+  });
+  /** window.print as the browser's print window: it holds the page, and a click made meanwhile is handled after it closes. */
+  const printWindow = (id) => page.evaluate((b) => {
+    window.prints = 0;
+    window.print = () => {
+      window.prints++;
+      const late = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, clientX: 3, clientY: 3 });   // made while it is open
+      document.getElementById(b).click();                    // and one handled while it is open
+      setTimeout(() => document.getElementById(b).dispatchEvent(late), 0);
+      window.dispatchEvent(new Event("afterprint"));
+    };
+  }, id);
+  await check("Print the list and the instructions' print: one print window per click; a click made while it is open is not taken; the next click prints again", async () => {
+    await printWindow("list-print");
+    await page.click("#list-print");
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => window.prints), 1, "one print window");
+    await page.click("#list-print");
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => window.prints), 2, "a click after it closed prints again");
+    await page.click("#guide-btn");
+    await printWindow("guide-print");
+    await page.click("#guide-print");
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => window.prints), 1);
+    await page.click("#guide-back");
+    assert.equal(await visible(page, "#s-admin"), true);
+  });
+  await check("the printed list: a description with no space in it wraps, and every price stays in its own column", async () => {
+    await page.click("#item-add");
+    await page.fill("#e-name", "Soup/Beans/Corn/Peas/Carrots/Potatoes/Rice/Pasta/Oats");
+    await page.fill("#e-price", "9.99");
+    await page.click("#edit button[type=submit]");
+    await page.evaluate(() => { window.print = () => {}; });   // the printout stays made, as while the print window is open
+    await page.rest();
+    await page.click("#list-print");
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 739, height: 990 });     // a Letter page less 0.4 in margins, as the print window lays it out
+    await page.emulateMedia({ media: "print" });
+    const out = await page.evaluate(() => Array.from(document.querySelectorAll("#print-area .prow")).filter((r) => {
+      const row = r.getBoundingClientRect(), price = r.lastElementChild.getBoundingClientRect(), col = r.parentElement.getBoundingClientRect();
+      return price.right > row.right + 0.5 || price.left < row.left || row.right > col.right + 0.5 || price.width === 0;
+    }).map((r) => r.textContent));
+    await page.emulateMedia({ media: "screen" });
+    await page.setViewportSize(size);
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    assert.deepEqual(out, []);
+  });
+  await check("the instructions' print: “This computer” is as it is now, after another window saved a backup copy", async () => {
+    await page.click("#guide-btn");
+    assert.match(await text(page, "#guide-computer"), /Last backup copy: .*The list has changed since then\./);
+    const b = person(await ctx.newPage());
+    watch(b);
+    await b.goto(file.href);
+    await b.click("#admin-btn"); await b.fill("#pw", PASSWORD); await b.click("#login-submit");
+    await download(b, () => b.click("#list-backup"));
+    await b.close();
+    await page.bringToFront();
+    await page.evaluate(() => { window.printed = ""; window.print = () => { window.printed = document.getElementById("print-area").innerText; window.dispatchEvent(new Event("afterprint")); }; });
+    await page.click("#guide-print");
+    const printed = await page.evaluate(() => window.printed);
+    assert.match(printed, /Last backup copy: [^\n]*\d{4} at [^\n]*\.\n/, "a backup copy is there");
+    assert.ok(!/The list has changed since then/.test(printed), "and the list has not changed since");
+    await page.click("#guide-back");
+  });
+  await check("“Put back the starting list” asks first: No and Esc keep the list; Yes saves a backup copy, then puts it back", async () => {
+    const price = async () => { await page.fill("#admin-q", "bread"); const t = await page.locator("#admin-table tbody tr").first().innerText(); await page.fill("#admin-q", ""); return t; };
+    await page.fill("#admin-q", "bread");
+    await page.click("#admin-table [data-act=edit]");
+    await page.fill("#e-price", "1.99");
+    await page.click("#edit button[type=submit]");
+    assert.match(await price(), /\$1\.99/);
+    await page.click("#list-reset");
+    assert.equal(await text(page, "#ask-title"), "Put back the starting list?");
+    assert.match(await text(page, "#ask-text"), /Every change made since then will be removed\./);
+    await page.click("#ask-no");
+    assert.match(await price(), /\$1\.99/, "No keeps it");
+    await page.click("#list-reset");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#ask[open]").count(), 0);
+    assert.match(await price(), /\$1\.99/, "Esc keeps it");
+    const d = await download(page, async () => { await page.click("#list-reset"); await yes(page); });
+    assert.equal(JSON.parse(readFileSync(d.path, "utf8")).items.find((x) => x.name === "Bread").cents, 199, "the copy saved first holds the list it replaced");
+    assert.match(await price(), /\$1\.48/, "the starting price is back");
+  });
+  await ctx.close();
+}
+await check("persistent storage: asked for once the administrator password is chosen, and when the price list is opened while it is not kept; once per window", async () => {
+  const { ctx, page } = await fresh();
+  await ctx.addInitScript(() => {
+    window.persistCalls = 0;
+    StorageManager.prototype.persisted = () => Promise.resolve(window.name === "kept");     // window.name: kept over a reload of this tab
+    StorageManager.prototype.persist = () => { window.persistCalls++; return Promise.resolve(false); };
+  });
+  await page.reload();
+  const calls = async () => { await page.waitForTimeout(300); return page.evaluate(() => window.persistCalls); };
+  await signIn(page);                                          // the administrator password chosen
+  assert.equal(await calls(), 1);
+  await page.click("#home-btn");
+  if (await page.locator("#ask[open]").count()) await page.click("#ask-no");
+  await signIn(page);
+  assert.equal(await calls(), 1, "once per window");
+  await page.reload();
+  await signIn(page);
+  assert.equal(await calls(), 1, "opened again in a new window, while it is not kept: asked again");
+  await page.evaluate(() => { window.name = "kept"; });
+  await page.reload();
+  await signIn(page);
+  assert.equal(await calls(), 0, "already kept: not asked");
+  await ctx.close();
+});
+{
+  // Found by the check of each button (docs/DECISIONS.md 2026-12-10, "the final pass")
+  const { ctx, page } = await fresh({ signedOut: true });
+  const VOL = "Choose a password the volunteers do not use.";
+  await check("the volunteers’ password is refused as the administrator password: when it is chosen, and by “Change password”, also after a reload and after the volunteers’ sign-in is changed", async () => {
+    await volunteerSignIn(page);
+    assert.equal(await visible(page, "#s-home"), true);
+    await page.click("#admin-btn");
+    const top = async () => (await page.locator("#login-submit").boundingBox()).y;
+    const before = await top();
+    await page.fill("#pw", TEST_PW); await page.fill("#pw2", TEST_PW);
+    await page.click("#login-submit");
+    assert.equal(await text(page, "#login-error"), VOL);
+    assert.equal(await top(), before, "“Save password” does not move: the reason is one line");
+    await page.fill("#pw", "reset password"); await page.fill("#pw2", "reset password");
+    await page.click("#login-submit");
+    assert.equal(await text(page, "#login-error"), "Those words clear a forgotten password. Choose others.");
+    assert.equal(await top(), before, "nor for the forgotten-password words");
+    assert.equal(await stored(page, "sfbdi.auth.v1"), null, "nothing was kept");
+    await page.fill("#pw", PASSWORD);
+    assert.equal(await text(page, "#login-error"), "", "typing takes the reason away");
+    await page.fill("#pw2", PASSWORD);
+    await page.click("#login-submit");
+    assert.equal(await visible(page, "#s-admin"), true);
+    const changePw = async (pw) => {
+      await page.click("#pw-change");
+      await page.fill("#p-old", PASSWORD); await page.fill("#p-new", pw); await page.fill("#p-new2", pw);
+      await page.click("#pwd-form button[type=submit]");
+    };
+    assert.equal(await text(page, "#p-hint"), "Use at least 4 characters. Do not use the volunteers’ password.");
+    await changePw(TEST_PW);
+    assert.equal(await text(page, "#pwd-error"), VOL);
+    await page.click("#pwd-cancel");
+    await page.reload();                                        // still signed in, as the same username
+    await useTestSignIn(page);                                  // the stand-in for the file's own sign-in, put in place again
+    await signIn(page);
+    await changePw(TEST_PW);
+    assert.equal(await text(page, "#pwd-error"), VOL, "after a reload");
+    await page.click("#pwd-cancel");
+    await page.click("#signin-change");
+    await page.fill("#v-admin", PASSWORD); await page.fill("#v-user", "Front Desk"); await page.fill("#v-new", "Desk-pass 1"); await page.fill("#v-new2", "Desk-pass 1");
+    await page.click("#vsi-form button[type=submit]");
+    assert.equal(await text(page, "#admin-status"), "The volunteers’ username and password were changed. From now on, everyone signs in with the new ones in this browser, which keeps them with the price list.");
+    await changePw("Desk-pass 1");
+    assert.equal(await text(page, "#pwd-error"), VOL, "the new volunteers’ password");
+    await page.click("#pwd-cancel");
+    await changePw("Another-pass 3");
+    assert.equal(await text(page, "#admin-status"), "The password was changed.", "any other password is taken");
+  });
+  await check("“Change volunteers’ sign-in” signs out the app’s other windows (they ask for the new ones); the window that changed it stays signed in", async () => {
+    const b = person(await ctx.newPage()); watch(b);
+    await b.goto(file.href);
+    await volunteerSignIn(b, "Front Desk", "Desk-pass 1");     // the pair chosen above
+    assert.equal(await visible(b, "#s-home"), true);
+    await page.bringToFront();
+    await page.click("#signin-change");
+    await page.fill("#v-admin", "Another-pass 3"); await page.fill("#v-user", "Back Room"); await page.fill("#v-new", "Room-pass 9"); await page.fill("#v-new2", "Room-pass 9");
+    await page.click("#vsi-form button[type=submit]");
+    assert.match(await text(page, "#admin-status"), /^The volunteers’ username and password were changed\./);
+    await b.bringToFront();
+    await b.waitForFunction(() => !!document.getElementById("s-signin").offsetParent);
+    assert.equal(await visible(b, "#s-signin"), true, "the other window asks");
+    await page.bringToFront();
+    await page.waitForTimeout(300);
+    assert.equal(await visible(page, "#s-admin"), true, "this one stays signed in, its price list open");
+    await b.fill("#si-user", "Back Room"); await b.fill("#si-pw", "Room-pass 9"); await b.click("#signin-submit");
+    assert.equal(await visible(b, "#s-home"), true);
+    await b.click("#admin-btn"); await b.fill("#pw", "Another-pass 3"); await b.click("#login-submit");
+    await b.click("#pw-change");
+    await b.fill("#p-old", "Another-pass 3"); await b.fill("#p-new", "Room-pass 9"); await b.fill("#p-new2", "Room-pass 9");
+    await b.click("#pwd-form button[type=submit]");
+    assert.equal(await text(b, "#pwd-error"), VOL, "the new volunteers’ password, refused there too");
+    await b.click("#pwd-cancel");
+    await b.close();
+  });
+  await check("Load a backup copy: a description changed only in its capitals is said to be that, not a different store or other names", async () => {
+    const copy = await download(page, () => page.click("#list-backup"));
+    await page.fill("#admin-q", "applesauce 24");
+    await page.click("#admin-table [data-act=edit]");
+    await page.fill("#e-name", "Applesauce 24 Oz");
+    await page.click("#edit button[type=submit]");
+    await page.fill("#admin-q", "");
+    await loadBackup(page, { name: copy.name, buffer: readFileSync(copy.path) });
+    assert.match(await text(page, "#ask-text"), /Differences: 1 item whose description differs only in capitals\./);
+    await no(page);
+  });
+  await ctx.close();
+}
+await check("the password cleared during the wait after five incorrect ones: the next person chooses one with no wait, and a reason goes when a box is typed in", async () => {
+  const { ctx, page } = await fresh();
+  await signIn(page);
+  await page.click("#home-btn");
+  if (await page.locator("#ask[open]").count()) await page.click("#ask-no");
+  await page.click("#admin-btn");
+  for (let i = 0; i < 5; i++) { await page.fill("#pw", "wrong " + i); await page.keyboard.press("Enter"); }
+  assert.match(await text(page, "#login-error"), /Try again in \d+ seconds?\./);
+  await page.fill("#pw", "#reset-password"); await page.keyboard.press("Enter");
+  await yes(page);
+  assert.equal(await visible(page, "#s-home"), true);
+  await page.click("#admin-btn");
+  assert.equal(await text(page, "#login-title"), "Choose the administrator password");
+  await page.waitForTimeout(1200);
+  assert.equal(await text(page, "#login-error"), "", "no countdown");
+  await page.fill("#pw", "abc"); await page.fill("#pw2", "abc"); await page.keyboard.press("Enter");
+  assert.equal(await text(page, "#login-error"), "Use at least 4 characters.");
+  await page.keyboard.type("d");
+  assert.equal(await text(page, "#login-error"), "", "typing takes the reason away");
+  assert.equal(await visible(page, "#pw-hint"), true, "and the rule is back");
+  await page.fill("#pw", PASSWORD); await page.fill("#pw2", PASSWORD); await page.keyboard.press("Enter");
+  assert.equal(await visible(page, "#s-admin"), true);
+  await ctx.close();
+});
+await check("the wait after five incorrect passwords belongs to that password: cleared and chosen again in another window, it ends in this one, which then announces its reasons again", async () => {
+  const { ctx, page } = await fresh();
+  await signIn(page);
+  await page.click("#home-btn");
+  if (await page.locator("#ask[open]").count()) await page.click("#ask-no");
+  const b = person(await ctx.newPage()); watch(b);
+  await b.goto(file.href);
+  await page.bringToFront();
+  await page.click("#admin-btn");
+  for (let i = 0; i < 5; i++) { await page.fill("#pw", "wrong " + i); await page.keyboard.press("Enter"); }
+  await page.waitForTimeout(1200);
+  assert.equal(await page.getAttribute("#login-error", "aria-live"), "off", "the countdown is not read aloud every second");
+  await b.bringToFront();
+  await b.click("#admin-btn");
+  await b.fill("#pw", "#reset-password"); await b.keyboard.press("Enter");
+  await yes(b);
+  await page.bringToFront();
+  await page.waitForFunction(() => document.getElementById("login-title").textContent === "Choose the administrator password");
+  assert.equal(await page.getAttribute("#login-error", "aria-live"), null, "the wait ended: its reasons are read aloud again");
+  await page.fill("#pw", "fresh-pass 5"); await page.fill("#pw2", "fresh-pass 5"); await page.keyboard.press("Enter");
+  assert.equal(await visible(page, "#s-admin"), true);
+  await page.click("#home-btn");
+  if (await page.locator("#ask[open]").count()) await page.click("#ask-no");
+  await page.click("#admin-btn");
+  for (let i = 0; i < 5; i++) { await page.fill("#pw", "wrong " + i); await page.keyboard.press("Enter"); }
+  assert.match(await text(page, "#login-error"), /Try again in \d+ seconds?\./);
+  await page.click("#home-btn");                               // this window waits on Home ...
+  await b.bringToFront();
+  await b.click("#admin-btn");                                 // ... while the other one clears the password and chooses another
+  await b.fill("#pw", "#reset-password"); await b.keyboard.press("Enter");
+  await yes(b);
+  await b.click("#admin-btn");
+  await b.fill("#pw", "third-pass 7"); await b.fill("#pw2", "third-pass 7"); await b.keyboard.press("Enter");
+  assert.equal(await visible(b, "#s-admin"), true);
+  await page.bringToFront();
+  await page.click("#admin-btn");
+  assert.equal(await text(page, "#login-error"), "", "no countdown left from the earlier password");
+  await page.fill("#pw", "third-pass 7"); await page.keyboard.press("Enter");
+  assert.equal(await visible(page, "#s-admin"), true, "the new password opens it at once");
+  await ctx.close();
+});
+await check("choosing the password at 200%: after a refusal the box the keyboard is in, and the reason, are in the window", async () => {
+  const { ctx, page } = await fresh({ viewport: { width: 683, height: 315 } });
+  await page.click("#admin-btn");
+  for (const [a, b] of [["abc", "abc"], ["pantry-1", "pantry-2"]]) {
+    await page.fill("#pw", a); await page.fill("#pw2", b); await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    assert.equal(await focusId(page), "pw");
+    for (const sel of ["label[for=pw]", "#pw", "#login-error"]) {
+      const r = await page.locator(sel).boundingBox();
+      assert.ok(r.y >= -1 && r.y + r.height <= 315 + 1, a + ": " + sel + " at " + r.y + ".." + (r.y + r.height));
+    }
+  }
+  await ctx.close();
+});
+await check("an unattended price list: the first use after the 10 minutes locks it (before the check every 15 seconds has run)", async () => {
+  const { ctx, page } = await fresh({ clock: true });
+  await signIn(page);
+  await page.clock.setSystemTime(await page.evaluate(() => Date.now()) + 30 * 60 * 1000);     // the clock moves on, no timer runs
+  const box = await page.locator("#item-add").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);   // the pointer moves to the button, then clicks there
+  await page.mouse.down(); await page.mouse.up();
+  assert.equal(await visible(page, "#s-home"), true, "locked, not counted as use");
+  assert.equal(await page.locator("#edit[open]").count(), 0, "and the click opens nothing");
+  assert.equal(await text(page, "#home-note"), "The price list was locked after 10 minutes without use.");
+  await ctx.close();
+});
+await check("Home locks the price list in every window: a second window with it open closes it and says what was not saved", async () => {
+  const { ctx, page } = await fresh();
+  await signIn(page);                                          // window A chooses the password
+  const b = person(await ctx.newPage()); watch(b);
+  await b.goto(file.href);
+  await signIn(b);                                             // window B opens the price list too
+  await b.fill("#admin-q", "applesauce 48");
+  await b.click("#admin-table [data-act=edit]");
+  await b.fill("#e-price", "0.01");                            // typed, not saved
+  await page.bringToFront();
+  await page.click("#home-btn");
+  if (await page.locator("#ask[open]").count()) await page.click("#ask-no");
+  assert.equal(await visible(page, "#s-home"), true);
+  await b.bringToFront();
+  await b.waitForFunction(() => !document.getElementById("s-admin").offsetParent);
+  assert.equal(await visible(b, "#s-home"), true, "B is locked too");
+  assert.equal(await b.locator("#edit[open]").count(), 0);
+  assert.equal(await text(b, "#home-note"), "The price list was locked by “Home” in another window. The change to “Applesauce 48 oz” was not saved.");
+  assert.notEqual((await stored(b, "sfbdi.list.v1")).items.find((x) => x.name === "Applesauce 48 oz").cents, 1, "nothing was saved");
+  await b.click("#admin-btn");
+  assert.equal(await visible(b, "#s-login"), true, "the password is asked for again");
+  await b.fill("#pw", PASSWORD); await b.click("#login-submit");
+  assert.equal(await visible(b, "#s-admin"), true);
+  await page.bringToFront();
+  await b.bringToFront();
+  await b.waitForTimeout(300);
+  assert.equal(await visible(b, "#s-admin"), true, "opened again after that Home, it stays open");
+  await ctx.close();
+});
+await check("a window the browser brings back from its back/forward cache asks for the sign-in; a donation in progress is kept", async () => {
+  const { ctx, page } = await fresh({ signedOut: true });
+  await volunteerSignIn(page);
+  await page.click("#start-btn");
+  await add(page, "corn", 2);
+  await Promise.all([page.waitForEvent("load"), page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })))]);
+  assert.equal(await visible(page, "#s-signin"), true);
+  assert.equal((await stored(page, "sfbdi.donation.v2")).lines.length, 1, "the donation is kept");
+  await volunteerSignIn(page);
+  assert.equal(await visible(page, "#s-home"), true);
+  await ctx.close();
+});
+await check("“Change volunteers’ sign-in” at 100% to 300%: the box the keyboard is in, and a refusal's reason, are never under the buttons", async () => {
+  const { ctx, page } = await fresh();
+  await signIn(page);
+  const inForm = (id) => page.evaluate((id) => {
+    const dr = document.getElementById("vsi").getBoundingClientRect(), r = document.getElementById(id).getBoundingClientRect();
+    const f = document.querySelector("#vsi .foot"), fr = f.getBoundingClientRect();
+    const bottom = Math.min(dr.bottom, innerHeight, getComputedStyle(f).position === "sticky" ? fr.top : Infinity);
+    return r.height > 0 && r.top >= Math.max(dr.top, 0) - 0.5 && r.bottom <= bottom + 4 ? true : JSON.stringify({ top: r.top, bottom: r.bottom, area: [dr.top, bottom] });
+  }, id);
+  for (const [w, h] of [[1366, 630], [1093, 504], [911, 420], [781, 360], [683, 315], [455, 210]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(100);
+    await page.click("#signin-change");
+    await page.waitForSelector("#vsi[open]");
+    await page.waitForTimeout(200);
+    assert.equal(await inForm("v-admin"), true, w + " x " + h + ", opened: v-admin");
+    for (const id of ["v-user", "v-new", "v-new2"]) { await page.keyboard.press("Tab"); await page.waitForTimeout(200); assert.equal(await focusId(page), id); assert.equal(await inForm(id), true, w + " x " + h + ": " + id); }
+    await page.fill("#v-admin", "wrong"); await page.fill("#v-user", "Some Desk"); await page.fill("#v-new", "Some pass 1"); await page.fill("#v-new2", "Some pass 1");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    assert.equal(await text(page, "#vsi-error"), "The administrator password is incorrect.");
+    for (const id of ["vsi-error", "v-admin"]) assert.equal(await inForm(id), true, w + " x " + h + ", refused: " + id);
+    await page.click("#vsi-cancel");
+  }
+  await ctx.close();
+});
+for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"], [1536, 730, "1536 x 864 (a laptop at 125%)"], [1920, 947, "1920 x 1080"]]) {
+  await check("a PC screen, " + what + ": the sign-in, Home, the Price list's buttons and “Change volunteers’ sign-in” fit, and the change works", async () => {
+    const { ctx, page } = await fresh({ signedOut: true, viewport: { width: w, height: h } });
+    assert.equal(await sideways(page), 0);
+    for (const id of ["#si-user", "#si-pw", "#signin-submit"]) assert.equal(await inWindow(page, id), true, id);
+    await volunteerSignIn(page);
+    assert.equal(await visible(page, "#s-home"), true);
+    await signIn(page);
+    assert.equal(await sideways(page), 0);
+    for (const id of ["item-add", "list-print", "list-backup", "list-restore", "pw-change", "signin-change", "guide-btn"]) assert.equal(await inWindow(page, "#" + id), true, id + " in the window without scrolling");
+    await page.click("#signin-change");
+    for (const id of ["#v-admin", "#v-user", "#v-new", "#v-new2", "#vsi-form button[type=submit]"]) {
+      await page.locator(id).scrollIntoViewIfNeeded();
+      assert.equal(await inWindow(page, id), true, id);
+    }
+    await page.fill("#v-admin", PASSWORD); await page.fill("#v-user", "Desk " + w); await page.fill("#v-new", "Long pass " + w); await page.fill("#v-new2", "Long pass " + w);
+    await page.click("#vsi-form button[type=submit]");
+    assert.match(await text(page, "#admin-status"), /^The volunteers’ username and password were changed\./);
+    await page.click("#home-btn");
+    if (await page.locator("#ask[open]").count()) await page.click("#ask-no");
+    await page.click("#signout-btn");
+    await page.fill("#si-user", TEST_USER); await page.fill("#si-pw", TEST_PW); await page.click("#signin-submit");
+    assert.equal(await visible(page, "#s-home"), false, "the earlier pair is refused");
+    await page.fill("#si-user", "desk " + w); await page.fill("#si-pw", "Long pass " + w); await page.click("#signin-submit");
+    assert.equal(await visible(page, "#s-home"), true, "the new pair signs in");
+    await ctx.close();
+  });
+}
+
+// =====================================================================================================================
 // 1. The specification, start to finish
 // =====================================================================================================================
 {
@@ -168,7 +1030,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(await page.locator("#no-start").count(), 0);
     assert.equal(await visible(page, "#warning"), false);
     assert.match(await text(page, "#home-list-info"), /^Price list: 120 items · last changed November 1, 2026$/);
-    assert.match(await text(page, "#home-version"), /^Version 2\.[0-9a-f]{6}$/);
+    assert.match(await text(page, "#home-version"), /^Version 3\.[0-9a-f]{6}$/);
     assert.match(await text(page, "#setup-notice"), /Setup is not finished on this computer.*starting list dated November 1, 2026/);
     assert.equal(await focusId(page), "", "nothing has the focus: a stray Enter does nothing");
     await shot(page, "01-home");
@@ -879,7 +1741,8 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   await check("choosing the password: the first-time warning, the two entries must agree, then the list opens", async () => {
     await page.click("#admin-btn");
     assert.equal(await text(page, "#login-title"), "Choose the administrator password");
-    assert.match(await text(page, "#login-first"), /^This is the first-time setup screen\. If the food bank already uses the app on this computer, the saved price list and password are missing\. Stop and tell an administrator\./);
+    assert.equal(await text(page, "#login-lead"), "The price list can only be changed with this password. Choose one now and keep it somewhere safe. If the food bank already used the app on this computer, its saved price list is missing: choose a password, then click “Load a backup copy” to get it back.");
+    assert.equal(await page.locator("#s-login .notice").count(), 0, "no yellow box: the Home screen already says that setup is not finished");
     assert.equal(await text(page, "#pw-hint"), "Use at least 4 characters.", "the one rule is on the screen before it is broken");
     await page.fill("#pw", PASSWORD); await page.fill("#pw2", PASSWORD + "x");
     await page.click("#login-submit");
@@ -999,19 +1862,9 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(data.items.length, 121);
     assert.equal(data.nextId, 123);
     assert.deepEqual(Object.keys(data.items[0]), ["id", "name", "cents", "store", "also"]);
-    assert.match(await text(page, "#admin-status"), /^Saved a backup copy in the Downloads folder\. Now email the file to yourself or copy it to a USB drive/);
+    assert.match(await text(page, "#admin-status"), /^Saved a backup copy in the Downloads folder\. Now move it from the Downloads folder to Documents or OneDrive\./);
     assert.equal(await visible(page, "#admin-backup"), false);
     assert.match(await text(page, "#admin-info"), /last backup copy: today at /);
-  });
-  await check("Make an Excel copy: a spreadsheet file Excel reads, with the four columns", async () => {
-    const csv = await download(page, () => page.click("#list-csv"));
-    assert.match(csv.name, /^SEFB-price-list-\d{4}-\d{2}-\d{2}\.csv$/);
-    const bytes = readFileSync(csv.path);
-    assert.deepEqual([bytes[0], bytes[1], bytes[2]], [0xef, 0xbb, 0xbf], "the mark Excel needs to read accents");
-    const body = bytes.toString("utf8").slice(1).split("\r\n");
-    assert.equal(body[0], "Description,Price,Store,Other names");
-    assert.equal(body.length, 123);
-    assert.match(await text(page, "#admin-status"), /cannot be loaded as a backup copy/);
   });
   await check("leaving with changes not backed up is asked about, and Yes (the default) saves the copy", async () => {
     await page.fill("#admin-q", "yak");
@@ -1019,12 +1872,12 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await page.fill("#e-price", "5");
     await page.click("#edit button[type=submit]");
     assert.equal(await visible(page, "#admin-backup"), true);
-    await page.click("#admin-lock");
+    await page.click("#home-btn");
     assert.equal(await text(page, "#ask-title"), "Save a backup copy first?");
     await page.keyboard.press("Escape");                        // neither answer
     assert.equal(await visible(page, "#ask"), false);
     assert.equal(await visible(page, "#s-admin"), true, "Esc leaves the price list open: it is not “No, leave without one”");
-    await page.click("#admin-lock");
+    await page.click("#home-btn");
     assert.equal(await text(page, "#ask-title"), "Save a backup copy first?");
     assert.equal(await focusId(page), "ask-yes");
     const d = await download(page, () => page.keyboard.press("Enter"));
@@ -1190,7 +2043,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await p2.fill("#p-old", PASSWORD);
     await p2.click("#pwd button[type=submit]");
     assert.equal(await text(p2, "#admin-status"), "The password was changed.");
-    await p2.click("#admin-lock");
+    await p2.click("#home-btn");
     if (await visible(p2, "#ask")) await no(p2);
     await p2.click("#admin-btn");
     await p2.fill("#pw", PASSWORD); await p2.click("#login-submit");
@@ -1206,7 +2059,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.match(f, /Price list: 120 items, last changed November 1, 2026\./);
     assert.match(f, /Administrator password: set \w+ \d+, \d{4} at \d+:\d\d [AP]M\./);
     assert.match(await text(p2, "#guide-text"), /If the app says “This browser is not saving anything”/);
-    assert.match(f, /Opened from: a file on this computer\. Version 2\.[0-9a-f]{6}\./);
+    assert.match(f, /Opened from: a file on this computer\. Version 3\.[0-9a-f]{6}\./);
     await p2.click("#guide-back");
     assert.equal(await visible(p2, "#s-admin"), true);
   });
@@ -1238,7 +2091,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(await p2.evaluate(() => document.body.className), "");
   });
   await check("printing elsewhere: the total screen prints the donation; the first screen prints as it is; never the list", async () => {
-    await p2.click("#admin-lock");
+    await p2.click("#home-btn");
     if (await visible(p2, "#ask")) await no(p2);
     await p2.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
     assert.equal(await p2.locator("#print-area *").count(), 0);
@@ -1270,11 +2123,10 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.match(await text(p2, "#setup-notice"), /^No administrator password is set on this computer\./);
     await p2.click("#admin-btn");
     assert.equal(await text(p2, "#login-title"), "Choose the administrator password");
-    assert.equal(await visible(p2, "#login-first"), false, "not the notice that the saved list is missing: it is not");
     assert.equal(await text(p2, "#login-lead"), "The administrator password was cleared. The price list was kept. Choose a new password and keep it somewhere safe.");
     await p2.fill("#pw", "reset-password"); await p2.fill("#pw2", "reset-password");
     await p2.click("#login-submit");
-    assert.equal(await text(p2, "#login-error"), "Those words are used to clear a forgotten password. Choose a different password.");
+    assert.equal(await text(p2, "#login-error"), "Those words clear a forgotten password. Choose others.");
   });
   await check("the password gone under an open price list (the browser's data cleared): the list closes and says why", async () => {
     await p2.fill("#pw", "third-2026"); await p2.fill("#pw2", "third-2026");
@@ -1366,15 +2218,15 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(await visible(a, "#setup-notice"), false);
     await wipe(a);
     await a.reload();
-    assert.match(await text(a, "#setup-notice"), /^Setup is not finished on this computer\. No administrator password is set, and the price list is the starting list dated November 1, 2026, with no later changes\. Tell an administrator before totaling donations\. Until setup is finished, totals use the starting list’s prices\.$/);
+    assert.match(await text(a, "#setup-notice"), /^Setup is not finished on this computer\. No administrator password for the price list is set, and the price list is the starting list dated November 1, 2026, with no later changes\. Tell an administrator before totaling donations\. Until setup is finished, totals use the starting list’s prices\.$/);
     assert.match(await text(a, "#home-list-info"), /^Price list: 120 items/);
     await a.click("#admin-btn");
-    assert.match(await text(a, "#login-first"), /the saved price list and password are missing\. Stop and tell an administrator\. To get the price list back, an administrator chooses a password here, then clicks “Load a backup copy” on the Price list screen\.$/);
+    assert.match(await text(a, "#login-lead"), /its saved price list is missing: choose a password, then click “Load a backup copy” to get it back\.$/);
     await a.click("#home-btn");
   });
   await check("a saved list that cannot be read is kept aside and said, not silently replaced; the message goes once a list is loaded", async () => {
     await signIn(a);                                            // a password, so the computer is set up
-    await a.click("#admin-lock");
+    await a.click("#home-btn");
     await a.evaluate(() => localStorage.setItem("sfbdi.list.v1", "{\"items\":[{\"id\":1,\"name\":\"Broken\"}]}"));
     await a.reload();
     assert.match(await text(a, "#warning"), /^The price list saved on this computer could not be read\. The starting list dated November 1, 2026, is shown instead\./);
@@ -1386,7 +2238,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await yes(a);
     assert.equal(await visible(a, "#warning"), false, "a list is saved again, so the message is gone, here and on the volunteers' screens");
     assert.equal((await stored(a, "sfbdi.list.v1")).items.length, 120);
-    await a.click("#admin-lock");
+    await a.click("#home-btn");
     await wipe(a);
   });
   await check("what the first version saved is still read: its list (without search words) and its donation", async () => {
@@ -1465,7 +2317,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(await page.inputValue("#pw"), "", "the refused password is not left in the box");
     await page.fill("#pw", PASSWORD); await page.click("#login-submit");
     assert.equal(await visible(page, "#s-admin"), true);
-    await page.click("#admin-lock");
+    await page.click("#home-btn");
   });
   await check("a window left open overnight: “today at” becomes “yesterday at” without a click", async () => {
     await page.click("#start-btn");
@@ -1494,6 +2346,9 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   await page.goto(file.href);
   await check("a browser that saves nothing: said at the top, and a donation can still be totalled", async () => {
     assert.match(await text(page, "#warning"), /^This browser is not saving anything/);
+    assert.equal(await visible(page, "#s-signin"), true, "the sign-in is not kept either: it is asked for");
+    await volunteerSignIn(page);
+    assert.equal(await visible(page, "#s-home"), true, "signed in for as long as this window is open");
     await page.click("#start-btn");
     await add(page, "corn", 2); await add(page, "corn", 3);
     assert.deepEqual(await lines(page), ["Corn - 15 oz can x5"]);
@@ -1689,6 +2544,8 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await a.click("#edit button[type=submit]");
     await b.fill("#e-price", "2.50");
     await b.click("#edit button[type=submit]");
+    assert.equal(await text(b, "#e-name-error"), "This item was changed in another window. It is now “Bread” at $2.00. Click “Save” again to replace it.");
+    await b.fill("#e-name", "Bread ");                         // typing in the description does not take the note away
     assert.equal(await text(b, "#e-name-error"), "This item was changed in another window. It is now “Bread” at $2.00. Click “Save” again to replace it.");
     assert.equal((await stored(b, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, 200, "not replaced without a word");
     await b.click("#edit button[type=submit]");
@@ -1938,7 +2795,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     }
   });
   await check("the password screen says when the password was set; “No, keep it” by mouse leaves the box taking keys; Help says how to correct a finished donation", async () => {
-    await page.click("#admin-lock");
+    await page.click("#home-btn");
     if (await visible(page, "#ask")) await no(page);
     await page.click("#admin-btn");
     assert.match(await text(page, "#login-lead"), /^Type the administrator password to change or print the price list\. The password was set today at \d+:\d\d [AP]M\.$/);
@@ -1994,7 +2851,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.emulateMedia({ media: null });
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
     await page.click("#guide-back");
-    await page.click("#admin-lock");
+    await page.click("#home-btn");
     if (await visible(page, "#ask")) await no(page);
   });
   await ctx.close();
@@ -2196,6 +3053,9 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     assert.equal(await text(page, "#login-error"), "Use at least 4 characters.");
     assert.equal(await visible(page, "#pw-hint"), false);
     assert.equal(await inWindow(page, "#login-submit"), true);
+    await page.keyboard.type("p");
+    assert.equal(await text(page, "#login-error"), "", "typing takes the reason away");
+    assert.equal(await visible(page, "#pw-hint"), true, "and the rule it stood in for is shown again");
     await page.fill("#pw", "pantry-1"); await page.fill("#pw2", "pantry-2");
     await page.keyboard.press("Enter");
     assert.equal(await text(page, "#login-error"), "The passwords do not match. Type both again.");
@@ -2235,7 +3095,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     // in a text box a double-click still selects a word
     await page.dblclick("#admin-q");
     assert.equal(await page.evaluate(() => { const q = document.getElementById("admin-q"); return q.value.slice(q.selectionStart, q.selectionEnd); }), "bread");
-    await page.click("#admin-lock");
+    await page.click("#home-btn");
     if (await visible(page, "#ask")) await no(page);
   });
   await ctx.close();
@@ -3146,7 +4006,7 @@ await check("100%: under a note of two corrections the first two products are wh
     assert.match(await text(page, "#admin-status"), /^Saved “Bread” at \$1\.85\./);
   });
   await check("“Show it again” while the donation cannot be saved does not remove the saved last donation", async () => {
-    await page.click("#admin-lock");
+    await page.click("#home-btn");
     if (await visible(page, "#ask")) await no(page);
     await page.click("#start-btn");
     await add(page, "bagels", 2);
