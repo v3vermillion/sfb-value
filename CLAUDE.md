@@ -33,9 +33,11 @@ Work on the barcode app belongs in sfb-barcode.
 - `node donation/build.mjs` after any source change, and commit the rebuilt `SEFB-Donation-Inventory.html` with it
   (`--check` verifies the committed file is current).
 - The version the app shows is `VERSION` in `build.mjs` (3.1 on 2026-12-14). Raise it once for each update that reaches
-  main (3.2, 3.3 and on): the `donation` workflow refuses a changed file without a higher version (`build.mjs --check
-  --since`), on a pull request against the main it merges into and on main against the commit it replaced (that stops
-  the deploy).
+  main (3.2, 3.3 and on). A version names one file, ever: the `donation` workflow (`build.mjs --check --since`, with
+  main's whole history) refuses a changed file whose version is not above every version main has had, and a version
+  another file already had; a revert to a file main had before keeps its version. It checks a pull request against the
+  main it merges into, and main against the commit it replaced (that stops the deploy). Locally `--since` needs a clone
+  with its whole history (not a shallow one).
 - Tests: `node --test donation/tests/*.test.mjs` (unit); `node donation/tests/e2e.mjs` and
   `node donation/tests/powercut.mjs` (browser checks, need Playwright; `BROWSER=firefox` for Firefox). Run all of them
   before a commit; the `donation` workflow runs them again on every pull request.
@@ -46,7 +48,7 @@ Work on the barcode app belongs in sfb-barcode.
 - The link and the file keep separate price lists in the browser (storage is per address): the PC uses one of them.
 
 ## Commands
-- `node donation/build.mjs` (`--check`; `--check --since origin/main` for the version)
+- `node donation/build.mjs` (`--check`; `--check --since origin/main` for the version, in a clone with its whole history)
 - `node --test donation/tests/*.test.mjs`
 - `node donation/tests/e2e.mjs`, `node donation/tests/powercut.mjs` (`BROWSER=firefox` for Firefox)
 - `cd donation/deploy && mkdir -p dist && cp ../SEFB-Donation-Inventory.html dist/index.html && cp sw.js _headers dist/ && npx wrangler@4.168.0 deploy --dry-run`

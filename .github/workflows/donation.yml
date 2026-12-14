@@ -36,7 +36,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 2   # a pull request's merge commit and the main it was made on, for the version check
+          fetch-depth: 0       # main's whole history, for the version check (a file's earlier contents are fetched when read)
+          filter: blob:none
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
@@ -44,19 +45,26 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: The committed single file is what its sources build
         run: node build.mjs --check
-      # VERSION in build.mjs is raised once for each update (3.1, 3.2 ...): a changed file must show a higher version
-      # than the one it replaces. A pull request is compared with the main its merge commit was made on (a re-run
-      # after main moved compares the same two); main, on a push, with the main it replaced, so that two pull requests
-      # that raised the version to the same number stop here, before the deploy.
-      - name: A changed file has a higher version (pull request)
+      # VERSION in build.mjs names one file, ever (build.mjs, sinceCheck): a changed file needs a version above every
+      # version the file has had on main, and no other file may ever have had it; the same file keeps its version, and
+      # a file main had before may come back under its own (a revert). A pull request is checked as its merge commit
+      # against the main it was made on (a re-run after main moved checks the same two); main, on a push, against the
+      # main it replaced, and on "Run workflow" against the commit before. So two pull requests that raised the version
+      # to the same number stop here, on main, before the deploy, and on every later run until the version is raised.
+      - name: The version names this file alone (pull request)
         if: ${{ github.event_name == 'pull_request' }}
         run: node build.mjs --check --since HEAD^1
-      - name: A changed file has a higher version (main)
-        if: ${{ github.event_name == 'push' && !startsWith(github.event.before, '0000000') }}
+      - name: The version names this file alone (main, or Run workflow)
+        if: ${{ github.event_name != 'pull_request' }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BEFORE"
-          node build.mjs --check --since FETCH_HEAD
+          if [ "$GIT_REF" != refs/heads/main ]; then since=origin/main
+          elif [ -n "$BEFORE" ] && [ -n "${BEFORE//0/}" ]; then
+            since="$BEFORE"
+            git cat-file -e "$since^{commit}" 2>/dev/null || git fetch --no-tags --filter=blob:none origin "$since"
+          else since=HEAD^1; fi
+          node build.mjs --check --since "$since"
         env:
+          GIT_REF: ${{ github.ref }}
           BEFORE: ${{ github.event.before }}
 
   browsers:

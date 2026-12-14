@@ -327,7 +327,6 @@
   let finishNote = "";         // said on the Finish screen: another window finished the donation while a product was chosen here
   let homeNote = "";
   let moved = "";              // said on the donation screen until the volunteer acts: another window started a new donation
-  let priceNote = "";          // said under the total bar until the donation is next changed: prices that followed the list
   const CHANGED = "This donation was changed in another window. Its total is no longer on this screen.";
   const STARTED = "A new donation was started in another window.";
   let current = "home";
@@ -632,7 +631,7 @@
       }
     }
     const t = nowISO();
-    don = { lines: [], started: t, changed: t, finished: null, listDate: list.changed }; priceNote = "";
+    don = { lines: [], started: t, changed: t, finished: null, listDate: list.changed };
     saveDon();
     // The new one could not be written in its place: the erased one's copy on the disk goes all the same (removing needs
     // no room), also a finished copy of it that was shown again and changed. Only after the write, so that another
@@ -906,7 +905,7 @@
    * view while the next name is typed. Only where such a note leaves less than two products in view does the page move.
    */
   function seeList() {
-    if (!$("q").value) { seeBox(); return; }      // emptied (Backspace): as after Escape
+    if (!$("q").value.trim()) { seeBox(); return; }   // emptied (Backspace), or only spaces left (nothing is listed): as after Escape
     const y = window.scrollY, rows = $("results").querySelectorAll(".result"), top = $("results").getBoundingClientRect().top + y;
     const roomy = rows.length > 0 && top + 3 * rows[0].getBoundingClientRect().height <= window.innerHeight;
     const mark = rows[Math.min(roomy ? 1 : 2, rows.length - 1)] || $("results").lastElementChild;
@@ -922,7 +921,7 @@
       return;
     }
     // They fit from the top of the page. A page already moved for this entry stays where it is: it does not jump back as the list gets shorter.
-    if ($("q").value && y > 0 && y <= most + 1) return;
+    if (y > 0 && y <= most + 1) return;
     seeBox();
   }
   function useFix(text) {
@@ -965,7 +964,8 @@
   }
   /** Every change to the donation goes through here: it is saved, shown, and can be taken back once. */
   function setLines(lines, text) {
-    moved = ""; priceNote = "";
+    moved = "";
+    delete don.repriced;                // the prices that followed the list are said until the next change
     undo = { lines: don.lines, finished: don.finished, was: don.was };
     // A finished donation opened again stays finished until something in it is changed: looking at it changes nothing.
     // Corrected before, it carries the finish before that one too (before): changed back, it is that corrected donation again.
@@ -997,19 +997,29 @@
    * donation screen) and when another window changes the list; the screen says what changed until the next change.
    */
   function followPrices() {
-    if (!don || don.finished || don.was || !don.lines.length) return;
+    if (!don) return;
+    // A list this window could not save is not the list: another window follows the saved one, and the two would
+    // reprice the donation back and forth.
+    if (unsaved.has(KEY.list)) return;
+    // "Undo" must never put a line back at a price the list no longer has
+    if (undo && !undo.finished && !undo.was && C.followPrices(undo.lines, list.items).lines !== undo.lines) { undo = null; say(""); }
+    if (don.finished || don.was || !don.lines.length) return;
     const r = C.followPrices(don.lines, list.items);
     if (r.lines === don.lines) return;
     don.lines = r.lines;
     if (!r.gone.length) don.listDate = list.changed;           // every line is priced from the list as it is now
     else don.listDate = "";
+    if (r.prices.length) { const said = C.addRepriced(don.repriced, r.prices); if (said.length) don.repriced = said; else delete don.repriced; }
     don.changed = nowISO();
     saveDon();
     undo = null; say("");                                       // "Undo" would put the old prices back
-    if (r.prices.length) {
-      priceNote = "The price list was changed while this donation was open: " + r.prices.map((p) => p.name + " is now " + C.formatMoney(p.to) + " each (it was " + C.formatMoney(p.from) + ")").join("; ")
-        + ". The total uses the new " + (r.prices.length > 1 ? "prices." : "price.");
-    }
+  }
+  /** What the donation on screen says about prices that followed the list (saved with it, so every window says it). */
+  function priceNote() {
+    const r = don && !don.finished && !don.was && don.repriced;
+    if (!r || !r.length) return "";
+    return "The price list was changed while this donation was open: " + r.map((p) => p.name + " is now " + C.formatMoney(p.to) + " each (it was " + C.formatMoney(p.from) + ")").join("; ")
+      + ". The total uses the new " + (r.length > 1 ? "prices." : "price.");
   }
   /** Lines of a donation under way whose product is no longer on the price list (deleted, or renamed): they keep their price. */
   function goneNote() {
@@ -1021,8 +1031,7 @@
   }
   /** The line under the total bar: a donation that was finished (and perhaps changed since), or prices that changed. */
   function renderOpened() {
-    if (!don || don.finished || don.was) priceNote = "";
-    const box = $("don-note"), text = !don ? "" : !don.finished && !don.was ? [priceNote, goneNote()].filter(Boolean).join(" ") : don.finished ? "This donation was finished " + when(don.finished) + ". Its total was " + C.formatMoney(C.donationTotal(don.lines)) + ". If you change it, click “Finish” again for the new total."
+    const box = $("don-note"), text = !don ? "" : !don.finished && !don.was ? [priceNote(), goneNote()].filter(Boolean).join(" ") : don.finished ? "This donation was finished " + when(don.finished) + ". Its total was " + C.formatMoney(C.donationTotal(don.lines)) + ". If you change it, click “Finish” again for the new total."
       // changed and changed back (a + and a −): the total is the recorded one again, and "Finish" shows no new total
       : don.was && don.was.cents === C.donationTotal(don.lines) ? "This donation was finished " + when(don.was.finished) + ". Its total is " + C.formatMoney(don.was.cents) + " again. Click “Finish” when you are done."
       : don.was ? "This donation was finished " + when(don.was.finished) + " with a total of " + C.formatMoney(don.was.cents) + " and changed afterward. Click “Finish” for the new total." : "";
@@ -1079,6 +1088,7 @@
     const before = undo;
     undo = null;
     don.lines = before.lines;
+    delete don.repriced;
     don.finished = before.finished || null;                    // the first change to a finished donation taken back: it is finished again
     if (before.was) don.was = before.was; else delete don.was;
     don.changed = nowISO();

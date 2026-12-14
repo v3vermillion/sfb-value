@@ -149,6 +149,20 @@ test("donation under way: a price corrected in the list is its price too, as one
   assert.deepEqual(C.followPrices([], list), { lines: [], prices: [], gone: [] });
 });
 
+test("prices that followed the list: said once per product, from the first price to the last, and kept with the donation", () => {
+  let said = C.addRepriced(undefined, [{ name: "Bread", from: 148, to: 200 }]);
+  assert.deepEqual(said, [{ name: "Bread", from: 148, to: 200 }]);
+  said = C.addRepriced(said, [{ name: "Bread", from: 200, to: 250 }, { name: "Tuna 5 oz can", from: 98, to: 110 }]);
+  assert.deepEqual(said, [{ name: "Bread", from: 148, to: 250 }, { name: "Tuna 5 oz can", from: 98, to: 110 }], "corrected twice: one change");
+  assert.deepEqual(C.addRepriced(said, [{ name: "Bread", from: 250, to: 148 }]), [{ name: "Tuna 5 oz can", from: 98, to: 110 }], "corrected back: not said");
+  assert.deepEqual(said[0], { name: "Bread", from: 148, to: 250 }, "what was said before is not changed");
+  const line = { key: 1, id: 1, name: "Bread", cents: 250, qty: 1 };
+  const d = C.readDonation({ lines: [line], started: "2026-12-14T10:00:00.000Z", repriced: [{ name: "Bread", from: 148, to: 250 }, { name: "", from: 1, to: 2 }, { name: "X", from: 5, to: 5 }, { name: "Y", from: -1, to: 2 }, null] });
+  assert.deepEqual(d.repriced, [{ name: "Bread", from: 148, to: 250 }], "only what can be said is kept");
+  assert.equal("repriced" in C.readDonation({ lines: [line], repriced: "Bread" }), false);
+  assert.equal("repriced" in C.readDonation({ lines: [line] }), false);
+});
+
 test("a stored donation is checked; the first version's shape is still read", () => {
   const old = C.readDonation([{ id: 5, name: "Corn - 15 oz can", cents: 76, qty: 3 }, { id: 9, name: "Bread", cents: 148, qty: 1 }]);
   assert.deepEqual(old.lines.map((l) => l.key), [1, 2]);

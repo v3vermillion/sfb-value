@@ -1211,6 +1211,86 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
 }
 
 // =====================================================================================================================
+// 0e. What the review of those changes found (docs/DECISIONS.md 2026-12-14)
+// =====================================================================================================================
+{
+  const { ctx, page: a } = await fresh();
+  const b = person(await ctx.newPage());
+  watch(b);
+  await b.goto(file.href);
+  /** Home, from the price list: a list changed since its last backup copy asks first ("No, leave without one"). */
+  const home = async (p) => { await p.click("#home-btn"); if (await p.locator("#ask[open]").count()) await p.click("#ask-no"); };
+  const setPrice = async (p, typed, name, price) => {
+    await signIn(p);
+    await p.fill("#admin-q", typed);
+    await p.click("#admin-table tbody tr:first-child [data-act=edit]");
+    assert.equal(await p.inputValue("#e-name"), name);
+    await p.fill("#e-price", price);
+    await p.click("#edit button[type=submit]");
+  };
+  const NOTE = "The price list was changed while this donation was open: Bread is now $2.00 each (it was " + money(cents("Bread")) + "). The total uses the new price.";
+  await check("“Undo” never puts a line back at a price the price list no longer has", async () => {
+    await a.click("#start-btn");
+    await add(a, "bread", 1);
+    await add(a, "corn", 2);
+    assert.deepEqual(await lines(a), ["Corn - 15 oz can x2", "Bread x1"]);
+    await a.click("#lines li:first-child [data-act=remove]");
+    assert.equal(await visible(a, "#undo-btn"), true);
+    await home(a);
+    await setPrice(a, "corn", "Corn - 15 oz can", "5.00");
+    await home(a);
+    await a.click("#resume-btn");
+    assert.equal(await visible(a, "#undo-btn"), false, "the removed line had the old price: no Undo");
+    assert.deepEqual(await lines(a), ["Bread x1"]);
+    assert.equal(await total(a), money(cents("Bread")));
+  });
+  await check("a price that followed the list is said in every window, also one that was elsewhere then, until the donation is next changed", async () => {
+    await home(a);
+    await a.click("#help-btn");                                  // this window is on Help while the other corrects the price
+    await setPrice(b, "bread", "Bread", "2.00");
+    await home(b);                                               // the other window reprices the donation and saves it
+    await b.click("#resume-btn");
+    assert.equal(await text(b, "#don-note"), NOTE);
+    await a.click("#help-back");
+    assert.match(await text(a, "#resume-info"), new RegExp("^1 item, \\$2\\.00"));
+    await a.click("#resume-btn");
+    assert.equal(await text(a, "#don-note"), NOTE, "said here too");
+    await add(b, "tuna", 1);                                     // the next change, in either window, ends it in both
+    await a.waitForFunction(() => document.querySelectorAll("#lines li").length === 2);
+    assert.equal(await visible(a, "#don-note"), false);
+    assert.equal(await visible(b, "#don-note"), false);
+    assert.equal((await stored(a, "sfbdi.donation.v2")).repriced, undefined);
+  });
+  await check("a window whose price list could not be saved does not reprice the donation: no window rewrites it over and over", async () => {
+    await a.evaluate(() => { window.donWrites = 0; addEventListener("storage", (e) => { if (e.key === "sfbdi.donation.v2") window.donWrites++; }); });
+    await b.evaluate(() => {
+      const set = (window.realSet = Storage.prototype.setItem);
+      Storage.prototype.setItem = function (k, v) { if (k === "sfbdi.list.v1") throw new DOMException("full", "QuotaExceededError"); return set.call(this, k, v); };
+    });
+    await home(b);
+    await setPrice(b, "tuna", "Tuna 5 oz can", "3.00");
+    await home(b);                                               // its list is in this window only: the saved one still says the old price
+    await b.waitForTimeout(1500);
+    assert.ok((await a.evaluate(() => window.donWrites)) <= 1, "written " + (await a.evaluate(() => window.donWrites)) + " times");
+    assert.equal(await total(a), money(200 + cents("Tuna 5 oz can")), "the saved price list's prices");
+    await b.evaluate(() => { Storage.prototype.setItem = window.realSet; });
+  });
+  await check("125%: a box with only spaces left in it is an empty box: the page goes back to its top", async () => {
+    await a.setViewportSize({ width: 1093, height: 504 });
+    await a.focus("#q");
+    await a.keyboard.type(" p");
+    assert.ok((await rows(a)).length > 0);
+    await a.keyboard.press("Backspace");
+    assert.equal(await a.inputValue("#q"), " ");
+    assert.equal((await rows(a)).length, 0);
+    assert.equal(await a.evaluate(() => Math.round(window.scrollY)), 0, "as for an empty box");
+    await a.keyboard.press("Backspace");
+    await a.setViewportSize(SIZE);
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
 // 1. The specification, start to finish
 // =====================================================================================================================
 {

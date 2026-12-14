@@ -761,7 +761,26 @@
       const before = d.finished ? null : record(raw.was.before);
       if (before) d.was.before = before;
     }
+    // repriced: the prices that followed the price list while it was under way, said on its screen in every window
+    // until it is next changed (followPrices)
+    if (Array.isArray(raw.repriced)) {
+      const r = raw.repriced.filter((x) => x && typeof x.name === "string" && x.name && Number.isInteger(x.from) && x.from >= 0 && x.from <= MAX_CENTS
+        && Number.isInteger(x.to) && x.to >= 0 && x.to <= MAX_CENTS && x.from !== x.to).slice(0, 200).map((x) => ({ name: x.name.slice(0, 80), from: x.from, to: x.to }));
+      if (r.length) d.repriced = r;
+    }
     return d;
+  }
+  /**
+   * What a donation says about the prices that followed the list (followPrices' `prices`), added to what it already
+   * said: a price corrected twice is one change from the first price to the last, and one corrected back is not said.
+   */
+  function addRepriced(said, prices) {
+    const out = (said || []).map((x) => Object.assign({}, x));
+    for (const p of prices) {
+      const e = out.find((x) => x.name === p.name && x.to === p.from);
+      if (e) e.to = p.to; else out.push({ name: p.name, from: p.from, to: p.to });
+    }
+    return out.filter((x) => x.from !== x.to).slice(0, 200);
   }
 
   // ---- the price list ---------------------------------------------------------------------------------------------
@@ -1000,7 +1019,7 @@
   return {
     CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,
     parsePrice, priceNeedsConfirm, formatMoney, parseQty, needsConfirm,
-    findLine, addLine, canAdd, setLineQty, removeLine, followPrices, lineTotal, donationTotal, donationCount, readDonation,
+    findLine, addLine, canAdd, setLineQty, removeLine, followPrices, addRepriced, lineTotal, donationTotal, donationCount, readDonation,
     cleanAlso, validateItem, nextId, readList, makeBackup, parseBackup, listDiff, isOlder,
     sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash, isResetText,
     normUser, makeSignIn, checkSignIn, SIGN_IN, readSignIn, usernameProblem,
