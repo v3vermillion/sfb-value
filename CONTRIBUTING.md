@@ -3,7 +3,8 @@
 Thank you for helping a food bank value its donations well.
 
 - **This repository is the Donation Inventory** (`donation/`). Run `node donation/build.mjs` after any change to its
-  sources and commit the rebuilt `SEFB-Donation-Inventory.html` with them; run `node --test donation/tests/*.test.mjs`
+  sources and commit the rebuilt `SEFB-Donation-Inventory.html` with them, with `VERSION` in `build.mjs` raised once
+  for the pull request (3.1, then 3.2 and on); run `node --test donation/tests/*.test.mjs`
   and the browser checks in the [README](README.md#changing-the-donation-inventory) before a pull request. The `donation`
   workflow runs them all again on every pull request.
 - **Merging to `main` updates the link.** A change to `donation/` that reaches `main` is deployed to

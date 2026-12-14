@@ -689,10 +689,11 @@
   function needsConfirm(qty) { return qty > CONFIRM_OVER; }
 
   // ---- the donation ---------------------------------------------------------------------------------------------
-  // A line keeps the name and price it was added with, so the total always equals the lines on screen and a later
-  // edit of the list never changes a donation under way. A line is what it shows: the same product is added to a
-  // line only when its name AND price are the line's; anything else is a new line. Lines are addressed by their
-  // own key, never by the item's id (an id can come back after a delete, a loaded backup or a reset).
+  // A line keeps the name and price it was added with, so the total always equals the lines on screen. A line is what
+  // it shows: the same product is added to a line only when its name AND price are the line's; anything else is a new
+  // line. Lines are addressed by their own key, never by the item's id (an id can come back after a delete, a loaded
+  // backup or a reset). A donation under way that was never finished follows a price corrected in the list
+  // (followPrices, docs/DECISIONS.md 2026-12-14); a finished one keeps the prices its total was recorded with.
 
   function findLine(lines, item) { return lines.find((l) => l.name === item.name && l.cents === item.cents) || null; }
 
@@ -706,6 +707,28 @@
   function canAdd(lines, item, qty) { const old = findLine(lines, item); return (old ? old.qty : 0) + qty <= MAX_QTY; }
   function setLineQty(lines, key, qty) { return lines.map((l) => (l.key === key ? Object.assign({}, l, { qty }) : l)); }
   function removeLine(lines, key) { return lines.filter((l) => l.key !== key); }
+  /**
+   * The lines priced as the list prices them now: a line takes the price (and id) of the product of its name. Lines
+   * that then are the same product at the same price become one, as adding would have made them (the first keeps its
+   * place and key), unless that passes 9,999. A line whose name is not on the list (deleted or renamed) keeps its price.
+   * Returns { lines, prices: [{ name, from, to }] (each change once), gone: [names] }; `lines` is the same array when
+   * nothing changes.
+   */
+  function followPrices(lines, items) {
+    const byName = new Map(items.map((it) => [it.name, it]));
+    const out = [], prices = [], gone = [];
+    let changed = false;
+    for (const l of lines) {
+      const it = byName.get(l.name);
+      if (!it) { if (!gone.includes(l.name)) gone.push(l.name); out.push(l); continue; }
+      if (it.cents !== l.cents && !prices.some((p) => p.name === l.name && p.from === l.cents)) prices.push({ name: l.name, from: l.cents, to: it.cents });
+      const same = out.find((o) => o.name === it.name && o.cents === it.cents && byName.get(o.name) === it && o.qty + l.qty <= MAX_QTY);
+      if (same) { same.qty += l.qty; changed = true; continue; }
+      if (it.cents !== l.cents || it.id !== l.id) { out.push(Object.assign({}, l, { id: it.id, cents: it.cents })); changed = true; }
+      else out.push(Object.assign({}, l));
+    }
+    return { lines: changed ? out : lines, prices, gone };
+  }
   function lineTotal(l) { return l.cents * l.qty; }
   function donationTotal(lines) { return lines.reduce((s, l) => s + lineTotal(l), 0); }
   function donationCount(lines) { return lines.reduce((s, l) => s + l.qty, 0); }
@@ -934,12 +957,12 @@
   function makeSignIn(user, password, salt) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(normUser(user) + "\n" + password, salt, PW_ROUNDS) }; }
   function checkSignIn(user, password, rec) { return checkPassword(normUser(user) + "\n" + String(password == null ? "" : password), rec); }
   /**
-   * The food bank's sign-in as the file comes: the owner's username of 2026-12-10 and, since 2026-12-14, a password of
-   * four random words (the hash is public and can be tried offline: docs/DECISIONS.md, "the final pass"). The repository
+   * The food bank's sign-in as the file comes: the owner's username of 2026-12-10 and, since 2026-12-14, a long random
+   * password the owner chose (the hash is public and can be tried offline: docs/DECISIONS.md, 2026-12-14). The repository
    * is public, so only this is in it. The administrators can choose another one on the computer (the price list, "Change volunteers' sign-in"): that
    * one is kept by the browser, made the same way, and read with readSignIn.
    */
-  const SIGN_IN = { salt: "dc262fe8a4e10502aaf998b0b80b8b2a", rounds: PW_ROUNDS, hash: "f307cdf0d004879df724702f4ecc421a1c472941f67da3cd2cf70e4e8b8f20e7" };
+  const SIGN_IN = { salt: "b64ae0902195d4f9be385b42c177e816", rounds: PW_ROUNDS, hash: "faeeea1501f62d6f6b80f24513edaee8f0d31fd3060517ccd8d148e94564167d" };
   const USER_MIN = 3;
   /** A sign-in chosen on the computer, as the browser kept it ({ salt, rounds, hash, set, base }), or null. */
   function readSignIn(rec, builtIn) {
@@ -977,7 +1000,7 @@
   return {
     CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,
     parsePrice, priceNeedsConfirm, formatMoney, parseQty, needsConfirm,
-    findLine, addLine, canAdd, setLineQty, removeLine, lineTotal, donationTotal, donationCount, readDonation,
+    findLine, addLine, canAdd, setLineQty, removeLine, followPrices, lineTotal, donationTotal, donationCount, readDonation,
     cleanAlso, validateItem, nextId, readList, makeBackup, parseBackup, listDiff, isOlder,
     sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash, isResetText,
     normUser, makeSignIn, checkSignIn, SIGN_IN, readSignIn, usernameProblem,

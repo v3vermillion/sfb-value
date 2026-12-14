@@ -61,6 +61,15 @@ label { display: block; font-weight: 600; margin: .5rem 0 .2rem; }
 label.inline { margin: 0; }
 label .quiet { font-weight: 400; }
 input[type=text], input[type=password], textarea { font: inherit; font-size: 1.25rem; padding: .45rem .6rem; border: 2px solid var(--quiet); border-radius: .5rem; width: 100%; background: #fff; color: var(--ink); }
+/* A password box and its eye (ui.js): the eye sits inside the box at its right end, and the text never runs under it */
+.pw-box { position: relative; display: block; }
+.pw-box > input { padding-right: 3.1rem; }
+.pw-eye { position: absolute; top: 50%; right: .3rem; transform: translateY(-50%); width: 2.6rem; height: 2.6rem; padding: .4rem; border: 0; border-radius: .4rem; background: transparent; color: var(--quiet); display: flex; align-items: center; justify-content: center; }
+.pw-eye:hover { background: var(--hover); color: var(--ink); }
+.pw-eye svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pw-eye[aria-pressed="false"] .slash { display: none; }
+@media (forced-colors: active) { .pw-eye { color: ButtonText; } }
+input::-ms-reveal { display: none; }
 textarea { font-size: 1.1rem; resize: vertical; display: block; }
 .row { display: flex; gap: .6rem; align-items: center; margin: .45rem 0; }
 .row.end { justify-content: flex-end; }
@@ -115,7 +124,7 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 /* One column (a zoomed page): the list lies between the box and the donation, so a list that has ended hands the wheel on to the page. */
 @media (max-width: 1000px) { #results { overscroll-behavior: auto; } }
 .result { display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; font-size: 1.15rem; padding: .5rem .8rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: #fff; color: var(--ink); }
-.result:last-child { border-bottom: 0; }
+.result-group:last-child > .result:last-child { border-bottom: 0; }
 /* The pointer resting on a row is not the row Enter chooses: the two never look alike. */
 .result:hover { background: var(--hover); }
 .result.active, .result.active:hover { background: var(--green-soft); box-shadow: inset 10px 0 0 var(--green); font-weight: 700; padding-left: 1.2rem; }

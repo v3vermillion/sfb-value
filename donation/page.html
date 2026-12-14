@@ -28,7 +28,6 @@
       <p id="signin-error" class="error" role="alert"></p>
       <button type="submit" class="primary big" id="signin-submit">Sign in</button>
     </form>
-    <p class="quiet">The administrators have the username and password.</p>
     <p id="signin-admin-row" hidden><button type="button" id="signin-admin" class="link">Administrators: forgot the username or password?</button></p>
     <p class="quiet" id="signin-version"></p>
   </section>
@@ -67,7 +66,7 @@
             <button type="button" id="q-clear" class="secondary">Clear</button>
           </div>
           <p id="q-help" class="quiet" aria-live="polite">Click the product, or press ↓ to highlight it, then Enter.</p>
-          <div id="results" role="listbox" aria-label="Products"></div>
+          <div id="results"></div>
         </div>
         <form id="pick" hidden novalidate>
           <p class="quiet">Selected product</p>
@@ -193,7 +192,7 @@
       <p>If you load the wrong copy or put back the starting list by mistake, click <b>Undo</b> on the Price list screen. The app shows how the two lists differ and asks before changing anything. <b>Undo</b> is available until the next change to the list.</p>
       <p>A printed price list has the descriptions and prices only. Only a backup copy can bring the list back.</p>
       <h2>Change the price list</h2>
-      <p>Click <b>Add an item</b>, or click <b>Change</b> or <b>Delete</b> beside an item. Products already added to a donation keep the price they were added with. Products added after the change use the new price.</p>
+      <p>Click <b>Add an item</b>, or click <b>Change</b> or <b>Delete</b> beside an item. A donation that is open uses the new price at once, and its screen says so. A finished donation keeps the prices its total was recorded with.</p>
       <p>In “Other names”, type what else people call the item, separated by commas (for Jam: jelly, preserves, marmalade). Volunteers who type one of these names are shown the item. You do not need to add misspellings. The app recognizes close spellings.</p>
       <p>Add a brand only if it sells one kind of product (Jif for peanut butter). A brand that sells several kinds (Kraft) would bring up the item for all of them. Volunteers who type the brand with the product (“Kraft mac and cheese”) are shown the product anyway.</p>
       <p>An item that comes in several sizes needs the same names on every size. When you add a size, copy the names from another size. Words without commas between them are read as one name, and all of them must be typed to find the item. After you click <b>Save</b>, the app shows the names as it read them.</p>
@@ -335,6 +334,9 @@
 </dialog>
 
 <div id="print-area"></div>
+
+<!-- the eye at the end of each password box (ui.js); the struck-through line shows while the password is on show -->
+<template id="eye-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 3.5l16 17"/></svg></template>
 
 <script type="application/json" id="default-list">/*DATA*/</script>
 <script>/*CORE*/</script>

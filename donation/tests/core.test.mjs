@@ -94,7 +94,7 @@ test("donation: running total, the same item adds to its line, edits and removal
 });
 
 test("donation: a line is what it shows. A changed price or another product under a reused id is a new line", () => {
-  // price changed in the list while the donation is under way: the old line keeps its price, the new units have theirs
+  // a line of another price is another line (the app first brings a donation under way to the list's prices: followPrices)
   const milk = { id: 52, name: "Milk Gallon", cents: 349 };
   let d = C.addLine([], milk, 2);
   d = C.addLine(d, Object.assign({}, milk, { cents: 399 }), 3);
@@ -121,6 +121,32 @@ test("money never drifts: 0.10 added thirty times is 3.00", () => {
   let d = [];
   for (let i = 0; i < 30; i++) d = C.addLine(d, { id: 1, name: "x", cents: 10 }, 1);
   assert.equal(C.formatMoney(C.donationTotal(d)), "$3.00");
+});
+
+test("donation under way: a price corrected in the list is its price too, as one line; a deleted product keeps its price", () => {
+  const list = [{ id: 1, name: "Bread", cents: 200 }, { id: 2, name: "Tuna 5 oz can", cents: 110 }, { id: 3, name: "Rice", cents: 350 }];
+  const lines = [
+    { key: 4, id: 1, name: "Bread", cents: 200, qty: 1 },          // added after the correction
+    { key: 3, id: 2, name: "Tuna 5 oz can", cents: 98, qty: 2 },
+    { key: 2, id: 1, name: "Bread", cents: 148, qty: 2 },          // added before it
+    { key: 1, id: 9, name: "Ham - whole", cents: 1500, qty: 1 },   // deleted from the list since
+  ];
+  const r = C.followPrices(lines, list);
+  assert.deepEqual(r.lines.map((l) => [l.key, l.name, l.cents, l.qty]), [[4, "Bread", 200, 3], [3, "Tuna 5 oz can", 110, 2], [1, "Ham - whole", 1500, 1]], "the first line of a product keeps its place and key");
+  assert.deepEqual(r.prices, [{ name: "Tuna 5 oz can", from: 98, to: 110 }, { name: "Bread", from: 148, to: 200 }]);
+  assert.deepEqual(r.gone, ["Ham - whole"]);
+  assert.equal(C.donationTotal(r.lines), 600 + 220 + 1500);
+  assert.deepEqual(lines.map((l) => l.cents), [200, 98, 148, 1500], "the lines given are not changed");
+  const again = C.followPrices(r.lines, list);
+  assert.equal(again.lines, r.lines, "nothing more to change: the same lines");
+  assert.deepEqual([again.prices, again.gone], [[], ["Ham - whole"]]);
+  // the same product under a new id (the list was put back): the id follows, nothing is said
+  const id = C.followPrices([{ key: 1, id: 7, name: "Rice", cents: 350, qty: 1 }], list);
+  assert.deepEqual([id.lines[0].id, id.prices], [3, []]);
+  // two lines that would pass 9,999 together stay two
+  const big = C.followPrices([{ key: 2, id: 1, name: "Bread", cents: 200, qty: 9000 }, { key: 1, id: 1, name: "Bread", cents: 148, qty: 1000 }], list);
+  assert.deepEqual(big.lines.map((l) => [l.cents, l.qty]), [[200, 9000], [200, 1000]]);
+  assert.deepEqual(C.followPrices([], list), { lines: [], prices: [], gone: [] });
 });
 
 test("a stored donation is checked; the first version's shape is still read", () => {

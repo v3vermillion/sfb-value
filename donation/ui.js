@@ -327,6 +327,7 @@
   let finishNote = "";         // said on the Finish screen: another window finished the donation while a product was chosen here
   let homeNote = "";
   let moved = "";              // said on the donation screen until the volunteer acts: another window started a new donation
+  let priceNote = "";          // said under the total bar until the donation is next changed: prices that followed the list
   const CHANGED = "This donation was changed in another window. Its total is no longer on this screen.";
   const STARTED = "A new donation was started in another window.";
   let current = "home";
@@ -387,6 +388,40 @@
   }
   const readBefore = () => C.readList(load(KEY.before), original.items);
 
+  // ---- passwords: the eye at the end of each password box shows what was typed, and hides it again ----
+  // As on most sign-in pages. A password on show is hidden again whenever a form is sent, the screen changes or a box
+  // closes, so the next person never finds one on the screen. Edge's own eye is not drawn (style.css): one eye per box.
+  // Shown, a password is never checked for spelling (a browser may send the words it checks to its spelling service).
+  // The icon is drawn in page.html (a template): the file names no web address, not even SVG's own (e2e.mjs checks).
+  const eyeIcon = () => $("eye-icon").content.firstElementChild.cloneNode(true);
+  const eyes = [];
+  /** Shows or hides the password in the eye's box; the text cursor and a selection stay where they were. */
+  function showPassword(eye, on) {
+    const box = $(eye.getAttribute("aria-controls"));
+    eye.setAttribute("aria-pressed", on ? "true" : "false");
+    if ((box.type === "text") === on) return;
+    const a = box.selectionStart, b = box.selectionEnd, dir = box.selectionDirection;
+    box.type = on ? "text" : "password";
+    try { if (a !== null) box.setSelectionRange(a, b, dir || "none"); } catch (e) { /* the browser keeps its own */ }
+  }
+  function hidePasswords() { for (const eye of eyes) showPassword(eye, false); }
+  for (const box of document.querySelectorAll('input[type="password"]')) {
+    box.spellcheck = false;
+    box.setAttribute("autocapitalize", "off"); box.setAttribute("autocorrect", "off");
+    const wrap = el("span", { class: "pw-box" });
+    box.replaceWith(wrap);
+    const eye = el("button", { type: "button", class: "pw-eye", "aria-controls": box.id, "aria-label": "Show password", "aria-pressed": "false" }, [eyeIcon()]);
+    wrap.append(box, eye);
+    eyes.push(eye);
+    eye.addEventListener("mousedown", (e) => e.preventDefault());       // a click leaves the keyboard in the box
+    eye.addEventListener("click", () => {
+      showPassword(eye, box.type === "password");
+      if (document.activeElement !== eye) box.focus();                 // clicked: typing goes on in the box (Space or Enter on the eye keeps it there)
+    });
+  }
+  document.addEventListener("submit", hidePasswords, true);           // before the form's own handler reads the box
+  for (const d of document.querySelectorAll("dialog")) d.addEventListener("close", hidePasswords);
+
   // ---- screens ----
   const screens = ["signin", "home", "donation", "finish", "login", "admin", "guide", "help"];
   function show(name) {
@@ -399,6 +434,7 @@
     }
     if (name !== "login") adminDoor = false;
     current = name;
+    hidePasswords();
     for (const s of screens) $("s-" + s).hidden = s !== name;
     $("home-btn").hidden = name === "home" || name === "signin";
     if (name !== "admin" && name !== "guide") unlocked = false;
@@ -406,6 +442,7 @@
     if (name !== "donation") moved = "";
     if (name !== "finish") finishNote = "";
     window.scrollTo(0, 0);
+    if (name === "home" || name === "donation") followPrices();
     if (name === "home") renderHome();
     if (name === "donation") { renderLines(); renderOpened(); backToSearch(false); }
     if (name === "finish") { renderFinish(); $("finish-title").focus(); }    // never a button: a stray Enter or Space must do nothing here
@@ -595,7 +632,7 @@
       }
     }
     const t = nowISO();
-    don = { lines: [], started: t, changed: t, finished: null, listDate: list.changed };
+    don = { lines: [], started: t, changed: t, finished: null, listDate: list.changed }; priceNote = "";
     saveDon();
     // The new one could not be written in its place: the erased one's copy on the disk goes all the same (removing needs
     // no room), also a finished copy of it that was shown again and changed. Only after the write, so that another
@@ -668,7 +705,6 @@
     }
     if (active >= 0) $("q").setAttribute("aria-activedescendant", "r-" + active); else $("q").removeAttribute("aria-activedescendant");
   }
-  const narrow = window.matchMedia("(max-width: 1000px)");       // the two columns become one (style.css)
   let heldAt = 0;                    // where the page is kept while a name is typed (hold); 0: at its top
   let shortened = false;             // the list was cut at the window's edge for the arrow keys (moveActive)
   /** What lies under the list: the bottom of its column, and of the page under the donation screen. */
@@ -702,13 +738,20 @@
     const box = $("results"), typed = $("q").value, said = typed.trim().replace(/\s+/g, " ");
     box.textContent = "";
     shown = []; onlyFix = "";
-    const note = (text, amber) => box.appendChild(el("p", { class: "results-note" + (amber ? " amber" : ""), text }));
-    const rows = (list) => { for (const it of list) { box.appendChild(resultRow(it, shown.length)); shown.push(it); } };
+    // The products under one line (or at the top) are one list, named by that line when it says what they are ("Other
+    // matching products:"): the lines that say why and the corrections offered are never inside a list of products.
+    let group = null, heading = null;
+    const note = (text, amber) => { group = null; heading = box.appendChild(el("p", { class: "results-note" + (amber ? " amber" : ""), id: "rn-" + box.childElementCount, text })); return heading; };
+    const rows = (list) => {
+      if (!group) group = box.appendChild(el("div", heading && heading.textContent.endsWith(":") ? { class: "result-group", role: "listbox", "aria-labelledby": heading.id } : { class: "result-group", role: "listbox", "aria-label": "Products" }));
+      for (const it of list) { group.appendChild(resultRow(it, shown.length)); shown.push(it); }
+    };
     const quoted = (list) => list.map((w) => "“" + w + "”").join(", ");
     if (!list.items.length) { note("The price list is empty. An administrator can add items."); active = -1; markActive(); return; }
-    // One column (a zoomed page): the whole list under an empty box would stand between the box and the donation, and
-    // take the mouse wheel. It is shown once something is typed.
-    if (!said && narrow.matches) { active = -1; helpText = "Type the product name."; helpFix = false; $("q-help").classList.remove("nudge"); setHelp(); markActive(); return; }
+    // An empty box lists nothing: the products are listed from the first letter typed, and go when the box is emptied
+    // (the owner, 2026-12-14). Nobody looks for a product by reading the whole list, and on a zoomed page it stood
+    // between the box and the donation and took the mouse wheel.
+    if (!said) { active = -1; helpText = "Type the product name."; helpFix = false; $("q-help").classList.remove("nudge"); setHelp(); markActive(); return; }
     const r = C.search(list.items, typed);
     const sure = r.starts.length + r.others.length;
     if (r.digits) note("That looks like a quantity. Choose the product first, then type the quantity.", true);
@@ -719,7 +762,7 @@
       // Corrections are offered, never assumed: all of them stay in view at the top, and none is a chosen product.
       note("No product matches “" + said + "”. Did you mean:", true);
       if (r.fixes.length === 1) onlyFix = r.fixes[0].text;
-      const bar = box.appendChild(el("div", { class: "fixes" }));
+      const bar = box.appendChild(el("div", { class: "fixes" })); group = null;
       for (const f of r.fixes) {
         bar.appendChild(el("button", { type: "button", class: "fix", tabindex: "-1", "data-fix": f.text }, [el("span", { class: "fix-text", text: f.text }), el("span", { class: "fix-hint", text: onlyFix ? "Press Enter or click" : "Click to use it" })]));
       }
@@ -863,7 +906,7 @@
    * view while the next name is typed. Only where such a note leaves less than two products in view does the page move.
    */
   function seeList() {
-    if (!$("q").value) { seeBox(); return; }      // emptied (Backspace): as after Escape, also where the whole list is beside the box
+    if (!$("q").value) { seeBox(); return; }      // emptied (Backspace): as after Escape
     const y = window.scrollY, rows = $("results").querySelectorAll(".result"), top = $("results").getBoundingClientRect().top + y;
     const roomy = rows.length > 0 && top + 3 * rows[0].getBoundingClientRect().height <= window.innerHeight;
     const mark = rows[Math.min(roomy ? 1 : 2, rows.length - 1)] || $("results").lastElementChild;
@@ -922,7 +965,7 @@
   }
   /** Every change to the donation goes through here: it is saved, shown, and can be taken back once. */
   function setLines(lines, text) {
-    moved = "";
+    moved = ""; priceNote = "";
     undo = { lines: don.lines, finished: don.finished, was: don.was };
     // A finished donation opened again stays finished until something in it is changed: looking at it changes nothing.
     // Corrected before, it carries the finish before that one too (before): changed back, it is that corrected donation again.
@@ -946,9 +989,40 @@
     renderOpened();
     say(text);
   }
-  /** The line under the total bar while the donation on screen is one that was finished (and perhaps changed since). */
+  /**
+   * A donation under way that was never finished follows the price list: a price corrected while it is open is its
+   * price too, and lines that become the same product at the same price are one (the owner's review of 2026-12-14; a
+   * line kept its price, without a word, and the same product added again made a second line). A finished donation,
+   * also one opened again, keeps the prices its total was recorded with. Done where the donation is shown (Home, the
+   * donation screen) and when another window changes the list; the screen says what changed until the next change.
+   */
+  function followPrices() {
+    if (!don || don.finished || don.was || !don.lines.length) return;
+    const r = C.followPrices(don.lines, list.items);
+    if (r.lines === don.lines) return;
+    don.lines = r.lines;
+    if (!r.gone.length) don.listDate = list.changed;           // every line is priced from the list as it is now
+    else don.listDate = "";
+    don.changed = nowISO();
+    saveDon();
+    undo = null; say("");                                       // "Undo" would put the old prices back
+    if (r.prices.length) {
+      priceNote = "The price list was changed while this donation was open: " + r.prices.map((p) => p.name + " is now " + C.formatMoney(p.to) + " each (it was " + C.formatMoney(p.from) + ")").join("; ")
+        + ". The total uses the new " + (r.prices.length > 1 ? "prices." : "price.");
+    }
+  }
+  /** Lines of a donation under way whose product is no longer on the price list (deleted, or renamed): they keep their price. */
+  function goneNote() {
+    if (!don || don.finished || don.was) return "";
+    const names = [...new Set(don.lines.filter((l) => !list.items.some((it) => it.name === l.name)).map((l) => "“" + l.name + "”"))];
+    if (!names.length) return "";
+    return names.length === 1 ? names[0] + " is not on the price list now. It stays in this donation at its earlier price: click “Remove” on its line if it should not be counted."
+      : names.slice(0, -1).join(", ") + " and " + names[names.length - 1] + " are not on the price list now. They stay in this donation at their earlier prices: click “Remove” on a line that should not be counted.";
+  }
+  /** The line under the total bar: a donation that was finished (and perhaps changed since), or prices that changed. */
   function renderOpened() {
-    const box = $("don-note"), text = !don ? "" : don.finished ? "This donation was finished " + when(don.finished) + ". Its total was " + C.formatMoney(C.donationTotal(don.lines)) + ". If you change it, click “Finish” again for the new total."
+    if (!don || don.finished || don.was) priceNote = "";
+    const box = $("don-note"), text = !don ? "" : !don.finished && !don.was ? [priceNote, goneNote()].filter(Boolean).join(" ") : don.finished ? "This donation was finished " + when(don.finished) + ". Its total was " + C.formatMoney(C.donationTotal(don.lines)) + ". If you change it, click “Finish” again for the new total."
       // changed and changed back (a + and a −): the total is the recorded one again, and "Finish" shows no new total
       : don.was && don.was.cents === C.donationTotal(don.lines) ? "This donation was finished " + when(don.was.finished) + ". Its total is " + C.formatMoney(don.was.cents) + " again. Click “Finish” when you are done."
       : don.was ? "This donation was finished " + when(don.was.finished) + " with a total of " + C.formatMoney(don.was.cents) + " and changed afterward. Click “Finish” for the new total." : "";
@@ -1795,8 +1869,9 @@
       } catch (e) { /* left as it is */ }
     }
     last = readLast();
-    seen = stored();
     undo = null; say("");
+    if (current === "home" || current === "donation") followPrices();   // a price changed in another window (written here before it is seen)
+    seen = stored();
     // Another window erased that donation and started a new one: nothing chosen or typed for the old one goes into it.
     const other = Boolean(mine && don && !don.finished && don.started !== mine);
     // That donation is finished as it was (untouched, or its first change was undone in another window): it stays on

@@ -88,7 +88,7 @@ new version.
   </tr>
 </table>
 
-<sub>Version 3.172b48 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
+<sub>Version 3.1 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
 full size.</sub>
 
 ## Keep the price list safe
@@ -147,7 +147,7 @@ Walmart price). Its home is [sfb-barcode](https://github.com/v3vermillion/sfb-ba
 
 The `donation` workflow runs on every pull request, and on `main` whenever `donation/` or the workflow changes:
 
-1. the unit tests and `build.mjs --check`;
+1. the unit tests and `build.mjs --check`, and that a changed file shows a higher version than the one it replaces (`VERSION` in `build.mjs`);
 2. the browser checks, e2e and power cut, in Chromium and in Firefox;
 3. on a pull request, a dry run of the deploy; on `main`, once every check has passed, the deploy to the link
    (`index.html` is the built file, with `donation/deploy/sw.js` and `_headers`), then a comparison of what the link
@@ -164,6 +164,7 @@ Edit the sources in `donation/` (`core.js` rules, `ui.js` screens, `page.html`, 
 ```
 node donation/build.mjs                         # rebuilds the single file; commit it with the sources
 node donation/build.mjs --check                 # fails when the committed file is not what the sources build
+node donation/build.mjs --check --since origin/main  # also fails when the file changed and VERSION was not raised
 node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
 node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (250 checks)
 BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox

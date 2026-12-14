@@ -32,6 +32,10 @@ Work on the barcode app belongs in sfb-barcode.
   `page.html`, `style.css`, starting list `items.json`, README screenshots `screens/`.
 - `node donation/build.mjs` after any source change, and commit the rebuilt `SEFB-Donation-Inventory.html` with it
   (`--check` verifies the committed file is current).
+- The version the app shows is `VERSION` in `build.mjs` (3.1 on 2026-12-14). Raise it once for each update that reaches
+  main (3.2, 3.3 and on): the `donation` workflow refuses a changed file without a higher version (`build.mjs --check
+  --since`), on a pull request against the main it merges into and on main against the commit it replaced (that stops
+  the deploy).
 - Tests: `node --test donation/tests/*.test.mjs` (unit); `node donation/tests/e2e.mjs` and
   `node donation/tests/powercut.mjs` (browser checks, need Playwright; `BROWSER=firefox` for Firefox). Run all of them
   before a commit; the `donation` workflow runs them again on every pull request.
@@ -42,13 +46,13 @@ Work on the barcode app belongs in sfb-barcode.
 - The link and the file keep separate price lists in the browser (storage is per address): the PC uses one of them.
 
 ## Commands
-- `node donation/build.mjs` (`--check`)
+- `node donation/build.mjs` (`--check`; `--check --since origin/main` for the version)
 - `node --test donation/tests/*.test.mjs`
 - `node donation/tests/e2e.mjs`, `node donation/tests/powercut.mjs` (`BROWSER=firefox` for Firefox)
 - `cd donation/deploy && mkdir -p dist && cp ../SEFB-Donation-Inventory.html dist/index.html && cp sw.js _headers dist/ && npx wrangler@4.168.0 deploy --dry-run`
 
 ## Layout
 - donation/ — sources, `build.mjs`, the built `SEFB-Donation-Inventory.html`, `tests/`, `screens/`, `deploy/`, README.md
-- .github/workflows/donation.yml — checks (unit, `--check`), browser checks (Chromium and Firefox), dry run on pull
+- .github/workflows/donation.yml — checks (unit, `--check`, the version raised), browser checks (Chromium and Firefox), dry run on pull
   requests, deploy and live comparison on main
 - docs/DECISIONS.md — every decision of the Donation Inventory (the barcode app's are in sfb-barcode)
