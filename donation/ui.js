@@ -1747,7 +1747,8 @@
   $("pwd-cancel").addEventListener("click", () => $("pwd").close());
   /** Why the change was refused, right under the box the keyboard goes back to (a reason about the new password never
    *  under "Current password"): both in view on a zoomed page. */
-  function pwdError(box, text) { box.after($("pwd-error")); $("pwd-error").textContent = text; seeRefusal(box, $("pwd-error")); }
+  // A reason goes under its box, and under the eye of a password box: never inside the box's frame (span.pw-box).
+  function pwdError(box, text) { (box.closest(".pw-box") || box).after($("pwd-error")); $("pwd-error").textContent = text; seeRefusal(box, $("pwd-error")); }
   $("pwd-form").addEventListener("submit", (e) => {
     e.preventDefault();
     if (!unlocked) return;
@@ -1776,7 +1777,7 @@
     requestAnimationFrame(() => { if (document.activeElement === $("v-admin")) { $("vsi").scrollTop = 0; $("v-admin").scrollIntoView({ block: "nearest" }); } });
   });
   $("vsi-cancel").addEventListener("click", () => $("vsi").close());
-  function vsiError(box, text) { box.after($("vsi-error")); $("vsi-error").textContent = text; seeRefusal(box, $("vsi-error")); }
+  function vsiError(box, text) { (box.closest(".pw-box") || box).after($("vsi-error")); $("vsi-error").textContent = text; seeRefusal(box, $("vsi-error")); }
   $("vsi-form").addEventListener("submit", (e) => {
     e.preventDefault();
     reread();
