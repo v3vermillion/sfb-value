@@ -1249,6 +1249,15 @@
 
   // ---- administrator: sign in ----
   let wrong = 0, lockedUntil = 0, lockTimer = 0, lockSaid = "";
+  let waitHash = "";           // the administrator password the incorrect ones, and the wait, are about
+  /** The incorrect passwords and the wait belong to one administrator password: when it is cleared or another is
+   *  chosen (here or in another window), they end, and the reason line is read aloud again. */
+  function samePassword(auth) {
+    const h = auth && typeof auth.hash === "string" ? auth.hash : "";
+    if (h === waitHash) return;
+    waitHash = h; wrong = 0; lockedUntil = 0; clearInterval(lockTimer); lockTimer = 0;
+    $("login-error").removeAttribute("aria-live");
+  }
   /** The wait after five incorrect passwords, counted down on the screen. It is read aloud once, not every second. */
   function lockShow(tick) {
     const wait = Math.ceil((lockedUntil - Date.now()) / 1000), box = $("login-error");
@@ -1268,7 +1277,7 @@
   }
   function renderLogin() {
     const first = !load(KEY.auth);
-    if (first) { wrong = 0; lockedUntil = 0; clearInterval(lockTimer); lockTimer = 0; }   // cleared, here or in another window: the wait for the earlier password ends
+    samePassword(load(KEY.auth));
     const door = !signedIn;                                       // reached from the sign-in screen: the password also signs in
     $("login-title").textContent = first ? "Choose the administrator password" : "Administrator";
     const set = first ? "" : pwSet(load(KEY.auth), true);       // seen before the password is typed: a password someone else chose shows here
@@ -1314,6 +1323,7 @@
         if (!signedIn) { $("login-error").textContent = "Sign in first to clear the password."; $("pw").focus(); return; }
         askReset(true); return;
       }
+      samePassword(auth);
       if (lockedUntil > Date.now()) { $("pw").value = ""; lockWait("Too many incorrect passwords."); return; }   // typed again after the wait, like every refused password
       if (!C.checkPassword(pw, auth)) {
         wrong++;
@@ -1865,7 +1875,10 @@
     }
     if (current === "signin") $("signin-admin-row").hidden = !load(KEY.auth);
     if (current === "login" && !signedIn && !load(KEY.auth)) show("signin");      // the password went: the administrators' way in goes with it
-    if (current === "login") { if (!!load(KEY.auth) === !$("pw2-wrap").hidden) renderLogin(); }
+    if (current === "login") {
+      const a = load(KEY.auth);
+      if (!!a === !$("pw2-wrap").hidden || (lockedUntil > Date.now() && (a ? a.hash : "") !== waitHash)) renderLogin();   // another password chosen meanwhile: the wait ends here too
+    }
     if (unlocked && !load(KEY.auth)) {                  // the password is gone under an open price list: it does not stay open
       closeDialogs();
       show("home");

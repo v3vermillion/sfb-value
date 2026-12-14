@@ -760,6 +760,10 @@ await check("persistent storage: asked for once the administrator password is ch
     await page.click("#login-submit");
     assert.equal(await text(page, "#login-error"), VOL);
     assert.equal(await top(), before, "“Save password” does not move: the reason is one line");
+    await page.fill("#pw", "reset password"); await page.fill("#pw2", "reset password");
+    await page.click("#login-submit");
+    assert.equal(await text(page, "#login-error"), "Those words clear a forgotten password. Choose others.");
+    assert.equal(await top(), before, "nor for the forgotten-password words");
     assert.equal(await stored(page, "sfbdi.auth.v1"), null, "nothing was kept");
     await page.fill("#pw", PASSWORD);
     assert.equal(await text(page, "#login-error"), "", "typing takes the reason away");
@@ -852,6 +856,47 @@ await check("the password cleared during the wait after five incorrect ones: the
   assert.equal(await visible(page, "#pw-hint"), true, "and the rule is back");
   await page.fill("#pw", PASSWORD); await page.fill("#pw2", PASSWORD); await page.keyboard.press("Enter");
   assert.equal(await visible(page, "#s-admin"), true);
+  await ctx.close();
+});
+await check("the wait after five incorrect passwords belongs to that password: cleared and chosen again in another window, it ends in this one, which then announces its reasons again", async () => {
+  const { ctx, page } = await fresh();
+  await signIn(page);
+  await page.click("#home-btn");
+  if (await page.locator("#ask[open]").count()) await page.click("#ask-no");
+  const b = person(await ctx.newPage()); watch(b);
+  await b.goto(file.href);
+  await page.bringToFront();
+  await page.click("#admin-btn");
+  for (let i = 0; i < 5; i++) { await page.fill("#pw", "wrong " + i); await page.keyboard.press("Enter"); }
+  await page.waitForTimeout(1200);
+  assert.equal(await page.getAttribute("#login-error", "aria-live"), "off", "the countdown is not read aloud every second");
+  await b.bringToFront();
+  await b.click("#admin-btn");
+  await b.fill("#pw", "#reset-password"); await b.keyboard.press("Enter");
+  await yes(b);
+  await page.bringToFront();
+  await page.waitForFunction(() => document.getElementById("login-title").textContent === "Choose the administrator password");
+  assert.equal(await page.getAttribute("#login-error", "aria-live"), null, "the wait ended: its reasons are read aloud again");
+  await page.fill("#pw", "fresh-pass 5"); await page.fill("#pw2", "fresh-pass 5"); await page.keyboard.press("Enter");
+  assert.equal(await visible(page, "#s-admin"), true);
+  await page.click("#home-btn");
+  if (await page.locator("#ask[open]").count()) await page.click("#ask-no");
+  await page.click("#admin-btn");
+  for (let i = 0; i < 5; i++) { await page.fill("#pw", "wrong " + i); await page.keyboard.press("Enter"); }
+  assert.match(await text(page, "#login-error"), /Try again in \d+ seconds?\./);
+  await page.click("#home-btn");                               // this window waits on Home ...
+  await b.bringToFront();
+  await b.click("#admin-btn");                                 // ... while the other one clears the password and chooses another
+  await b.fill("#pw", "#reset-password"); await b.keyboard.press("Enter");
+  await yes(b);
+  await b.click("#admin-btn");
+  await b.fill("#pw", "third-pass 7"); await b.fill("#pw2", "third-pass 7"); await b.keyboard.press("Enter");
+  assert.equal(await visible(b, "#s-admin"), true);
+  await page.bringToFront();
+  await page.click("#admin-btn");
+  assert.equal(await text(page, "#login-error"), "", "no countdown left from the earlier password");
+  await page.fill("#pw", "third-pass 7"); await page.keyboard.press("Enter");
+  assert.equal(await visible(page, "#s-admin"), true, "the new password opens it at once");
   await ctx.close();
 });
 await check("choosing the password at 200%: after a refusal the box the keyboard is in, and the reason, are in the window", async () => {
@@ -2081,7 +2126,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await text(p2, "#login-lead"), "The administrator password was cleared. The price list was kept. Choose a new password and keep it somewhere safe.");
     await p2.fill("#pw", "reset-password"); await p2.fill("#pw2", "reset-password");
     await p2.click("#login-submit");
-    assert.equal(await text(p2, "#login-error"), "Those words are used to clear a forgotten password. Choose a different password.");
+    assert.equal(await text(p2, "#login-error"), "Those words clear a forgotten password. Choose others.");
   });
   await check("the password gone under an open price list (the browser's data cleared): the list closes and says why", async () => {
     await p2.fill("#pw", "third-2026"); await p2.fill("#pw2", "third-2026");

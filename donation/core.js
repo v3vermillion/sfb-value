@@ -959,7 +959,7 @@
 
   function passwordProblem(pw, again) {
     if (String(pw).length < PW_MIN) return "Use at least " + PW_MIN + " characters.";
-    if (isResetText(pw)) return "Those words are used to clear a forgotten password. Choose a different password.";
+    if (isResetText(pw)) return "Those words clear a forgotten password. Choose others.";   // one line: "Save password" does not move
     if (pw !== again) return "The passwords do not match. Type both again.";
     return "";
   }

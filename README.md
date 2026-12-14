@@ -88,7 +88,7 @@ new version.
   </tr>
 </table>
 
-<sub>Version 3.142408 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
+<sub>Version 3.172b48 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
 full size.</sub>
 
 ## Keep the price list safe
@@ -165,7 +165,7 @@ Edit the sources in `donation/` (`core.js` rules, `ui.js` screens, `page.html`, 
 node donation/build.mjs                         # rebuilds the single file; commit it with the sources
 node donation/build.mjs --check                 # fails when the committed file is not what the sources build
 node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
-node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (249 checks)
+node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (250 checks)
 BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox
 node donation/tests/powercut.mjs                # the browser killed a moment after Add: the product must be there
 BROWSER=firefox node donation/tests/powercut.mjs
