@@ -1146,17 +1146,19 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.deepEqual([s.outside, s.inside], [0, 0], "the correction offered is not a product");
     await page.click("#q-clear");
   });
+  /** Home, from the price list: a list changed since its last backup copy asks first ("No, leave without one"). */
+  const home = async () => { await page.click("#home-btn"); if (await page.locator("#ask[open]").count()) await page.click("#ask-no"); };
   await check("a price corrected while a donation is open is the donation's price too, and the screen says so; a second line is never made", async () => {
     await add(page, "bread", 2);
     const before = cents("Bread");
-    await page.click("#home-btn");
+    await home();
     await signIn(page);
     await page.fill("#admin-q", "bread");
     await page.click("#admin-table tbody tr:first-child [data-act=edit]");
     assert.equal(await page.inputValue("#e-name"), "Bread");
     await page.fill("#e-price", "2.00");
     await page.click("#edit button[type=submit]");
-    await page.click("#home-btn");
+    await home();
     assert.match(await text(page, "#resume-info"), new RegExp(money(200 * 2 + 2 * cents("Corn - 15 oz can")).replace("$", "\\$")), "Home already shows the new total");
     await page.click("#resume-btn");
     assert.equal(await text(page, "#don-note"), "The price list was changed while this donation was open: Bread is now $2.00 each (it was " + money(before) + "). The total uses the new price.");
@@ -1169,18 +1171,18 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal((await stored(page, "sfbdi.donation.v2")).lines.find((l) => l.name === "Bread").cents, 200, "saved so");
   });
   await check("a product deleted from the price list while a donation is open is said, and stays at its price until it is removed", async () => {
-    await page.click("#home-btn");
+    await home();
     await signIn(page);
     await page.click("#item-add");
     await page.fill("#e-name", "Test C"); await page.fill("#e-price", "1.25"); await page.click("#edit button[type=submit]");
-    await page.click("#home-btn");
+    await home();
     await page.click("#resume-btn");
     await add(page, "test c", 4);
-    await page.click("#home-btn");
+    await home();
     await signIn(page);
     await page.fill("#admin-q", "test c");
     await page.click("#admin-table [data-act=delete]"); await yes(page);
-    await page.click("#home-btn");
+    await home();
     await page.click("#resume-btn");
     assert.equal(await text(page, "#don-note"), "“Test C” is not on the price list now. It stays in this donation at its earlier price: click “Remove” on its line if it should not be counted.");
     assert.equal(await total(page), money(500 + 600 + 2 * cents("Corn - 15 oz can")));
@@ -1190,13 +1192,13 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
   await check("a finished donation keeps the prices its total was recorded with, also when it is opened again", async () => {
     await page.click("#finish-btn");
     const recorded = await text(page, "#finish-total");
-    await page.click("#home-btn");
+    await home();
     await signIn(page);
     await page.fill("#admin-q", "bread");
     await page.click("#admin-table tbody tr:first-child [data-act=edit]");
     await page.fill("#e-price", "2.50");
     await page.click("#edit button[type=submit]");
-    await page.click("#home-btn");
+    await home();
     assert.match(await text(page, "#home-last-text"), new RegExp("^Last donation: " + recorded.replace("$", "\\$")));
     await page.click("#home-last-show");
     await page.click("#finish-back");
