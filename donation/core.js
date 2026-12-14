@@ -748,7 +748,7 @@
   function cleanAlso(text) {
     const seen = new Set(), out = [];
     for (const p of String(text == null ? "" : text).split(/[,;\n]/)) {
-      const w = clean(p).slice(0, 40);
+      const w = clean(p).slice(0, 40).trim();          // trimmed again: a cut at a space must not leave one behind
       if (w && !seen.has(norm(w))) { seen.add(norm(w)); out.push(w); }
     }
     let s = out.join(", ");
@@ -807,19 +807,6 @@
       backup: isTime(v.backup) ? v.backup : "", dirty: v.dirty === true };
   }
 
-  function csvCell(v) {
-    let s = String(v == null ? "" : v);
-    if (/^[=+\-@]/.test(s)) s = "'" + s;                       // Excel would read it as a formula
-    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  }
-
-  /** The list as a spreadsheet file (opens in Excel). */
-  function toCSV(items) {
-    const rows = [["Description", "Price", "Store", "Other names"]];
-    for (const it of sortItems(items)) rows.push([it.name, (it.cents / 100).toFixed(2), it.store, it.also]);
-    return rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
-  }
-
   function makeBackup(items, listDate, counter, stamp) {
     return JSON.stringify({ app: "sfb-donation-inventory", version: 2, savedAt: new Date().toISOString(), listDate: listDate || "", listStamp: stamp || "", nextId: nextId(items, counter),
       items: items.map((it) => ({ id: it.id, name: it.name, cents: it.cents, store: it.store || "", also: it.also || "" })) }, null, 1);
@@ -846,12 +833,13 @@
   /** How list b differs from list a, item by item (by name): how many prices differ, how many items only one of them has. */
   function listDiff(a, b) {
     const A = new Map(a.map((it) => [norm(it.name), it])), B = new Map(b.map((it) => [norm(it.name), it]));
-    const d = { price: 0, onlyA: 0, onlyB: 0, other: 0 };
+    const d = { price: 0, onlyA: 0, onlyB: 0, other: 0, caps: 0 };
     for (const [k, x] of A) {
       const y = B.get(k);
       if (!y) d.onlyA++;
       else if (x.cents !== y.cents) d.price++;
-      else if (x.name !== y.name || (x.store || "") !== (y.store || "") || (x.also || "") !== (y.also || "")) d.other++;
+      else if ((x.store || "") !== (y.store || "") || (x.also || "") !== (y.also || "")) d.other++;
+      else if (x.name !== y.name) d.caps++;          // the same description but for its capitals ("Applesauce 24 oz", "Applesauce 24 Oz")
     }
     for (const k of B.keys()) if (!A.has(k)) d.onlyB++;
     return d;
@@ -946,11 +934,12 @@
   function makeSignIn(user, password, salt) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(normUser(user) + "\n" + password, salt, PW_ROUNDS) }; }
   function checkSignIn(user, password, rec) { return checkPassword(normUser(user) + "\n" + String(password == null ? "" : password), rec); }
   /**
-   * The food bank's sign-in as the file comes (the owner's of 2026-12-10). The repository is public, so only this is in
-   * it. The administrators can choose another one on the computer (the price list, "Change volunteers' sign-in"): that
+   * The food bank's sign-in as the file comes: the owner's username of 2026-12-10 and, since 2026-12-14, a password of
+   * four random words (the hash is public and can be tried offline: docs/DECISIONS.md, "the final pass"). The repository
+   * is public, so only this is in it. The administrators can choose another one on the computer (the price list, "Change volunteers' sign-in"): that
    * one is kept by the browser, made the same way, and read with readSignIn.
    */
-  const SIGN_IN = { salt: "a3d4d0eb831a826980f919fa2638b42c", rounds: PW_ROUNDS, hash: "f78cb163079fb03c80d335f38ca5b493c513382b4627b3b8971180c986f326a1" };
+  const SIGN_IN = { salt: "dc262fe8a4e10502aaf998b0b80b8b2a", rounds: PW_ROUNDS, hash: "f307cdf0d004879df724702f4ecc421a1c472941f67da3cd2cf70e4e8b8f20e7" };
   const USER_MIN = 3;
   /** A sign-in chosen on the computer, as the browser kept it ({ salt, rounds, hash, set, base }), or null. */
   function readSignIn(rec, builtIn) {
@@ -989,7 +978,7 @@
     CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,
     parsePrice, priceNeedsConfirm, formatMoney, parseQty, needsConfirm,
     findLine, addLine, canAdd, setLineQty, removeLine, lineTotal, donationTotal, donationCount, readDonation,
-    cleanAlso, validateItem, nextId, readList, toCSV, makeBackup, parseBackup, listDiff, isOlder,
+    cleanAlso, validateItem, nextId, readList, makeBackup, parseBackup, listDiff, isOlder,
     sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash, isResetText,
     normUser, makeSignIn, checkSignIn, SIGN_IN, readSignIn, usernameProblem,
   };

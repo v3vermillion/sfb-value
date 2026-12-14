@@ -139,17 +139,15 @@
       <h1>Price list</h1>
       <p class="quiet" id="admin-info"></p>
     </div>
-    <p id="admin-backup" class="notice" hidden>The price list has changes that are not in a backup copy. Save a backup copy now, then email the file to yourself or copy it to a USB drive.</p>
+    <p id="admin-backup" class="notice" hidden>The price list has changes that are not in a backup copy. When you finish your changes, save a backup copy. Then move it from the Downloads folder to Documents or OneDrive.</p>
     <div class="row wrap">
       <button type="button" id="item-add" class="primary">Add an item</button>
       <button type="button" id="list-print" class="secondary">Print the list</button>
       <button type="button" id="list-backup" class="secondary">Save a backup copy</button>
       <button type="button" id="list-restore" class="secondary">Load a backup copy</button>
-      <button type="button" id="list-csv" class="secondary">Make an Excel copy</button>
       <button type="button" id="pw-change" class="secondary">Change password</button>
       <button type="button" id="signin-change" class="secondary">Change volunteers’ sign-in</button>
       <button type="button" id="guide-btn" class="secondary">Instructions</button>
-      <button type="button" id="admin-lock" class="secondary">Lock and leave</button>
       <input type="file" id="restore-file" accept=".json,application/json" hidden>
     </div>
     <div class="row">
@@ -179,31 +177,32 @@
       <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer breaks. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the starting list and says so on the Home screen.</p>
       <h2>The volunteers’ sign-in</h2>
       <p>Everyone, administrators included, first signs in with the volunteers’ username and password (not printed here). Signing in lasts for that window until it is closed or someone clicks <b>Sign out</b>. If the browser offers to save the password, click <b>Never</b>.</p>
-      <p>To change them, click <b>Change volunteers’ sign-in</b> on the Price list screen. If they are forgotten, click <b>Administrators: forgot the username or password?</b> on the sign-in screen and type the administrator password.</p>
-      <h2>Save a backup copy after every change</h2>
+      <p>To change them, click <b>Change volunteers’ sign-in</b> on the Price list screen. The browser keeps the new ones with the price list. Where the list is lost, or on a new computer, the app’s own username and password apply again. If they are forgotten, click <b>Administrators: forgot the username or password?</b> on the sign-in screen and type the administrator password.</p>
+      <h2>Save a backup copy after a batch of changes</h2>
       <ol>
         <li>On the Price list screen, click <b>Save a backup copy</b>. The file is saved in the Downloads folder.</li>
-        <li>Email the file to yourself or copy it to a USB drive. A copy kept only on this computer is lost if the computer breaks.</li>
+        <li>Move the file from the Downloads folder to Documents or OneDrive. A copy in OneDrive is kept even if this computer breaks.</li>
       </ol>
       <h2>Get the price list back</h2>
       <p>Follow these steps on this computer or a new one:</p>
       <ol>
         <li>Open the app and open the price list.</li>
-        <li>Click <b>Load a backup copy</b> and choose the file. The file name includes the date and time it was saved.</li>
+        <li>Click <b>Load a backup copy</b> and choose the file. Its name includes the date and time.</li>
         <li>Read the question that opens. It shows how the backup copy differs from the current list and whether it is older. Nothing is replaced until you click <b>Yes, replace the list</b>.</li>
       </ol>
       <p>If you load the wrong copy or put back the starting list by mistake, click <b>Undo</b> on the Price list screen. The app shows how the two lists differ and asks before changing anything. <b>Undo</b> is available until the next change to the list.</p>
-      <p>A printed price list is a paper backup. Click <b>Make an Excel copy</b> to read the list in Excel. An Excel copy cannot be loaded as a backup copy.</p>
+      <p>A printed price list has the descriptions and prices only. Only a backup copy can bring the list back.</p>
       <h2>Change the price list</h2>
       <p>Click <b>Add an item</b>, or click <b>Change</b> or <b>Delete</b> beside an item. Products already added to a donation keep the price they were added with. Products added after the change use the new price.</p>
       <p>In “Other names”, type what else people call the item, separated by commas (for Jam: jelly, preserves, marmalade). Volunteers who type one of these names are shown the item. You do not need to add misspellings. The app recognizes close spellings.</p>
       <p>Add a brand only if it sells one kind of product (Jif for peanut butter). A brand that sells several kinds (Kraft) would bring up the item for all of them. Volunteers who type the brand with the product (“Kraft mac and cheese”) are shown the product anyway.</p>
       <p>An item that comes in several sizes needs the same names on every size. When you add a size, copy the names from another size. Words without commas between them are read as one name, and all of them must be typed to find the item. After you click <b>Save</b>, the app shows the names as it read them.</p>
+      <p>When you finish, click <b>Home</b>. It locks the price list and offers a backup copy if one is needed.</p>
       <h2>If the password is forgotten</h2>
       <ol>
         <li>Open the app, sign in, and click <b>Price list (administrators)</b>.</li>
         <li>In the Password box, type <b>#reset-password</b> and press Enter. The box shows dots, not the letters you type.</li>
-        <li>Click <b>Yes, clear it</b>. The price list is kept. The next person to open the price list chooses a new password.</li>
+        <li>Click <b>Yes, clear it</b>. The price list is kept. The next person chooses a new password.</li>
       </ol>
       <p>The same words also work in the browser’s address bar:</p>
       <ol>
@@ -211,15 +210,15 @@
         <li>Press the End key or the right-arrow key once. The blue disappears.</li>
         <li>Type <b>#reset-password</b> and press Enter.</li>
       </ol>
-      <p>If a search page or an error page opens instead, click the browser’s Back arrow and try again.</p>
-      <p>The password screen and the Price list screen show when the password was set, so you can tell if someone else has changed it.</p>
+      <p>If a search or error page opens, click the browser’s Back arrow, sign in, and try again.</p>
+      <p>The Price list screen shows when the password was set.</p>
       <h2>A newer version of the app</h2>
       <ol>
         <li>Save a backup copy.</li>
         <li>Put the new file where the old one was and delete the old one.</li>
         <li>Open the new file and check the version shown on the Home screen.</li>
       </ol>
-      <p>In Microsoft Edge and Google Chrome, the price list is kept. In another browser, load the backup copy.</p>
+      <p>Edge and Chrome keep the price list. In another browser, load the backup copy.</p>
       <h2>If the app says “This browser is not saving anything”</h2>
       <p>Save a backup copy and write down the total of the donation in progress. Then check that the browser window is not a private (InPrivate or Incognito) window, and ask the person who looks after the computer to free up disk space, or the browser’s own storage if the disk is not full.</p>
       <h2>This computer</h2>
@@ -246,7 +245,7 @@
       <p>Closing the window does not lose a donation. Open the app again and click <b>Continue the donation in progress</b>.</p>
       <p>If a product is not on the price list, ask an administrator what to do.</p>
       <h2>Signing in</h2>
-      <p>The app asks for the volunteers’ username and password in each new window, and again after the browser is closed. Capitals do not matter in the username; they do in the password. When you leave the computer, click <b>Sign out</b> on the Home screen: every window of the app signs out. A donation in progress is kept. If you forget the username or password, ask an administrator.</p>
+      <p>The app asks for the volunteers’ username and password in each new window, again after the browser is closed, and after the browser’s Back arrow brings it back. Capitals do not matter in the username; they do in the password. When you leave the computer, click <b>Sign out</b> on the Home screen: every window of the app signs out. A donation in progress is kept. If you forget the username or password, ask an administrator.</p>
       <h2>This computer</h2>
       <p id="help-computer"></p>
     </div>
@@ -302,7 +301,7 @@
     <p id="pwd-error" class="error" role="alert"></p>
     <label for="p-new">New password</label>
     <input id="p-new" type="password" autocomplete="off" maxlength="100" aria-describedby="p-hint">
-    <p id="p-hint" class="quiet">Use at least 4 characters.</p>
+    <p id="p-hint" class="quiet">Use at least 4 characters. Do not use the volunteers’ password.</p>
     <label for="p-new2">Type the new password again</label>
     <input id="p-new2" type="password" autocomplete="off" maxlength="100">
     <div class="row end foot">
@@ -316,7 +315,7 @@
 <dialog id="vsi" class="no-print">
   <form id="vsi-form" class="stack" novalidate>
     <h2>Change the volunteers’ sign-in</h2>
-    <p class="quiet">Everyone signs in on this computer with the new username and password from now on.</p>
+    <p class="quiet">Everyone signs in with the new username and password from now on, in this browser.</p>
     <label for="v-admin">Administrator password</label>
     <input id="v-admin" type="password" autocomplete="off" maxlength="100">
     <p id="vsi-error" class="error" role="alert"></p>

@@ -43,9 +43,10 @@ log, and *Start Donation* begins the next donation.
   hand.
 
 **Administrators (the administrator password as well).** *Price list (administrators)* opens the Price list screen: *Add an item*, *Change* or
-*Delete* beside an item, "Other names" for an item, *Print the list*, *Save a backup copy*, *Load a backup copy*, *Make
-an Excel copy*, *Change password* (the administrator password), *Change volunteers' sign-in* and the printable *Instructions*. The price list locks itself after 10 minutes without
-use.
+*Delete* beside an item, "Other names" for an item, *Print the list*, *Save a backup copy*, *Load a backup copy*,
+*Change password* (the administrator password), *Change volunteers' sign-in* and the printable *Instructions*. *Home*
+locks the price list again, in every window (it offers a backup copy first when one is needed), and it locks itself
+after 10 minutes without use.
 
 The full guide is [donation/README.md](donation/README.md): what volunteers see, backup copies, a forgotten password, a
 new version.
@@ -82,12 +83,12 @@ new version.
     <th>Help</th>
   </tr>
   <tr>
-    <td><img src="donation/screens/7-price-list.png" width="420" alt="Price list: add, print, backup copies, Excel copy, password, and each item with its price, store and other names"></td>
+    <td><img src="donation/screens/7-price-list.png" width="420" alt="Price list: add, print, backup copies, passwords, and each item with its price, store and other names"></td>
     <td><img src="donation/screens/8-help.png" width="420" alt="Help: how to total a donation, step by step"></td>
   </tr>
 </table>
 
-<sub>Version 3.1ab269 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
+<sub>Version 3.142408 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
 full size.</sub>
 
 ## Keep the price list safe
@@ -95,8 +96,8 @@ full size.</sub>
 - The price list, the password and the donations are kept by the browser on the PC, under that Windows sign-in. They
   are not in the file. Clearing the browser's history or "cookies and site data", another browser or sign-in, or a broken
   PC loses them.
-- Click *Save a backup copy* after every change to the price list, then email the file to yourself or copy it to a USB
-  drive.
+- Click *Save a backup copy* after a batch of changes to the price list, then move the file from the Downloads folder to
+  Documents or OneDrive.
 - For a new version: click *Save a backup copy*, then put the new file where the old one was. In Edge and Chrome the
   list is kept; in another browser, load the backup copy.
 
@@ -164,7 +165,7 @@ Edit the sources in `donation/` (`core.js` rules, `ui.js` screens, `page.html`, 
 node donation/build.mjs                         # rebuilds the single file; commit it with the sources
 node donation/build.mjs --check                 # fails when the committed file is not what the sources build
 node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
-node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (230 checks)
+node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (249 checks)
 BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox
 node donation/tests/powercut.mjs                # the browser killed a moment after Add: the product must be there
 BROWSER=firefox node donation/tests/powercut.mjs

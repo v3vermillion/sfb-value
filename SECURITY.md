@@ -7,8 +7,9 @@ before a fix is out.
 **What is public.** This repository holds code and documentation only. The deploy's credentials are GitHub Actions
 secrets, never in the repository. The volunteers' username and password are not in it either: the file holds only a
 salted, repeated SHA-256 of the two. Anyone can copy that hash from this public repository and try passwords against
-it offline, so a short or common password is weak there; an administrator can choose a new username and password on
-the PC (only their hash is kept, in the browser).
+it offline, so a short or common password is weak there: the file's password is four random words (about 48 bits,
+since 2026-12-14). An administrator can choose a new username and password on the PC (only their hash is kept, in the
+browser).
 
 **What the Donation Inventory stores.** The Donation Inventory (`donation/`) keeps the price list, the donations and a
 salted, repeated SHA-256 of the administrator password (and of the volunteers' sign-in, once an administrator changes

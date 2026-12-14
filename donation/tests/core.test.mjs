@@ -156,6 +156,9 @@ test("list editing: add, modify, duplicates and bad prices are refused; other na
   const milk = item("Milk Gallon");
   assert.ok(C.validateItem({ name: "Milk Gallon", price: "3.59" }, items, milk.id).item, "an item may keep its own name");
   assert.ok(C.cleanAlso("x".repeat(30) + "," + Array.from({ length: 40 }, (_, i) => "word" + i).join(",")).length <= 400);
+  const cut = C.cleanAlso("peanut butter natural creamy no stir 16 oz jar, pb");
+  assert.equal(cut, "peanut butter natural creamy no stir 16, pb", "a name cut at 40 characters keeps no space at its end");
+  assert.equal(C.cleanAlso(cut), cut, "cleaning twice changes nothing, so a backup copy of the list loads as the same list");
 });
 
 test("ids are never used twice", () => {
@@ -177,11 +180,6 @@ test("a stored list is checked; one saved by the first version keeps working and
   assert.equal(edited.items[0].also, "", "words the administrator removed stay removed");
   assert.deepEqual([edited.nextId, edited.backup, edited.dirty], [130, "2026-12-06T10:00:00.000Z", true]);
   for (const bad of [null, "x", {}, { items: "x" }, { items: [{ id: 1, name: "a", cents: 1.5 }] }, { items: [{ id: 1, name: "", cents: 1 }] }, { items: [null] }, { items: [{ id: 1, name: "a", cents: 1 }, { id: 2, name: "A", cents: 2 }] }]) assert.equal(C.readList(bad, items), null, JSON.stringify(bad));
-});
-
-test("spreadsheet export quotes what needs quoting and never writes a formula", () => {
-  const csv = C.toCSV([{ name: 'Soup, "big"', cents: 172, store: "Walmart", also: "campbells, canned soup" }, { name: "-Dash first", cents: 100, store: "=1+1", also: "" }]);
-  assert.equal(csv, 'Description,Price,Store,Other names\r\n\'-Dash first,1.00,\'=1+1,\r\n"Soup, ""big""",1.72,Walmart,"campbells, canned soup"\r\n');
 });
 
 test("backup: what is saved loads back the same, ids and search words included; anything else is refused", () => {
@@ -208,6 +206,19 @@ test("backup: what is saved loads back the same, ids and search words included; 
   assert.ok(C.parseBackup(JSON.stringify({ app: "sfb-donation-inventory", items: [{ name: "x", cents: "5" }] })).error);
   assert.ok(C.parseBackup(JSON.stringify({ app: "sfb-donation-inventory", items: [{ name: "a", cents: 1 }, { name: "A", cents: 2 }] })).error);
   assert.deepEqual(C.parseBackup(JSON.stringify({ app: "sfb-donation-inventory", items: [{ id: 3, name: "a", cents: 1 }, { id: 3, name: "b", cents: 2 }] })).items.map((it) => it.id), [1, 2], "ids that clash are renumbered");
+
+});
+
+test("backup: the question before loading names each kind of difference truly", () => {
+  const a = [{ id: 1, name: "Applesauce 24 oz", cents: 282, store: "Walmart", also: "musselmans" }, { id: 2, name: "Rice", cents: 350, store: "", also: "" },
+    { id: 3, name: "Beans", cents: 99, store: "", also: "" }, { id: 4, name: "Tuna", cents: 120, store: "", also: "" }];
+  const b = [{ id: 1, name: "Applesauce 24 Oz", cents: 282, store: "Walmart", also: "musselmans" }, { id: 2, name: "Rice", cents: 399, store: "", also: "" },
+    { id: 3, name: "Beans", cents: 99, store: "Aldi", also: "" }, { id: 5, name: "Corn", cents: 80, store: "", also: "" }];
+  assert.deepEqual(C.listDiff(a, b), { price: 1, onlyA: 1, onlyB: 1, other: 1, caps: 1 }, "capitals alone are not called a different store or other names");
+  assert.deepEqual(C.listDiff(a, a), { price: 0, onlyA: 0, onlyB: 0, other: 0, caps: 0 });
+  const long = { id: 9, name: "Peanut butter", cents: 299, store: "", also: C.cleanAlso("peanut butter natural creamy no stir 16 oz jar, pb") };
+  const again = C.parseBackup(C.makeBackup([long], listDate, 10)).items;
+  assert.deepEqual(C.listDiff([long], again), { price: 0, onlyA: 0, onlyB: 0, other: 0, caps: 0 }, "a copy just saved loads as the same list");
 });
 
 test("password: SHA-256 is the standard one; only the right password opens", () => {

@@ -4,7 +4,7 @@ Built to the food bank's specification of 12/04/26 ("Donation Inventory APP") an
 look up the standard price of each donated product and keep a running total for the donation log.
 One file, `SEFB-Donation-Inventory.html`. It runs on the food bank's one PC by double-clicking it: no install, no internet.
 The same file is also served at https://sfb-value.forgetraining.workers.dev ("What to know" says what that changes).
-The sign-in screen and the Home screen show its version (for example `Version 3.1ab269`); two different files never
+The sign-in screen and the Home screen show its version (for example `Version 3.142408`); two different files never
 show the same one.
 
 ## Setting up the PC (once)
@@ -74,15 +74,17 @@ Finish stay at the top. Finish shows the total to write in the donation log; Sta
 
 ## The price list (administrators: the sign-in, then the administrator password)
 Add, change or delete items; give an item other names ("Other names"); print the list (description and price);
-save a backup copy; load a backup copy; make an Excel copy (for reading); change the administrator password; change the
-volunteers' sign-in.
-The screen locks itself after 10 minutes without use.
+save a backup copy; load a backup copy; change the administrator password; change the volunteers' sign-in.
+*Home* locks it again in every window (it offers a backup copy first when the list has changes that are in none), and
+it locks itself after 10 minutes without use.
 
 ## What to know
 - The list and its changes are kept **on that PC, in that browser, under that Windows sign-in**, not in the file and
   not on the internet. Clearing the browser's history ("cookies and site data"), another browser or sign-in, or a broken
   PC loses them. The app then shows the starting list dated November 1, 2026 and says so on the Home screen.
-- So: **save a backup copy after every change and take the file off the PC** (email or USB). The app asks for it when
+- So: **save a backup copy after a batch of changes and move it from the Downloads folder to Documents or OneDrive**
+  (OneDrive keeps it if the PC breaks). When an administrator opens the price list, the app asks the browser to keep
+  its data even when the disk runs low (persistent storage; Edge and Chrome decide by themselves). The app asks for a backup when
   the price list is left with changes not backed up. Load a backup copy describes both lists before it replaces
   anything and says when the copy is older; when the current list has changes that are in no backup copy, it saves one
   first; one Undo (it asks first, and says how the two lists differ) puts the previous list back.
@@ -103,8 +105,8 @@ The screen locks itself after 10 minutes without use.
 - **If the password is forgotten:** open the file, sign in, click **Price list (administrators)**, type `#reset-password` in the
   Password box and press Enter. Click **Yes, clear it**, then choose a new password. The list is kept. The same words
   work in the browser's address bar: click in it (the whole address turns blue), press the End key or the right-arrow
-  key once, type `#reset-password`, press Enter; if a search page opens instead, click the browser's Back arrow and try
-  again. (The steps are in the printed administrator instructions; the Price list screen shows when the password was
+  key once, type `#reset-password`, press Enter; if a search page opens instead, click the browser's Back arrow, sign
+  in again, and try again. (The steps are in the printed administrator instructions; the Price list screen shows when the password was
   set.)
 - A newer version: save a backup copy, then put the new file where the old one was. In Edge and Chrome the list is
   kept; in another browser, load the backup copy.
@@ -125,6 +127,6 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts and the reviews found, and the volunteers' sign-in (230 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
+  shifts and the reviews found, and the volunteers' sign-in (249 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; the `donation` workflow runs it in both)
