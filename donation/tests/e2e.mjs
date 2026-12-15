@@ -203,7 +203,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     for (const s of ["home", "donation", "finish", "login", "admin", "guide", "help"]) assert.equal(await visible(page, "#s-" + s), false, s + " is hidden");
     assert.equal(await visible(page, "#home-btn"), false, "no Home link");
     assert.equal(await focusId(page), "si-user", "the cursor is in the Username box");
-    assert.match(await text(page, "#signin-version"), /^Version 3\.[0-9a-f]{6}$/);
+    assert.match(await text(page, "#signin-version"), /^Version \d+\.\d+$/);
     assert.deepEqual(await smallText(page), [], "no text under 20 px");
     assert.equal(await sideways(page), 0);
     await shot(page, "00-signin");
@@ -388,9 +388,10 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await page.fill("#v-admin", adminPw); await page.fill("#v-user", user); await page.fill("#v-new", pw); await page.fill("#v-new2", again);
     await page.click("#vsi-form button[type=submit]");
   };
-  const under = (id) => page.evaluate((b) => document.getElementById(b).nextElementSibling && document.getElementById(b).nextElementSibling.id, id);
+  const under = (id) => page.evaluate((b) => { const n = document.getElementById(b), at = n.closest(".pw-box") || n; return at.nextElementSibling && at.nextElementSibling.id; }, id);
   await check("sign-in screen: the boxes and the button only; no way in for administrators before an administrator password is set", async () => {
     assert.equal(await page.locator("#s-signin .lead").count(), 0, "no line above the boxes");
+    assert.deepEqual(await page.locator("#s-signin p.quiet").evaluateAll((ps) => ps.map((p) => p.id)), ["signin-version"], "under the button: only the version (no line about who has the username and password)");
     assert.equal(await visible(page, "#signin-admin"), false);
     await page.evaluate(() => document.getElementById("signin-admin").click());   // even pressed by a script: the screen that chooses a password is never shown
     assert.equal(await visible(page, "#s-signin"), true);
@@ -982,7 +983,11 @@ await check("“Change volunteers’ sign-in” at 100% to 300%: the box the key
     await page.waitForSelector("#vsi[open]");
     await page.waitForTimeout(200);
     assert.equal(await inForm("v-admin"), true, w + " x " + h + ", opened: v-admin");
-    for (const id of ["v-user", "v-new", "v-new2"]) { await page.keyboard.press("Tab"); await page.waitForTimeout(200); assert.equal(await focusId(page), id); assert.equal(await inForm(id), true, w + " x " + h + ": " + id); }
+    for (const id of ["v-user", "v-new", "v-new2"]) {
+      await page.keyboard.press("Tab");
+      if (await page.evaluate(() => document.activeElement.className === "pw-eye")) await page.keyboard.press("Tab");   // the eye of the box before
+      await page.waitForTimeout(200); assert.equal(await focusId(page), id); assert.equal(await inForm(id), true, w + " x " + h + ": " + id);
+    }
     await page.fill("#v-admin", "wrong"); await page.fill("#v-user", "Some Desk"); await page.fill("#v-new", "Some pass 1"); await page.fill("#v-new2", "Some pass 1");
     await page.keyboard.press("Enter");
     await page.waitForTimeout(200);
@@ -1022,6 +1027,270 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
 }
 
 // =====================================================================================================================
+// 0d. The owner's review of 2026-12-14 (docs/DECISIONS.md, that date): the eye on a password box, the product list
+//     only while a name is typed, and a price corrected while a donation is open
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh({ signedOut: true });
+  const eyeOf = (id) => "#" + id + " + .pw-eye";
+  await check("every password box has an eye: it shows what was typed and hides it again; the keyboard stays in the box", async () => {
+    const boxes = await page.evaluate(() => Array.from(document.querySelectorAll(".pw-box")).map((w) => {
+      const i = w.querySelector("input"), e = w.querySelector(".pw-eye");
+      return [i.id, i.type, i.spellcheck, e.getAttribute("aria-controls"), e.getAttribute("aria-label"), e.getAttribute("aria-pressed"), e.type];
+    }));
+    assert.deepEqual(boxes.map((b) => b[0]), ["si-pw", "pw", "pw2", "p-old", "p-new", "p-new2", "v-admin", "v-new", "v-new2"]);
+    for (const b of boxes) assert.deepEqual(b.slice(1), ["password", false, b[0], "Show password", "false", "button"], b[0]);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('input[type="password"]').length), 9, "no password box without its eye");
+    await page.fill("#si-user", TEST_USER);
+    await page.fill("#si-pw", "abc");
+    await page.click(eyeOf("si-pw"));
+    assert.equal(await page.getAttribute("#si-pw", "type"), "text", "shown");
+    assert.equal(await page.getAttribute(eyeOf("si-pw"), "aria-pressed"), "true");
+    assert.equal(await focusId(page), "si-pw", "typing goes on in the box");
+    await page.keyboard.type("d");
+    assert.equal(await page.inputValue("#si-pw"), "abcd", "at the end of what was typed");
+    await page.click(eyeOf("si-pw"));
+    assert.equal(await page.getAttribute("#si-pw", "type"), "password", "hidden again");
+    assert.equal(await page.getAttribute(eyeOf("si-pw"), "aria-pressed"), "false");
+    await page.focus("#si-pw");
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.className), "pw-eye", "the eye is reached with Tab");
+    await page.keyboard.press("Space");
+    assert.equal(await page.getAttribute("#si-pw", "type"), "text", "and pressed with Space");
+    assert.equal(await page.evaluate(() => document.activeElement.className), "pw-eye", "the keyboard stays on the eye");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.getAttribute("#si-pw", "type"), "password");
+    const r = await page.evaluate(() => { const i = document.getElementById("si-pw").getBoundingClientRect(), e = document.querySelector("#si-pw + .pw-eye").getBoundingClientRect(); return [e.left >= i.left, e.right <= i.right, e.top >= i.top, e.bottom <= i.bottom, e.width >= 36, e.height >= 36]; });
+    assert.deepEqual(r, [true, true, true, true, true, true], "the eye is inside the box, and big enough to hit");
+    assert.ok(readFileSync(file, "utf8").includes("input::-ms-reveal { display: none; }"), "Edge does not draw its own eye beside it");
+  });
+  await check("a password on show is hidden again when the form is sent, when the screen changes and when a box closes", async () => {
+    await page.fill("#si-pw", "wrong pass");
+    await page.click(eyeOf("si-pw"));
+    await page.press("#si-pw", "Enter");
+    assert.equal(await text(page, "#signin-error"), "The username or password is incorrect. Try again.");
+    assert.equal(await page.getAttribute("#si-pw", "type"), "password", "a refused password is not left on show");
+    await useTestSignIn(page);
+    await page.fill("#si-pw", TEST_PW);
+    await page.click(eyeOf("si-pw"));
+    await page.press("#si-pw", "Enter");
+    assert.equal(await visible(page, "#s-home"), true);
+    assert.equal(await page.getAttribute("#si-pw", "type"), "password", "signed in: hidden for the next person");
+    await page.click("#admin-btn");
+    await page.fill("#pw", PASSWORD);
+    await page.click(eyeOf("pw"));
+    await page.fill("#pw2", PASSWORD);
+    await page.click(eyeOf("pw2"));
+    assert.deepEqual([await page.getAttribute("#pw", "type"), await page.getAttribute("#pw2", "type")], ["text", "text"], "each box has its own eye");
+    await page.click("#home-btn");
+    await page.click("#admin-btn");
+    assert.deepEqual([await page.getAttribute("#pw", "type"), await page.getAttribute("#pw2", "type")], ["password", "password"], "another screen: hidden");
+    await page.fill("#pw", PASSWORD); await page.fill("#pw2", PASSWORD); await page.click("#login-submit");
+    assert.equal(await visible(page, "#s-admin"), true);
+    await page.click("#pw-change");
+    await page.fill("#p-new", "new pass 1");
+    await page.click(eyeOf("p-new"));
+    assert.equal(await page.getAttribute("#p-new", "type"), "text");
+    await page.click("#pwd-cancel");
+    await page.click("#pw-change");
+    assert.equal(await page.getAttribute("#p-new", "type"), "password", "the box closed: hidden");
+    await page.click("#pwd-cancel");
+    await page.click("#signin-change");
+    await page.fill("#v-new", "abcd");
+    await page.click(eyeOf("v-new"));
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#vsi[open]").count(), 0);
+    await page.waitForFunction(() => document.getElementById("v-new").type === "password", null, { timeout: 2000 }).catch(() => {});   // a dialog's "close" comes a moment after it closes
+    assert.equal(await page.getAttribute("#v-new", "type"), "password", "closed with Esc: hidden");
+    await page.click("#home-btn");
+  });
+  await check("the search box lists nothing until a letter is typed, and nothing again once it is emptied", async () => {
+    await page.click("#start-btn");
+    const listed = () => page.evaluate(() => document.querySelectorAll("#results .result").length);
+    assert.equal(await listed(), 0, "an empty box: no list");
+    assert.equal(await visible(page, "#results"), false);
+    assert.equal(await text(page, "#q-help"), "Type the product name.");
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await page.evaluate(() => document.querySelectorAll("#results .active").length), 0, "↓ in an empty box highlights nothing");
+    await page.keyboard.type("p");
+    assert.ok((await listed()) > 0, "the first letter lists the products");
+    await page.keyboard.press("Backspace");
+    assert.equal(await listed(), 0, "emptied with Backspace: no list");
+    await page.keyboard.type("corn");
+    assert.ok((await listed()) > 0);
+    await page.click("#q-clear");
+    assert.equal(await listed(), 0, "“Clear”: no list");
+    await add(page, "corn", 2);
+    assert.equal(await page.inputValue("#q"), "");
+    assert.equal(await listed(), 0, "after a product is added: no list");
+    assert.equal(await text(page, "#q-help"), "Type the product name.");
+  });
+  await check("products are in a list of products only: no empty list, and the reasons and corrections are never in one", async () => {
+    const shape = () => page.evaluate(() => ({
+      lists: Array.from(document.querySelectorAll("#results [role=listbox]")).map((l) => l.querySelectorAll("[role=option]").length),
+      outside: document.querySelectorAll("#results [role=option]").length - document.querySelectorAll("#results [role=listbox] [role=option]").length,
+      inside: document.querySelectorAll("#results [role=listbox] :is(.results-note, .fix, .fixes)").length,
+      results: document.getElementById("results").getAttribute("role"),
+    }));
+    await page.fill("#q", "pea");
+    let s = await shape();
+    assert.ok(s.lists.length >= 2 && s.lists.every((n) => n > 0), "one list for the best matches, one under “Other matching products:”");
+    assert.deepEqual([s.outside, s.inside, s.results], [0, 0, null]);
+    assert.equal(await page.evaluate(() => document.querySelector("#results [aria-labelledby]") && document.getElementById(document.querySelector("#results [aria-labelledby]").getAttribute("aria-labelledby")).textContent), "Other matching products:");
+    await page.fill("#q", "zzzzq");
+    s = await shape();
+    assert.deepEqual(s.lists, [], "nothing matches: no list at all");
+    assert.match(await text(page, "#results"), /“zzzzq” is not on the price list\.|No product matches/);
+    await page.fill("#q", "spagetti");
+    s = await shape();
+    assert.ok(s.lists.length >= 1 && await page.locator("#results .fix").count() >= 1);
+    assert.deepEqual([s.outside, s.inside], [0, 0], "the correction offered is not a product");
+    await page.click("#q-clear");
+  });
+  /** Home, from the price list: a list changed since its last backup copy asks first ("No, leave without one"). */
+  const home = async () => { await page.click("#home-btn"); if (await page.locator("#ask[open]").count()) await page.click("#ask-no"); };
+  await check("a price corrected while a donation is open is the donation's price too, and the screen says so; a second line is never made", async () => {
+    await add(page, "bread", 2);
+    const before = cents("Bread");
+    await home();
+    await signIn(page);
+    await page.fill("#admin-q", "bread");
+    await page.click("#admin-table tbody tr:first-child [data-act=edit]");
+    assert.equal(await page.inputValue("#e-name"), "Bread");
+    await page.fill("#e-price", "2.00");
+    await page.click("#edit button[type=submit]");
+    await home();
+    assert.match(await text(page, "#resume-info"), new RegExp(money(200 * 2 + 2 * cents("Corn - 15 oz can")).replace("$", "\\$")), "Home already shows the new total");
+    await page.click("#resume-btn");
+    assert.equal(await text(page, "#don-note"), "The price list was changed while this donation was open: Bread is now $2.00 each (it was " + money(before) + "). The total uses the new price.");
+    assert.equal(await total(page), money(400 + 2 * cents("Corn - 15 oz can")));
+    assert.equal(await visible(page, "#undo-btn"), false, "“Undo” would put the old price back: not offered");
+    await add(page, "bread", 1);
+    assert.deepEqual(await lines(page), ["Bread x3", "Corn - 15 oz can x2"], "the same product at its one price: one line");
+    assert.equal(await total(page), money(600 + 2 * cents("Corn - 15 oz can")));
+    assert.equal(await visible(page, "#don-note"), false, "said until the donation is next changed");
+    assert.equal((await stored(page, "sfbdi.donation.v2")).lines.find((l) => l.name === "Bread").cents, 200, "saved so");
+  });
+  await check("a product deleted from the price list while a donation is open is said, and stays at its price until it is removed", async () => {
+    await home();
+    await signIn(page);
+    await page.click("#item-add");
+    await page.fill("#e-name", "Test C"); await page.fill("#e-price", "1.25"); await page.click("#edit button[type=submit]");
+    await home();
+    await page.click("#resume-btn");
+    await add(page, "test c", 4);
+    await home();
+    await signIn(page);
+    await page.fill("#admin-q", "test c");
+    await page.click("#admin-table [data-act=delete]"); await yes(page);
+    await home();
+    await page.click("#resume-btn");
+    assert.equal(await text(page, "#don-note"), "“Test C” is not on the price list now. It stays in this donation at its earlier price: click “Remove” on its line if it should not be counted.");
+    assert.equal(await total(page), money(500 + 600 + 2 * cents("Corn - 15 oz can")));
+    await page.click("#lines [data-act=remove][aria-label='Remove Test C']");
+    assert.equal(await visible(page, "#don-note"), false, "removed: nothing to say");
+  });
+  await check("a finished donation keeps the prices its total was recorded with, also when it is opened again", async () => {
+    await page.click("#finish-btn");
+    const recorded = await text(page, "#finish-total");
+    await home();
+    await signIn(page);
+    await page.fill("#admin-q", "bread");
+    await page.click("#admin-table tbody tr:first-child [data-act=edit]");
+    await page.fill("#e-price", "2.50");
+    await page.click("#edit button[type=submit]");
+    await home();
+    assert.match(await text(page, "#home-last-text"), new RegExp("^Last donation: " + recorded.replace("$", "\\$")));
+    await page.click("#home-last-show");
+    await page.click("#finish-back");
+    assert.equal(await total(page), recorded, "opened again: the recorded prices");
+    assert.doesNotMatch(await text(page, "#don-note"), /price list was changed/);
+    assert.equal((await stored(page, "sfbdi.donation.v2")).lines.find((l) => l.name === "Bread").cents, 200);
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
+// 0e. What the review of those changes found (docs/DECISIONS.md 2026-12-14)
+// =====================================================================================================================
+{
+  const { ctx, page: a } = await fresh();
+  const b = person(await ctx.newPage());
+  watch(b);
+  await b.goto(file.href);
+  /** Home, from the price list: a list changed since its last backup copy asks first ("No, leave without one"). */
+  const home = async (p) => { await p.click("#home-btn"); if (await p.locator("#ask[open]").count()) await p.click("#ask-no"); };
+  const setPrice = async (p, typed, name, price) => {
+    await signIn(p);
+    await p.fill("#admin-q", typed);
+    await p.click("#admin-table tbody tr:first-child [data-act=edit]");
+    assert.equal(await p.inputValue("#e-name"), name);
+    await p.fill("#e-price", price);
+    await p.click("#edit button[type=submit]");
+  };
+  const NOTE = "The price list was changed while this donation was open: Bread is now $2.00 each (it was " + money(cents("Bread")) + "). The total uses the new price.";
+  await check("“Undo” never puts a line back at a price the price list no longer has", async () => {
+    await a.click("#start-btn");
+    await add(a, "bread", 1);
+    await add(a, "corn", 2);
+    assert.deepEqual(await lines(a), ["Corn - 15 oz can x2", "Bread x1"]);
+    await a.click("#lines li:first-child [data-act=remove]");
+    assert.equal(await visible(a, "#undo-btn"), true);
+    await home(a);
+    await setPrice(a, "corn", "Corn - 15 oz can", "5.00");
+    await home(a);
+    await a.click("#resume-btn");
+    assert.equal(await visible(a, "#undo-btn"), false, "the removed line had the old price: no Undo");
+    assert.deepEqual(await lines(a), ["Bread x1"]);
+    assert.equal(await total(a), money(cents("Bread")));
+  });
+  await check("a price that followed the list is said in every window, also one that was elsewhere then, until the donation is next changed", async () => {
+    await home(a);
+    await a.click("#help-btn");                                  // this window is on Help while the other corrects the price
+    await setPrice(b, "bread", "Bread", "2.00");
+    await home(b);                                               // the other window reprices the donation and saves it
+    await b.click("#resume-btn");
+    assert.equal(await text(b, "#don-note"), NOTE);
+    await a.click("#help-back");
+    assert.match(await text(a, "#resume-info"), new RegExp("^1 item, \\$2\\.00"));
+    await a.click("#resume-btn");
+    assert.equal(await text(a, "#don-note"), NOTE, "said here too");
+    await add(b, "tuna", 1);                                     // the next change, in either window, ends it in both
+    await a.waitForFunction(() => document.querySelectorAll("#lines li").length === 2);
+    assert.equal(await visible(a, "#don-note"), false);
+    assert.equal(await visible(b, "#don-note"), false);
+    assert.equal((await stored(a, "sfbdi.donation.v2")).repriced, undefined);
+  });
+  await check("a window whose price list could not be saved does not reprice the donation: no window rewrites it over and over", async () => {
+    await a.evaluate(() => { window.donWrites = 0; addEventListener("storage", (e) => { if (e.key === "sfbdi.donation.v2") window.donWrites++; }); });
+    await b.evaluate(() => {
+      const set = (window.realSet = Storage.prototype.setItem);
+      Storage.prototype.setItem = function (k, v) { if (k === "sfbdi.list.v1") throw new DOMException("full", "QuotaExceededError"); return set.call(this, k, v); };
+    });
+    await home(b);
+    await setPrice(b, "tuna", "Tuna 5 oz can", "3.00");
+    await home(b);                                               // its list is in this window only: the saved one still says the old price
+    await b.waitForTimeout(1500);
+    assert.ok((await a.evaluate(() => window.donWrites)) <= 1, "written " + (await a.evaluate(() => window.donWrites)) + " times");
+    assert.equal(await total(a), money(200 + cents("Tuna 5 oz can")), "the saved price list's prices");
+    await b.evaluate(() => { Storage.prototype.setItem = window.realSet; });
+  });
+  await check("125%: a box with only spaces left in it is an empty box: the page goes back to its top", async () => {
+    await a.setViewportSize({ width: 1093, height: 504 });
+    await a.focus("#q");
+    await a.keyboard.type(" p");
+    assert.ok((await rows(a)).length > 0);
+    await a.keyboard.press("Backspace");
+    assert.equal(await a.inputValue("#q"), " ");
+    assert.equal((await rows(a)).length, 0);
+    assert.equal(await a.evaluate(() => Math.round(window.scrollY)), 0, "as for an empty box");
+    await a.keyboard.press("Backspace");
+    await a.setViewportSize(SIZE);
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
 // 1. The specification, start to finish
 // =====================================================================================================================
 {
@@ -1030,7 +1299,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await page.locator("#no-start").count(), 0);
     assert.equal(await visible(page, "#warning"), false);
     assert.match(await text(page, "#home-list-info"), /^Price list: 120 items · last changed November 1, 2026$/);
-    assert.match(await text(page, "#home-version"), /^Version 3\.[0-9a-f]{6}$/);
+    assert.match(await text(page, "#home-version"), /^Version \d+\.\d+$/);
     assert.match(await text(page, "#setup-notice"), /Setup is not finished on this computer.*starting list dated November 1, 2026/);
     assert.equal(await focusId(page), "", "nothing has the focus: a stray Enter does nothing");
     await shot(page, "01-home");
@@ -1342,18 +1611,22 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
 {
   const { ctx, page } = await fresh();
   await page.click("#start-btn");
-  await check("an empty product box: no row is marked and Enter does nothing", async () => {
-    assert.equal((await rows(page)).length, 120);
+  await check("an empty product box: nothing is listed or marked, and Enter and the arrow keys do nothing", async () => {
+    assert.equal((await rows(page)).length, 0, "the products are listed once something is typed (docs/DECISIONS.md 2026-12-14)");
     assert.equal(await activeRow(page), null);
     await page.keyboard.press("Enter");
     assert.equal(await visible(page, "#pick"), false);
-    await page.keyboard.press("ArrowDown");                    // the arrow keys still reach the list
-    assert.equal(await activeRow(page), "Air freshener");
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowUp");
-    assert.equal(await activeRow(page), "Yogurt 32 oz");
+    assert.equal(await activeRow(page), null);
+    await page.keyboard.press("Enter");
+    assert.equal(await visible(page, "#pick"), false);
     await page.keyboard.type("y");
+    await page.keyboard.press("ArrowDown");                    // the arrow keys reach the list
+    assert.equal(await activeRow(page), (await rows(page))[0]);
     await page.keyboard.press("Backspace");
     assert.equal(await activeRow(page), null);
+    assert.equal((await rows(page)).length, 0);
   });
   await check("Enter held down chooses the item once: no error appears and nothing is added", async () => {
     await page.fill("#q", "wipes");
@@ -1366,7 +1639,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await page.click("#pick-back");
   });
   await check("a double-click on a product chooses it once and touches nothing else", async () => {
-    await page.fill("#q", "");
+    await page.fill("#q", "c");
     await page.dblclick("#results .result >> nth=3");
     assert.equal(await visible(page, "#pick"), true);
     assert.equal(await page.locator("#qty-error").innerText(), "");
@@ -1635,12 +1908,14 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
   }
   await check("the product list ends inside the window, and the + and - buttons are full size", async () => {
     await page.setViewportSize(SIZE);
-    await page.fill("#q", "");
+    await page.fill("#q", "c");                                  // the list shows only while a name is typed
+    assert.ok((await rows(page)).length >= 10);
     const box = await page.evaluate(() => { const r = document.getElementById("results").getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: window.innerHeight }; });
     assert.ok(box.bottom <= box.h, "bottom " + box.bottom + " of " + box.h);
     assert.ok(box.bottom - box.top >= 220, "at least five rows show");
     const b = await page.evaluate(() => Array.from(document.querySelectorAll(".qty-ctl button")).map((n) => { const r = n.getBoundingClientRect(); return [r.width, r.height]; }));
     assert.ok(b.every(([w, h]) => w >= 48 && h >= 44), JSON.stringify(b[0]));
+    await page.fill("#q", "");
   });
   await check("no text on any screen is smaller than 20 px", async () => {
     const seen = {};
@@ -2059,7 +2334,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.match(f, /Price list: 120 items, last changed November 1, 2026\./);
     assert.match(f, /Administrator password: set \w+ \d+, \d{4} at \d+:\d\d [AP]M\./);
     assert.match(await text(p2, "#guide-text"), /If the app says “This browser is not saving anything”/);
-    assert.match(f, /Opened from: a file on this computer\. Version 3\.[0-9a-f]{6}\./);
+    assert.match(f, /Opened from: a file on this computer\. Version \d+\.\d+\./);
     await p2.click("#guide-back");
     assert.equal(await visible(p2, "#s-admin"), true);
   });
@@ -2176,7 +2451,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.deepEqual(await lines(b), []);
     assert.equal(await a.evaluate(() => JSON.parse(localStorage.getItem("sfbdi.donation.v2")).started), await b.evaluate(() => JSON.parse(localStorage.getItem("sfbdi.donation.v2")).started), "the same new donation, not another one");
   });
-  await check("two windows: a price changed in one is the price in the other at once; lines already added keep theirs", async () => {
+  await check("two windows: a price changed in one is the price in the other at once, also of the lines already added (said there)", async () => {
     await add(a, "bread", 2);                                    // Bread at the old price
     await b.click("#home-btn");
     await signIn(b);
@@ -2185,14 +2460,17 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await b.inputValue("#e-name"), "Bread");
     await b.fill("#e-price", "2.00");
     await b.click("#edit button[type=submit]");
+    await a.waitForFunction(() => /^The price list was changed while this donation was open: Bread is now \$2\.00 each/.test(document.getElementById("don-note").textContent));
+    assert.deepEqual(await lines(a), ["Bread x2"]);
+    assert.equal(await total(a), money(400), "the line already added has the new price");
     await a.fill("#q", "bread");
     await a.waitForFunction(() => document.querySelector("#results .result .price").textContent === "$2.00");
     await a.keyboard.press("ArrowDown");
     await a.keyboard.press("Enter");
     await a.keyboard.type("1");
     await a.keyboard.press("Enter");
-    assert.deepEqual(await lines(a), ["Bread x1", "Bread x2"], "a new price is a new line, never added to the old one");
-    assert.equal(await total(a), money(200 + 2 * cents("Bread")));
+    assert.deepEqual(await lines(a), ["Bread x3"], "added to its line: one product, one price");
+    assert.equal(await total(a), money(600));
   });
   await check("an item deleted and another added in its place never joins the old line", async () => {
     await b.fill("#admin-q", "");
@@ -2209,7 +2487,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await a.waitForFunction(() => document.querySelectorAll("#results .result").length === 1);
     await a.keyboard.press("Enter"); await a.keyboard.type("1"); await a.keyboard.press("Enter");
     assert.deepEqual((await lines(a)).slice(0, 2), ["Test B x1", "Test A x21"]);
-    assert.equal(await total(a), money(2300 + 2100 + 200 + 2 * cents("Bread")));
+    assert.equal(await total(a), money(2300 + 2100 + 600));
     const ids = (await stored(a, "sfbdi.list.v1")).items.filter((x) => /^Test/.test(x.name)).map((x) => x.id);
     assert.deepEqual(ids, [122]);
   });
@@ -2717,9 +2995,12 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     }
     await page.setViewportSize(SIZE);
     await page.fill("#q", "");
-    await page.waitForFunction(() => document.querySelectorAll("#results .result").length === 120, null, { timeout: 5000 }).catch(() => {});   // the page hears of its new size a moment later
-    assert.equal((await rows(page)).length, 120, "two columns: the whole list is beside the box again");
+    await page.waitForTimeout(300);                              // the page hears of its new size a moment later
+    assert.deepEqual(await rows(page), [], "two columns: an empty box lists nothing either");
+    await page.keyboard.type("c");
+    assert.ok((await rows(page)).length > 10, "two columns: typing shows the list beside the box");
     assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("results")).overscrollBehaviorY), "contain");
+    await page.fill("#q", "");
     assert.deepEqual(await lines(page), ["Bread x2"], "nothing was added on the way");
   });
   await check("a double-click on Add leaves the keyboard in the product box", async () => {
@@ -3022,7 +3303,8 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.fill("#q", "zzzz");
     assert.equal((await text(page, "#q-help")).trim(), "");
     await page.fill("#q", "");
-    assert.equal(await text(page, "#q-help"), "Click the product, or press ↓ to highlight it, then Enter.");
+    assert.equal(await text(page, "#q-help"), "Type the product name.", "an empty box: no list, and the line says what to do");
+    assert.equal(await page.locator("#results .result").count(), 0);
   });
   await check("Enter pressed once too often on − stops at 1 and never raises the quantity; a double-click on Remove leaves the keyboard in the product box", async () => {
     await add(page, "tuna", 2);
@@ -3283,14 +3565,15 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.keyboard.type("o");
     assert.deepEqual(await listAt(), { top: 0, firstInView: true }, "typed on after the list was scrolled");
     assert.equal((await rows(page))[0], "Soup - (Broth-based) 32 oz carton");
-    await page.fill("#q", "");                                  // the whole list, wheeled far down, a product clicked there and added
+    await page.fill("#q", "s");                                 // a long list (19 products), wheeled to its end, the last one clicked and added
     await wheelList(3600);
     await page.rest();
-    await page.locator("#results .result", { hasText: "Mixed Vegetables" }).first().click();
+    await page.locator("#results .result", { hasText: "Spaghetti-O's" }).first().click();
     await page.keyboard.type("1");
     await page.keyboard.press("Enter");
     assert.equal((await lines(page)).length, 1);
-    assert.deepEqual(await listAt(), { top: 0, firstInView: true }, "the list shown again after Add");
+    assert.equal(await page.locator("#results .result").count(), 0, "after Add the box is empty: no list");
+    assert.equal((await listAt()).top, 0);
     await page.fill("#q", "soup");
     assert.deepEqual(await listAt(), { top: 0, firstInView: true });
     await page.fill("#q", "s");                                 // the arrow keys still bring the highlighted product into view
@@ -3308,7 +3591,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     }, i);
     const reach = () => page.evaluate(() => { const b = document.getElementById("results"); return Math.round(b.getBoundingClientRect().top + parseFloat(b.style.maxHeight)); });   // how far down the list may grow
     const said = await text(page, "#added");
-    assert.match(said, /^Added 1 × Mixed Vegetables/);
+    assert.match(said, /^Added 1 × Spaghetti-O's 15 oz/);
     for (const typed of ["spageti", "chiken noodle", "peanutbuter"]) {
       await page.focus("#q");
       for (const ch of typed) {
@@ -3774,12 +4057,14 @@ await check("a finished donation opened again in a window 30 px shorter: the ↓
 await check("125%: at the end of the list the mouse wheel moves the page on, so its last products can be read", async () => {
   const { ctx, page } = await fresh({ viewport: { width: 1093, height: 504 } });
   await page.click("#start-btn");
+  await page.keyboard.type("s");                                 // a long list (19 products): the list shows only while a name is typed
+  assert.ok((await page.locator("#results .result").count()) >= 15);
   const box = await page.locator("#results").boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + 40);
   // to the list's end, then on: a browser hands the wheel to the page only after a pause (Firefox: a second and a half)
   for (let i = 0; i < 70; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(15); }
   for (let round = 0; round < 2; round++) { await page.waitForTimeout(1700); for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(15); } }
-  const end = await page.evaluate(() => { const r = document.querySelector("#results .result:last-child").getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), view: window.innerHeight }; });
+  const end = await page.evaluate(() => { const r = Array.from(document.querySelectorAll("#results .result")).at(-1).getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), view: window.innerHeight }; });
   assert.ok(end.top >= 0 && end.bottom <= end.view, "the last product is in the window: " + JSON.stringify(end));
   await ctx.close();
 });
@@ -5059,7 +5344,11 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
       await page.waitForTimeout(100);
       await page.click("#pw-change");
       await page.waitForSelector("#pwd[open]");
-      for (const id of ["p-new", "p-new2"]) { await page.keyboard.press("Tab"); await page.waitForTimeout(200); assert.equal(await focusId(page), id); assert.equal(await inForm(page, "pwd", id), true, w + " x " + h + ": " + id); }
+      for (const id of ["p-new", "p-new2"]) {
+        await page.keyboard.press("Tab");
+        if (await page.evaluate(() => document.activeElement.className === "pw-eye")) await page.keyboard.press("Tab");   // the eye of the box before
+        await page.waitForTimeout(200); assert.equal(await focusId(page), id); assert.equal(await inForm(page, "pwd", id), true, w + " x " + h + ": " + id);
+      }
       await page.click("#pwd-cancel");
       await page.click("#item-add");
       await page.waitForSelector("#edit[open]");
