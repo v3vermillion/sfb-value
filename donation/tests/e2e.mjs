@@ -390,8 +390,9 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   };
   const under = (id) => page.evaluate((b) => { const n = document.getElementById(b), at = n.closest(".pw-box") || n; return at.nextElementSibling && at.nextElementSibling.id; }, id);
   await check("sign-in screen: the boxes and the button only; no way in for administrators before an administrator password is set", async () => {
-    assert.equal(await page.locator("#s-signin .lead").count(), 0, "no line above the boxes");
-    assert.deepEqual(await page.locator("#s-signin p.quiet").evaluateAll((ps) => ps.map((p) => p.id)), ["signin-version"], "under the button: only the version (no line about who has the username and password)");
+    assert.equal(await page.locator("#s-signin .lead").count(), 0, "no line of instructions above the boxes");
+    assert.deepEqual(await page.locator("#s-signin p.quiet").evaluateAll((ps) => ps.map((p) => p.id + ": " + p.textContent.replace(/[\d.]+$/, "N"))), ["signin-sub: Sign in to continue", "signin-version: Version N"],
+      "the grey lines: the one under the name and the version (no line about who has the username and password)");
     assert.equal(await visible(page, "#signin-admin"), false);
     await page.evaluate(() => document.getElementById("signin-admin").click());   // even pressed by a script: the screen that chooses a password is never shown
     assert.equal(await visible(page, "#s-signin"), true);
@@ -1036,22 +1037,24 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
   await check("every password box has an eye: it shows what was typed and hides it again; the keyboard stays in the box", async () => {
     const boxes = await page.evaluate(() => Array.from(document.querySelectorAll(".pw-box")).map((w) => {
       const i = w.querySelector("input"), e = w.querySelector(".pw-eye");
-      return [i.id, i.type, i.spellcheck, e.getAttribute("aria-controls"), e.getAttribute("aria-label"), e.getAttribute("aria-pressed"), e.type];
+      return [i.id, i.type, i.spellcheck, e.getAttribute("aria-controls"), e.getAttribute("aria-label"), e.getAttribute("aria-pressed"), e.type, e.title];
     }));
     assert.deepEqual(boxes.map((b) => b[0]), ["si-pw", "pw", "pw2", "p-old", "p-new", "p-new2", "v-admin", "v-new", "v-new2"]);
-    for (const b of boxes) assert.deepEqual(b.slice(1), ["password", false, b[0], "Show password", "false", "button"], b[0]);
+    for (const b of boxes) assert.deepEqual(b.slice(1), ["password", false, b[0], "Show password", "false", "button", "Show password"], b[0]);
     assert.equal(await page.evaluate(() => document.querySelectorAll('input[type="password"]').length), 9, "no password box without its eye");
     await page.fill("#si-user", TEST_USER);
     await page.fill("#si-pw", "abc");
     await page.click(eyeOf("si-pw"));
     assert.equal(await page.getAttribute("#si-pw", "type"), "text", "shown");
     assert.equal(await page.getAttribute(eyeOf("si-pw"), "aria-pressed"), "true");
+    assert.equal(await page.getAttribute(eyeOf("si-pw"), "title"), "Hide password", "the pointer resting on it is told what a click does now");
     assert.equal(await focusId(page), "si-pw", "typing goes on in the box");
     await page.keyboard.type("d");
     assert.equal(await page.inputValue("#si-pw"), "abcd", "at the end of what was typed");
     await page.click(eyeOf("si-pw"));
     assert.equal(await page.getAttribute("#si-pw", "type"), "password", "hidden again");
     assert.equal(await page.getAttribute(eyeOf("si-pw"), "aria-pressed"), "false");
+    assert.equal(await page.getAttribute(eyeOf("si-pw"), "title"), "Show password");
     await page.focus("#si-pw");
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement.className), "pw-eye", "the eye is reached with Tab");
@@ -1286,6 +1289,164 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await a.evaluate(() => Math.round(window.scrollY)), 0, "as for an empty box");
     await a.keyboard.press("Backspace");
     await a.setViewportSize(SIZE);
+  });
+  await ctx.close();
+}
+
+// =====================================================================================================================
+// 0f. The sign-in screen as one card (docs/DECISIONS.md 2026-12-15): its layout in every window, the boxes of a refused
+//     sign-in, "Caps Lock is on"
+// =====================================================================================================================
+{
+  const { ctx, page } = await fresh({ signedOut: true });
+  const RED = "rgb(163, 38, 29)";
+  const rect = (sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; }, sel);
+  const at = async (sel) => { const r = await rect(sel); return [r.left, r.top, r.width, r.height].map(Math.round).join(" "); };
+  const scrollsDown = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  const invalid = () => page.evaluate(() => ["si-user", "si-pw"].map((id) => { const b = document.getElementById(id); return [b.getAttribute("aria-invalid"), getComputedStyle(b).borderTopColor]; }));
+  /** What a key tells the page about Caps Lock (the browsers under test have no keyboard whose Caps Lock is on). */
+  const capsKey = (on, type = "keyup") => page.evaluate(([o, t]) => { document.activeElement.dispatchEvent(new KeyboardEvent(t, { key: "CapsLock", bubbles: true, modifierCapsLock: o })); }, [on, type]);
+  const wrongPair = async () => { await page.fill("#si-user", "Somebody"); await page.fill("#si-pw", "not the password"); await page.keyboard.press("Enter"); };
+  await check("the sign-in card: everything on one left edge, the button as wide and as tall as a box, the version on the name's line", async () => {
+    assert.equal(await page.evaluate(() => document.body.getAttribute("data-screen")), "signin");
+    const r = {};
+    for (const [name, sel] of [["card", ".signin-card"], ["title", ".signin-card h1"], ["sub", "#signin-sub"], ["userName", "label[for=si-user]"], ["user", "#si-user"], ["pwName", "label[for=si-pw]"], ["pw", ".signin-card .pw-box"], ["button", "#signin-submit"], ["version", "#signin-version"]]) r[name] = await rect(sel);
+    for (const name of ["title", "sub", "userName", "pwName", "pw", "button"]) assert.equal(Math.round(r[name].left), Math.round(r.user.left), name + " starts where the Username box starts");
+    for (const name of ["pw", "button", "version"]) assert.equal(Math.round(r[name].right), Math.round(r.user.right), name + " ends where the Username box ends");
+    assert.equal(Math.round(r.button.height), Math.round(r.user.height), "the button is as tall as a box");
+    assert.equal(Math.round(r.button.top - r.pw.bottom), Math.round(r.pw.top - r.user.bottom), "and as far under the Password box as that box is under the Username box");
+    assert.ok(r.version.top >= r.title.top - 1 && r.version.bottom <= r.title.bottom + 1 && r.version.left > r.title.left + 200, "the version stands at the right of the name, on its line");
+    assert.equal(Math.round(r.user.left - r.card.left), Math.round(r.card.right - r.user.right), "the same room at both sides of the card");
+    assert.ok(r.card.width <= 600.5 && r.card.width >= 560, "the card is about as wide as the form was: " + r.card.width);
+    assert.equal(await visible(page, "#signin-admin-row"), false, "no administrator password yet: the card ends under the button");
+    assert.ok(r.card.bottom - r.button.bottom >= 20 && r.card.bottom - r.button.bottom <= 40, "with room under it");
+    assert.equal(await visible(page, "#signin-caps"), false, "nothing is said about Caps Lock");
+    await shot(page, "0f-signin-card");
+  });
+  await check("a refused sign-in frames in red the boxes it is about, and says they are invalid, until a box is changed", async () => {
+    assert.deepEqual((await invalid()).map((b) => b[0]), [null, null]);
+    await page.keyboard.press("Enter");                            // both empty
+    assert.deepEqual(await invalid(), [["true", RED], ["true", RED]]);
+    await page.keyboard.type("S");
+    assert.deepEqual((await invalid()).map((b) => b[0]), [null, null], "a letter typed: no box is marked");
+    assert.equal(await text(page, "#signin-error"), "");
+    await page.keyboard.press("Enter");                            // the password is missing
+    assert.deepEqual((await invalid()).map((b) => b[0]), [null, "true"], "only the empty box");
+    assert.equal(await focusId(page), "si-pw");
+    await wrongPair();
+    assert.deepEqual(await invalid(), [["true", RED], ["true", RED]], "a wrong pair: either may be the wrong one");
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("si-pw")).boxShadow !== "none"), true, "the frame is heavier too, not only red");
+    await page.fill("#si-user", "Somebody else");
+    assert.deepEqual((await invalid()).map((b) => b[0]), [null, null], "the username changed: both marks go with the reason");
+    assert.notEqual((await invalid())[0][1], RED);
+    await page.keyboard.press("Enter");
+    assert.deepEqual((await invalid()).map((b) => b[0]), [null, "true"]);
+    await page.reload();
+    assert.deepEqual((await invalid()).map((b) => b[0]), [null, null], "the screen drawn anew: nothing is marked");
+  });
+  await check("“Caps Lock is on” beside the Password box's name while the keyboard is in that box; nothing moves when it comes or goes", async () => {
+    await page.fill("#si-user", "Somebody");
+    await capsKey(true);
+    assert.equal(await visible(page, "#signin-caps"), false, "the keyboard is in the Username box (capitals do not matter there)");
+    await page.focus("#si-pw");
+    assert.equal(await text(page, "#signin-caps"), "Caps Lock is on", "said as soon as the keyboard is in the Password box");
+    assert.equal(await page.getAttribute("#signin-caps", "role"), "status");
+    const caps = await rect("#signin-caps"), name = await rect("label[for=si-pw]"), box = await rect(".signin-card .pw-box");
+    assert.ok(caps.left > name.right && Math.round(caps.right) === Math.round(box.right) && Math.abs((caps.top + caps.bottom) - (name.top + name.bottom)) <= 2, "at the right of the box's name, on its line");
+    assert.ok(box.top - caps.bottom >= 7, "clear of the ring round the box the keyboard is in (" + (box.top - caps.bottom) + " px above the box)");
+    assert.deepEqual(await smallText(page), [], "no text under 20 px");
+    const said = [await at("#si-pw"), await at("#signin-submit"), await at(".signin-card")];
+    await capsKey(false);
+    assert.equal(await visible(page, "#signin-caps"), false, "Caps Lock off: the line goes");
+    assert.deepEqual([await at("#si-pw"), await at("#signin-submit"), await at(".signin-card")], said, "nothing moved");
+    await capsKey(true, "keydown");
+    assert.equal(await text(page, "#signin-caps"), "Caps Lock is on", "a key pressed tells it too");
+    await page.focus("#si-user");
+    assert.equal(await visible(page, "#signin-caps"), false, "the keyboard left the Password box");
+    await page.focus("#si-pw");
+    assert.equal(await visible(page, "#signin-caps"), true, "and came back");
+    await page.keyboard.type("x");                                 // a key of this browser: its Caps Lock is off
+    assert.equal(await visible(page, "#signin-caps"), false);
+    await wrongPair();
+    assert.equal(await text(page, "#signin-error"), "The username or password is incorrect. Try again.");
+    await capsKey(true);
+    assert.equal(await visible(page, "#signin-caps"), true, "beside a reason too: Caps Lock is the likeliest cause of it");
+    assert.equal(await visible(page, "#signin-error"), true);
+    assert.deepEqual([await at("#si-pw"), await at("#signin-submit"), await at(".signin-card")], said, "nothing moved");
+    await shot(page, "0f-signin-caps-and-reason");
+    await useTestSignIn(page);
+    await page.fill("#si-user", TEST_USER); await page.fill("#si-pw", TEST_PW);
+    await capsKey(true);
+    await page.click("#signin-submit");
+    assert.equal(await visible(page, "#s-home"), true);
+    assert.equal(await page.evaluate(() => [document.body.getAttribute("data-screen"), getComputedStyle(document.body).display, document.getElementById("signin-caps").textContent].join("|")), "home|block|", "signed in: the line is gone, and only the sign-in screen is laid out in the whole window");
+  });
+  await check("every PC screen, and one zoomed to 125%: the whole card is in the window with the administrators' way in and a reason, under the green bar with room above it; the button stays put", async () => {
+    if (!(await visible(page, "#s-home"))) await volunteerSignIn(page);
+    await signIn(page);                                            // the administrator password is chosen: the sign-in screen offers the administrators' way in
+    await page.click("#home-btn");
+    await page.click("#signout-btn");
+    assert.equal(await visible(page, "#signin-admin"), true);
+    for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"], [1536, 730, "1536 x 864"], [1920, 947, "1920 x 1080"], [1093, 504, "1366 x 768 at 125%"]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.reload();
+      const bar = await rect(".top"), card = await rect(".signin-card"), foot = await rect("#signin-admin-row"), button = await at("#signin-submit");
+      assert.ok(await scrollsDown() <= 0, what + ": the page is no taller than the window");
+      assert.equal(await sideways(page), 0, what);
+      assert.ok(card.top - bar.bottom >= 8 && card.bottom <= h - 8, what + ": the card at " + Math.round(card.top) + " to " + Math.round(card.bottom) + " of " + h);
+      assert.ok(card.top - bar.bottom <= (h - card.bottom) + 1, what + ": never more room above the card than below it");
+      assert.ok(Math.abs(foot.bottom - card.bottom) <= 1.5 && Math.abs(foot.left - card.left) <= 1.5 && Math.abs(foot.right - card.right) <= 1.5, what + ": the administrators' way in is the card's foot");
+      assert.equal(Math.round((await rect("#signin-admin")).left + parseFloat(await page.evaluate(() => getComputedStyle(document.getElementById("signin-admin")).paddingLeft))), Math.round((await rect("#si-user")).left), what + ": its words start at the boxes' left edge");
+      await wrongPair();
+      assert.equal(await visible(page, "#signin-error"), true);
+      const reason = await rect("#signin-error");
+      assert.ok(reason.height < 30, what + ": the reason takes one line (" + reason.height + ")");
+      assert.equal(await at("#signin-submit"), button, what + ": the button did not move when the reason appeared");
+      assert.ok(await scrollsDown() <= 0, what + ": still no taller than the window");
+      await page.keyboard.type("x");
+      assert.equal(await at("#signin-submit"), button, what + ": nor when it went");
+    }
+    await page.setViewportSize(SIZE);
+  });
+  await check("the sign-in card in narrow windows (a phone, a page zoomed to 300% and 400%): nothing sideways, the version under the button, two lines kept for a reason, “Caps Lock is on” fits", async () => {
+    for (const [w, h, what, framed] of [[390, 664, "a phone", true], [455, 210, "300%", true], [342, 158, "400%", false]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.reload();
+      assert.equal(await sideways(page), 0, what);
+      const title = await rect(".signin-card h1"), version = await rect("#signin-version"), user = await rect("#si-user");
+      assert.ok(title.height < 80, what + ": the name is not broken inside a word (" + title.height + ")");
+      assert.ok(version.top >= (await rect("#signin-submit")).bottom, what + ": the version stands under the button");
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".signin-card")).borderTopWidth) !== "0px", framed, what + (framed ? ": the card keeps its frame" : ": no frame, the boxes take the window's width"));
+      assert.ok(user.width >= 280, what + ": the boxes are " + Math.round(user.width) + " px wide");
+      const gap = async () => Math.round((await rect("#signin-submit")).top - (await rect(".signin-card .pw-box")).bottom);
+      const before = await gap();
+      await wrongPair();
+      assert.ok((await rect("#signin-error")).height <= 55, what + ": the reason takes two lines at most");
+      assert.equal(await gap(), before, what + ": the button did not move under the box when the reason appeared");
+      const name = await at("label[for=si-pw]"), box = (await rect("#si-pw")).top - (await rect("label[for=si-pw]")).top;
+      await capsKey(true);
+      assert.equal(await visible(page, "#signin-caps"), true, what);
+      assert.equal(await sideways(page), 0, what + ": “Caps Lock is on” does not stick out sideways");
+      assert.equal(await at("label[for=si-pw]"), name, what + ": it stands beside the box's name");
+      assert.equal((await rect("#si-pw")).top - (await rect("label[for=si-pw]")).top, box, what + ": the box did not move under its name");
+      assert.deepEqual(await smallText(page), [], what + ": no text under 20 px");
+    }
+    await page.setViewportSize(SIZE);
+    await page.reload();
+  });
+  await check("Windows high contrast: the sign-in card, the red boxes' reason and “Caps Lock is on” do not depend on colours", async () => {
+    await page.emulateMedia({ forcedColors: "active" });
+    if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
+      await wrongPair();
+      await capsKey(true);
+      const frames = await page.evaluate(() => [".signin-card", "#signin-caps", "#signin-admin-row"].map((s) => { const c = getComputedStyle(document.querySelector(s)); return c.borderTopStyle + " " + c.borderTopWidth; }));
+      assert.deepEqual(frames, ["solid 1px", "solid 1px", "solid 1px"], "the card, the Caps Lock line and the card's foot keep their frames");
+      assert.deepEqual(await page.evaluate(() => ["si-user", "si-pw"].map((id) => getComputedStyle(document.getElementById(id)).borderTopStyle)), ["dashed", "dashed"], "the boxes a refusal is about have a broken frame (there is no red)");
+      assert.equal(await text(page, "#signin-error"), "The username or password is incorrect. Try again.", "the refusal is said in words");
+      await page.fill("#si-user", "Somebody else");
+      assert.deepEqual(await page.evaluate(() => ["si-user", "si-pw"].map((id) => getComputedStyle(document.getElementById(id)).borderTopStyle)), ["solid", "solid"], "until a box is changed");
+    }
+    await page.emulateMedia({ forcedColors: "none" });
   });
   await ctx.close();
 }
