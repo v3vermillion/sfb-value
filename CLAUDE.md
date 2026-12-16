@@ -32,7 +32,7 @@ Work on the barcode app belongs in sfb-barcode.
   every window; a restored or long-unseen window asks again; five incorrect tries in a row mean a 30-second wait; the
   price list opens for whoever is signed in);
   lookup with corrections and other names (`core.js`; expectations in `tests/lookup-entries.json`), screens `ui.js`,
-  `page.html`, `style.css`, starting list `items.json`, README screenshots `screens/`.
+  `page.html`, `style.css`, original list `items.json`, README screenshots `screens/`.
 - `node donation/build.mjs` after any source change, and commit the rebuilt `SEFB-Donation-Inventory.html` with it
   (`--check` verifies the committed file is current).
 - The version the app shows is `VERSION` in `build.mjs` (3.4 on 2026-12-16). Raise it once for each update that reaches

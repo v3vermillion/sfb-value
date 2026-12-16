@@ -40,7 +40,7 @@ const secondCopy = (page, what) => page.evaluate((what) => new Promise((done) =>
 
 async function once(gap, what) {
   const profile = mkdtempSync(path.join(tmpdir(), "sfbdi-cut-"));
-  const name = BROWSER + ", killed " + gap + " ms after " + (gap === 0 ? "its second copy, after " : "") + (what === "erase" ? "“Yes, erase them”" : "“Add”");
+  const name = BROWSER + ", killed " + gap + " ms after " + (gap === 0 ? "its second copy, after " : "") + (what === "erase" ? "“Yes, erase all entries”" : "“Add”");
   let ctx = null;
   try {
     ctx = await engine.launchPersistentContext(profile, launch);

@@ -104,7 +104,7 @@
       if (key === KEY.donation && othersDon(value.started)) throw new Error("another window's donation");   // kept here, with the warning
       localStorage.setItem(key, text); unsaved.delete(key); delete memory[key]; storageWorked(key, true); mirror(key, text);
       // A list written while the copy kept for its one Undo is in this window only: a copy kept on the disk from an
-      // earlier replacement must not stand in for it once this window is closed (an Undo that would put back an older list).
+      // earlier replacement must not stand in for it once this window is closed (an Undo that would reinstate an older list).
       // Only a list this window could not write before (the copy on the disk then still belongs to the list it replaces);
       // a list written again as it was (a backup copy saved) leaves another window's Undo copy alone.
       if (key === KEY.list && late && unsaved.has(KEY.before)) { try { localStorage.removeItem(KEY.before); mirror(KEY.before, null); } catch (e2) { /* nothing can be removed either */ } }
@@ -113,7 +113,7 @@
       memory[key] = text; unsaved.add(key); storageFailed(key);
       // The donation could not be written, and the warning says it will be lost: an older copy of it left on the disk
       // must not come back at the next start as the donation in progress, with a total the volunteer did not record.
-      // A finished donation stays (it may be the one "Show it again" offers); removing frees room, so it normally works.
+      // A finished donation stays (it may be the one "Show last donation" offers); removing frees room, so it normally works.
       if (key === KEY.donation) {
         unsavedDon = value.started;
         try {
@@ -238,7 +238,7 @@
   // ---- state ----
   const original = JSON.parse($("default-list").textContent);
   const startingList = () => ({ items: original.items.map((it) => Object.assign({}, it)), changed: original.listDate, stamp: "", nextId: C.nextId(original.items, 0), backup: "", dirty: false });
-  let listStored = false;      // false: nothing is saved on this computer yet, the starting list is shown
+  let listStored = false;      // false: nothing is saved on this computer yet, the original list is shown
   function readListNow() {
     const text = rawGet(KEY.list);
     if (text == null) { listStored = false; unwarn("damaged"); return startingList(); }
@@ -247,7 +247,7 @@
     if (!l) {
       listStored = false;
       if (rawGet(KEY.damaged) == null) { try { localStorage.setItem(KEY.damaged, text); } catch (e) { /* kept where it is */ } }
-      warn("damaged", "The price list saved on this computer could not be read. The starting list dated " + longDate(original.listDate) + ", is shown instead. Tell an administrator. A backup copy can be loaded. The unreadable list was kept.");
+      warn("damaged", "The price list saved on this computer could not be read. The original list dated " + longDate(original.listDate) + ", is shown instead. Tell an administrator. A backup copy can be loaded. The unreadable list was kept.");
       return startingList();
     }
     listStored = true;
@@ -317,7 +317,7 @@
   let noAuto = false;          // a correction was just accepted: nothing is marked until the volunteer points or types
   let undo = null;             // { lines }: the donation as it was before the last change
   let viewLast = false;        // the Finish screen shows the donation before the current one
-  let shownAgain = false;      // the Finish screen shows a donation finished earlier ("Show it again"), not one finished just now
+  let shownAgain = false;      // the Finish screen shows a donation finished earlier ("Show last donation"), not one finished just now
   let finishNote = "";         // said on the Finish screen: another window finished the donation while a product was chosen here
   let homeNote = "";
   let moved = "";              // said on the donation screen until the volunteer acts: another window started a new donation
@@ -334,7 +334,7 @@
   }
   const LOG = " If that total is in the donation log, correct the log.";
   const lastDone = () => (don && don.finished ? don : last);
-  let reopened = "";           // the last donation made the current one again ("Show it again") while it could not be written: its copy as the last one is still on the disk
+  let reopened = "";           // the last donation made the current one again ("Show last donation") while it could not be written: its copy as the last one is still on the disk
   function saveDon() {
     // (also this window's last donation kept on the disk as its only copy (drop): the window shows that copy from now on,
     // so that the next "Start Donation" writes it as the last one, not a new donation over it)
@@ -351,13 +351,13 @@
   }
   /** An edit of the list (add, change, delete). The one-step "Undo" of a replaced list ends here. */
   function saveList() { list.changed = today(); list.stamp = nowISO(); list.dirty = true; save(KEY.list, list); listStored = true; drop(KEY.before); }
-  /** The whole list is about to be replaced (a backup copy loaded, the starting list put back): what it was is kept for one Undo. */
+  /** The whole list is about to be replaced (a backup copy loaded, the original list reinstated): what it was is kept for one Undo. */
   function keepBefore(how) {
     let old = null;                    // the copy kept on the disk from an earlier replacement, read before the new one is written
     try { old = localStorage.getItem(KEY.before); } catch (e) { old = null; }
     save(KEY.before, { items: list.items, changed: list.changed, stamp: list.stamp, nextId: list.nextId, backup: list.backup, dirty: list.dirty, how, at: nowISO() });
     // Not written (it stays in this window for the one Undo): a copy kept from an earlier replacement must not stand in
-    // for it once this window is closed, as an Undo that would put back an older list. It is taken off the disk now,
+    // for it once this window is closed, as an Undo that would reinstate an older list. It is taken off the disk now,
     // which also makes room for the new list, and put back if the new list cannot be written either (keptBack).
     const wrote = !unsaved.has(KEY.before);
     if (!wrote && old != null) { try { localStorage.removeItem(KEY.before); mirror(KEY.before, null); } catch (e) { /* nothing can be removed either */ } }
@@ -638,7 +638,7 @@
     if (d && d.lines.length) $("home-last-text").textContent = "Last donation: " + C.formatMoney(C.donationTotal(d.lines)) + (d.finished ? ", finished " + when(d.finished) : "") + ".";
     // Nothing is saved on this computer: a new one, or one whose browsing data was cleared. The line says so (the
     // instructions and the README tell an administrator what that means: load the last backup copy).
-    $("home-list-info").textContent = "Price list: " + items(list.items.length) + " · last changed " + longDate(list.changed) + (listStored ? "" : " · the starting list");
+    $("home-list-info").textContent = "Price list: " + items(list.items.length) + " · last changed " + longDate(list.changed) + (listStored ? "" : " · the original list");
     $("home-version").textContent = VERSION ? "Version " + VERSION : "";
   }
   function startFresh() {
@@ -648,7 +648,7 @@
       last = don; save(KEY.last, last);
       // Not written (it stays in this window, with the warning): the donation kept on the disk as the last one is the one
       // before it, which a window opened later must not name as the last donation and offer to change.
-      // (The same donation in an earlier state, a reopened one that was changed, stays: as after "Show it again".)
+      // (The same donation in an earlier state, a reopened one that was changed, stays: as after "Show last donation".)
       if (unsaved.has(KEY.last)) {
         try { const s = C.readDonation(JSON.parse(localStorage.getItem(KEY.last))); if (s && s.started !== last.started) { localStorage.removeItem(KEY.last); mirror(KEY.last, null); } } catch (e) { /* nothing can be removed either */ }
         remember();
@@ -677,7 +677,7 @@
       title: "Start a new donation?",
       text: "The donation in progress (" + items(C.donationCount(don.lines)) + ", " + C.formatMoney(C.donationTotal(don.lines)) + ") will be erased."
         + (don.was ? "\n" + finishedAs(don).replace(/\.$/, "") + " and changed afterward." + LOG : ""),
-      yes: "Yes, start a new one", no: "No, keep it", danger: true }))) return;
+      yes: "Yes, start new donation", no: "No, keep it", danger: true }))) return;
     if (current !== "home") return;
     // changed in another window while the question was open: the question named another count and total
     if (asked && asked !== (inProgress() ? don.started + " " + C.donationTotal(don.lines) + " " + C.donationCount(don.lines) : "")) {
@@ -1181,7 +1181,7 @@
     const typed = $("qty").value.trim();
     pending = true;
     const ok = await ask({ title: verb + " without “" + picked.name + "”?", text: "This product was chosen but not added to the donation. " + (typed ? "The quantity “" + typed + "” was typed, but “Add” was not clicked." : "No quantity was typed."),
-      yes: "Yes, " + verb.toLowerCase() + " without it", no: "No, go back to it" });
+      yes: "Yes, " + verb.toLowerCase() + " without it", no: "No, return to donation" });
     pending = false;
     return ok;
   }
@@ -1192,7 +1192,7 @@
       title: "Erase all entries?",
       text: "This donation’s " + items(C.donationCount(don.lines)) + " (" + C.formatMoney(C.donationTotal(don.lines)) + ") will be erased.\nThis cannot be undone."
         + (finishedAs(don) ? "\n" + finishedAs(don) + LOG : ""),
-      yes: "Yes, erase them", no: "No, keep them", danger: true }))) { if (e.detail === 0) $("cancel-btn").focus(); else focusBox(); return; }   // the keyboard stays where it was
+      yes: "Yes, erase all entries", no: "No, keep them", danger: true }))) { if (e.detail === 0) $("cancel-btn").focus(); else focusBox(); return; }   // the keyboard stays where it was
     if (!don || current !== "donation") { if (!don) show("home"); return; }
     // changed in another window while the question was open: the question named another count and total
     if (don.started !== asked || C.donationTotal(don.lines) !== askedCents || C.donationCount(don.lines) !== askedCount) { say("The donation was changed in another window. Nothing was erased."); focusBox(); return; }
@@ -1215,7 +1215,7 @@
     if (!don.lines.length) {
       const fin = finishedAs(don);                               // finished once, opened again and emptied
       const asked = don.started;
-      const end = await ask({ title: "End this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : "Nothing was added to it.", yes: "Yes, end it", no: "No, keep going" });
+      const end = await ask({ title: "End this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : "Nothing was added to it.", yes: "Yes, end it", no: "No, continue" });
       if (!don || current !== "donation" || don.started !== asked || don.lines.length) return;   // changed in another window meanwhile: its lines are on the screen
       if (end) {
         don = null; saveDon();
@@ -1250,7 +1250,7 @@
     const again = shownAgain;                                    // not the screen that follows "Finish"
     $("finish-title").textContent = again ? "Last donation" : "Donation total";
     // The last donation with nothing under way (a donation another window started and left empty is not): it can still be
-    // changed, as "Show it again" would offer it. The screen is the one that follows "Finish".
+    // changed, as "Show last donation" would offer it. The screen is the one that follows "Finish".
     const open = viewLast && !inProgress() && !(don && don.finished);
     $("finish-note").hidden = !finishNote || (open && finishNote === STARTED);    // a product chosen here and not added is still said
     $("finish-note").textContent = finishNote;
@@ -1345,7 +1345,7 @@
         : failedPart() === "list" ? "not working for the last change to the price list. It will be lost when this window is closed. No donation has failed to save."
         : failedPart() === "undo" ? "not working for the previous list. “Undo” works only until this window is closed."
         : "not working. Nothing is kept when this window is closed."),
-      "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the starting list. No changes to it are saved on this computer."),
+      "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the original list. No changes to it are saved on this computer."),
       "Last backup copy: " + (list.backup ? new Date(list.backup).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) + (list.dirty ? ". The list has changed since then." : ".") : "never."),
       "Opened from: " + (location.protocol === "file:" ? "a file on this computer." : "a web address.") + (VERSION ? " Version " + VERSION + "." : ""),
     ];
@@ -1410,7 +1410,7 @@
     $("admin-backup").hidden = !list.dirty;
     const was = readBefore(), kept = was ? load(KEY.before) || {} : {};
     $("list-undo-row").hidden = !was;
-    $("list-undo-text").textContent = (kept.how === "load" ? "A backup copy was loaded" : kept.how === "reset" ? "The starting list was put back" : "The whole list was replaced") + (when(kept.at) ? " " + when(kept.at) : "") + ".";
+    $("list-undo-text").textContent = (kept.how === "load" ? "A backup copy was loaded" : kept.how === "reset" ? "Original list reinstated" : "The whole list was replaced") + (when(kept.at) ? " " + when(kept.at) : "") + ".";
     $("reset-date").textContent = longDate(original.listDate);
     const dl = $("stores");
     dl.textContent = "";
@@ -1530,7 +1530,7 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
-  const AWAY = "Now move it from the Downloads folder to Documents or OneDrive. A copy in OneDrive is kept even if this computer breaks.";
+  const AWAY = "Move the backup copy from the Downloads folder to Documents or OneDrive. A copy in OneDrive remains available if this computer fails.";
   function saveBackup() {
     const d = new Date();                // the time is in the name, so two copies of one day can be told apart
     download("SEFB-price-list-backup-" + today() + "-" + p2(d.getHours()) + p2(d.getMinutes()) + ".json", C.makeBackup(list.items, list.changed, list.nextId, list.stamp), "application/json");
@@ -1552,7 +1552,7 @@
       if (r.error) { said(r.error, true); return; }
       reread();
       if (!unlocked) return;
-      if (r.noWords) {                                  // a copy made before "Other names" existed: an item of the starting list keeps the starting words
+      if (r.noWords) {                                  // a copy made before "Other names" existed: an item of the original list keeps the starting words
         const seed = new Map(original.items.map((it) => [it.id, it]));
         for (const it of r.items) { const o = seed.get(it.id); if (o && C.norm(o.name) === C.norm(it.name)) it.also = o.also || ""; }
       }
@@ -1590,14 +1590,14 @@
       renderAdmin();
       said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + "." + (safety ? " A backup copy of the previous list is in the Downloads folder." : "") + " If this is the wrong copy, click “Undo” below."
         + (notSaved(KEY.list) ? " This browser could not save the loaded list. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
-      $("admin-q").focus({ preventScroll: true });           // as after Undo and the starting list: the next thing typed looks an item up
+      $("admin-q").focus({ preventScroll: true });           // as after Undo and the original list: the next thing typed looks an item up
     };
     reader.onerror = () => said("That file could not be read.", true);
     reader.readAsText(f);
   });
   $("list-reset").addEventListener("click", async () => {
     if (!unlocked) return;
-    if (!(await ask({ title: "Put back the starting list?", text: "The starting list dated " + longDate(original.listDate) + ", will replace the current list. Every change made since then will be removed.\nA backup copy of the current list will be saved in the Downloads folder first.", yes: "Yes, put it back", no: "No, keep the list", danger: true }))) return;
+    if (!(await ask({ title: "Reinstate original list?", text: "The original list dated " + longDate(original.listDate) + ", will replace the current list. Every change made since then will be removed.\nA backup copy of the current list will be saved in the Downloads folder first.", yes: "Yes, reinstate", no: "No, keep the list", danger: true }))) return;
     if (!unlocked) return;
     reread();
     if (!unlocked) return;
@@ -1612,7 +1612,7 @@
     save(KEY.list, list); listStored = true; keptBack(old);
     $("admin-q").value = "";
     renderAdmin();
-    said("The starting list is back. A backup copy of the previous list is in the Downloads folder." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
+    said("The original list is back. A backup copy of the previous list is in the Downloads folder." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
     window.scrollTo(0, 0);                                     // the link is under the last row: show the line above and the Undo beside it
     $("admin-q").focus({ preventScroll: true });
   });
@@ -1630,14 +1630,14 @@
     if (diff.onlyA) parts.push(items(diff.onlyA) + " only on the current list (" + (diff.onlyA === 1 ? "it" : "they") + " will be removed)");
     if (diff.other) parts.push(items(diff.other) + " with a different store or other names");
     if (diff.caps) parts.push(items(diff.caps) + " whose description differs only in capitals");
-    const how = kept.how === "load" ? "A backup copy was loaded" : kept.how === "reset" ? "The starting list was put back" : "The whole list was replaced";
-    const again = kept.how === "load" ? "load that backup copy again" : kept.how === "reset" ? "click “Put back the starting list”" : "load a backup copy";
+    const how = kept.how === "load" ? "A backup copy was loaded" : kept.how === "reset" ? "Original list reinstated" : "The whole list was replaced";
+    const again = kept.how === "load" ? "load that backup copy again" : kept.how === "reset" ? "click “Reinstate original list”" : "load a backup copy";
     const text = how + (when(kept.at) ? " " + when(kept.at) : "") + ".\n"
       + "Current list: " + listFacts(list) + ".\n"
       + "Previous list: " + listFacts(was) + ".\n"
       + (parts.length ? "Differences: " + parts.join("; ") + "." : "The two lists are the same. Nothing will change.")
       + "\nTo get the current list back afterward, " + again + ".";
-    if (!(await ask({ title: "Put back the previous list?", text, yes: "Yes, put it back", no: "No, keep the current list", danger: true }))) return;
+    if (!(await ask({ title: "Reinstate previous list?", text, yes: "Yes, reinstate", no: "No, keep the current list", danger: true }))) return;
     if (!unlocked) return;
     reread();
     if (!unlocked) return;
@@ -1657,8 +1657,8 @@
     if (unlocked && list.dirty) {
       const a = await ask({
         title: "Save a backup copy first?",
-        text: "The price list has changes that are not in a backup copy. Without one, they will be lost if this computer breaks or its browsing data is cleared.",
-        yes: "Yes, save one", no: "No, leave without one", focus: "yes" });
+        text: "The price list has changes that are not in a backup copy. Without a backup copy, these changes will be lost if this computer fails or its browsing data is cleared.",
+        yes: "Yes, save backup copy", no: "No, leave without saving", focus: "yes" });
       if (a === null && unlocked) return;                // Esc is neither answer: the price list stays open
       if (a && unlocked) { saveBackup(); note = "Saved a backup copy in the Downloads folder. " + AWAY; }
     }
@@ -1681,7 +1681,7 @@
     }
   }, 15000);
   // ---- the same file open in a second window, or changed while this one was in the background ----
-  const LIST_GONE = "The price list saved on this computer is gone: the browser’s data was cleared. The starting list is shown.";
+  const LIST_GONE = "The price list saved on this computer is gone: the browser’s data was cleared. The original list is shown.";
   function reread() {
     const now = stored();
     if (now === seen) return;
@@ -1694,7 +1694,7 @@
     const idOf = (d) => (d ? d.started || "finished " + d.finished : "");
     const onShow = idOf(shown), wasLast = viewLast, hadDon = don ? don.started : "";
     // The list this computer kept is no longer there (the browser's data was cleared while this window was open): the
-    // starting list takes its place, and the screen says how the food bank's own list comes back.
+    // original list takes its place, and the screen says how the food bank's own list comes back.
     const listGone = listStored && rawGet(KEY.list) == null;
     list = readListNow();
     don = readDonNow();

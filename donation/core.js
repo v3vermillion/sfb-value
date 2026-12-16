@@ -659,7 +659,7 @@
 
   // ---- money and quantity -----------------------------------------------------------------------------------------
   /**
-   * "1.5", "$1.50", "1,000.00", "2.820" -> cents (more than two decimals are rounded half up, as the starting list was);
+   * "1.5", "$1.50", "1,000.00", "2.820" -> cents (more than two decimals are rounded half up, as the original list was);
    * null when it is not a price. A comma is only a thousands separator: "1,25" is refused, not read as 125.00.
    */
   function parsePrice(text) {
@@ -833,7 +833,7 @@
   /**
    * A stored list, checked: { items, changed, stamp, nextId, backup, dirty } or null when it cannot be used
    * (changed: the day of the last change; stamp: its exact time, "" when the list was saved before times were kept).
-   * An item saved before the search words existed takes the starting list's words when it is still that item.
+   * An item saved before the search words existed takes the original list's words when it is still that item.
    */
   function readList(v, seed) {
     if (!v || typeof v !== "object") return null;
@@ -979,7 +979,7 @@
    * It is fixed in the file. Nothing on the computer changes it: not the browser's storage, not a backup copy
    * (docs/DECISIONS.md, 2026-12-16, "one sign-in"). A new one is a new version of the file (makeSignIn, new salt).
    */
-  const SIGN_IN = { salt: "b64ae0902195d4f9be385b42c177e816", rounds: PW_ROUNDS, hash: "faeeea1501f62d6f6b80f24513edaee8f0d31fd3060517ccd8d148e94564167d" };
+  const SIGN_IN = { salt: "54fa7b8c6ed1036d60e2ac367dec91e0", rounds: PW_ROUNDS, hash: "02a84751a14d62273a097fd01950e40b917b93ff39a6ea72d26e864a889a30c8" };
 
   return {
     CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,

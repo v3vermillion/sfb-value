@@ -15,7 +15,7 @@ sheet of November 1, 2026.
 3. Sign in with the username and password (the owner has them). It is the only password in the app.
 4. Click *Price list*, then *Instructions*, and print them for the office.
 5. After the first change to the price list (or after *Load a backup copy*), close the browser, restart the PC and open
-   the file again. If the Home screen says "the starting list" after the price list's date, this PC clears the
+   the file again. If the Home screen says "the original list" after the price list's date, this PC clears the
    browser's data and cannot keep the price list.
 
 ## How it is used
@@ -40,7 +40,7 @@ log, and *Start Donation* begins the next donation.
   administrator what to do.
 - A quantity over 25 must be confirmed. *Undo*, − and +, and *Remove* correct a mistake.
 - To correct a finished donation, click *← Change this donation* on its total screen (from the Home screen, click *Show
-  it again* first). This works until the next donation has a product in it; after that, correct the donation log by
+  last donation* first). This works until the next donation has a product in it; after that, correct the donation log by
   hand.
 
 **Administrators.** *Price list* on the Home screen opens the Price list screen for whoever is signed in, with no
@@ -59,8 +59,8 @@ a new version.
     <th>Home</th>
   </tr>
   <tr>
-    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: one white card with the app's name and version, Sign in to continue, Username, Password and Sign in"></td>
-    <td><img src="donation/screens/2-home.png" width="420" alt="Home screen on a new PC: Start Donation, the price list's date and the words the starting list, Price list, Help and Sign out"></td>
+    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: one white card with the app's name, Sign in to continue, Username, Password and Sign in, and in its foot whom to ask about a forgotten sign-in and the version"></td>
+    <td><img src="donation/screens/2-home.png" width="420" alt="Home screen on a new PC: Start Donation, the price list's date and the words the original list, Price list, Help and Sign out"></td>
   </tr>
   <tr>
     <th>Typing a product</th>
@@ -88,14 +88,14 @@ a new version.
   </tr>
 </table>
 
-<sub>Version 3.4 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
+<sub>Version 3.4 on a 1366 × 768 screen in Chrome, with the original price list. Click or tap a screenshot to see it
 full size.</sub>
 
 ## Keep the price list safe
 
 - The price list and the donations are kept by the browser on the PC, under that Windows sign-in. They are not in the
   file. Clearing the browser's history or "cookies and site data", another browser or sign-in, or a broken PC loses
-  them. The app then shows the starting list, and the Home screen says "the starting list". To get the list back: sign
+  them. The app then shows the original list, and the Home screen says "the original list". To get the list back: sign
   in, click *Price list*, click *Load a backup copy*.
 - Click *Save a backup copy* after a batch of changes to the price list, then move the file from the Downloads folder to
   Documents or OneDrive.
@@ -133,7 +133,7 @@ someone technical. The repository holds no names of the food bank's staff or vol
 
 | Where | What it is |
 |---|---|
-| `donation/` | The Donation Inventory: its sources (`core.js` rules, `ui.js` screens, `page.html`, `style.css`), the starting list `items.json`, the built file `SEFB-Donation-Inventory.html`, its tests, the screenshots above and its [README](donation/README.md). |
+| `donation/` | The Donation Inventory: its sources (`core.js` rules, `ui.js` screens, `page.html`, `style.css`), the original list `items.json`, the built file `SEFB-Donation-Inventory.html`, its tests, the screenshots above and its [README](donation/README.md). |
 | `donation/deploy/` | What the link serves besides the page: `sw.js`, its `_headers` (`sw.js` is never cached), and `wrangler.toml` for the `sfb-value` Worker. |
 | `.github/workflows/donation.yml` | The checks and the deploy (below). |
 | `docs/DECISIONS.md` | Every decision about the Donation Inventory, dated, from December 5, 2026. |
@@ -166,7 +166,7 @@ node donation/build.mjs                         # rebuilds the single file; comm
 node donation/build.mjs --check                 # fails when the committed file is not what the sources build
 node donation/build.mjs --check --since origin/main  # also fails when VERSION was not raised (needs the whole git history)
 node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
-node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (251 checks)
+node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (252 checks)
 BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox
 node donation/tests/powercut.mjs                # the browser killed a moment after Add: the product must be there
 BROWSER=firefox node donation/tests/powercut.mjs

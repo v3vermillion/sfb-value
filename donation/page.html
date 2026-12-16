@@ -34,8 +34,10 @@
         <p id="signin-error" class="error" role="alert"></p>
         <button type="submit" class="primary big" id="signin-submit">Sign in</button>
       </form>
-      <p id="signin-forgot">Forgot the sign-in? Ask the person who set up this app.</p>
-      <p class="quiet" id="signin-version"></p>
+      <div id="signin-foot">
+        <p id="signin-forgot">Forgot the sign-in? Ask the person who set up this app.</p>
+        <p id="signin-version"></p>
+      </div>
     </div>
   </section>
 
@@ -46,7 +48,7 @@
     <p id="home-note" class="notice" role="status" hidden></p>
     <button type="button" id="resume-btn" class="primary huge" hidden><span>Continue the donation in progress</span><span id="resume-info" class="sub"></span></button>
     <button type="button" id="start-btn" class="primary huge">Start Donation</button>
-    <p id="home-last" hidden><span id="home-last-text"></span> <button type="button" id="home-last-show" class="link">Show it again</button></p>
+    <p id="home-last" hidden><span id="home-last-text"></span> <button type="button" id="home-last-show" class="link">Show last donation</button></p>
     <p class="quiet" id="home-list-info"></p>
     <p><button type="button" id="admin-btn" class="link">Price list</button> <button type="button" id="help-btn" class="link">Help</button> <button type="button" id="signout-btn" class="link">Sign out</button></p>
     <p class="quiet" id="home-version"></p>
@@ -92,7 +94,7 @@
         <h2>This donation</h2>
         <ul id="lines" class="lines"></ul>
         <p id="lines-empty" class="quiet">Nothing added yet.</p>
-        <p id="don-last" class="quiet" hidden><span id="don-last-text"></span> <button type="button" id="don-last-show" class="link">Show it again</button></p>
+        <p id="don-last" class="quiet" hidden><span id="don-last-text"></span> <button type="button" id="don-last-show" class="link">Show last donation</button></p>
         <div class="row end">
           <button type="button" id="cancel-btn" class="secondary">Erase all entries</button>
         </div>
@@ -140,12 +142,12 @@
       <input id="admin-q" type="text" autocomplete="off" spellcheck="false" maxlength="60">
     </div>
     <p class="status"><span id="admin-status" class="added" role="status" aria-live="polite"></span></p>
-    <p id="list-undo-row" class="quiet" hidden><span id="list-undo-text"></span> <button type="button" id="list-undo" class="link" aria-label="Undo: put back the previous list">Undo</button></p>
+    <p id="list-undo-row" class="quiet" hidden><span id="list-undo-text"></span> <button type="button" id="list-undo" class="link" aria-label="Undo: reinstate the previous list">Undo</button></p>
     <table id="admin-table" class="table">
       <thead><tr><th scope="col">Description</th><th scope="col" class="num">Price</th><th scope="col">Store</th><th scope="col">Other names</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
       <tbody></tbody>
     </table>
-    <p class="quiet"><button type="button" id="list-reset" class="link">Put back the starting list (<span id="reset-date"></span>)</button></p>
+    <p class="quiet"><button type="button" id="list-reset" class="link">Reinstate original list (<span id="reset-date"></span>)</button></p>
   </section>
 
   <!-- Administrator instructions: for whoever looks after the price list (reached from the price list only) -->
@@ -159,23 +161,23 @@
       <p>Keep a printed copy of this page in the office.</p>
       <h2>Where the price list is kept</h2>
       <p>The price list and every change to it are kept by the web browser on this computer only. They are not on the internet and not in the app file.</p>
-      <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer breaks. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the starting list, and the Home screen says “the starting list” after the price list’s date. To get the list back, sign in, click <b>Price list</b>, and click <b>Load a backup copy</b>.</p>
+      <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer breaks. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the original list, and the Home screen says “the original list” after the price list’s date. To get the list back, sign in, click <b>Price list</b>, and click <b>Load a backup copy</b>.</p>
       <h2>The sign-in</h2>
       <p>Everyone signs in with the same username and password (not printed here). It is the only password in the app: whoever is signed in can open the price list. Signing in lasts for that window until it is closed or someone clicks <b>Sign out</b>. If the browser offers to save the password, click <b>Never</b>.</p>
       <p>The username and password are part of the app file. They cannot be changed on this computer, and loading a backup copy does not change them. If they are forgotten or need to change, ask the person who set up this app.</p>
       <h2>Save a backup copy after a batch of changes</h2>
       <ol>
         <li>On the Price list screen, click <b>Save a backup copy</b>. The file is saved in the Downloads folder.</li>
-        <li>Move the file from the Downloads folder to Documents or OneDrive. A copy in OneDrive is kept even if this computer breaks.</li>
+        <li>Move the file from the Downloads folder to Documents or OneDrive. A copy in OneDrive remains available if this computer fails.</li>
       </ol>
-      <h2>Get the price list back</h2>
+      <h2>Restore price list</h2>
       <p>Follow these steps on this computer or a new one:</p>
       <ol>
         <li>Open the app, sign in, and click <b>Price list</b>.</li>
         <li>Click <b>Load a backup copy</b> and choose the file. Its name includes the date and time.</li>
         <li>Read the question that opens. It shows how the backup copy differs from the current list and whether it is older. Nothing is replaced until you click <b>Yes, replace the list</b>.</li>
       </ol>
-      <p>If you load the wrong copy or put back the starting list by mistake, click <b>Undo</b> on the Price list screen. The app shows how the two lists differ and asks before changing anything. <b>Undo</b> is available until the next change to the list.</p>
+      <p>If the wrong backup copy is loaded or the original list is reinstated by mistake, click <b>Undo</b> on the Price list screen. The app shows how the two lists differ and asks before changing anything. <b>Undo</b> is available until the next change to the list.</p>
       <p>A printed price list has the descriptions and prices only. Only a backup copy can bring the list back.</p>
       <h2>Change the price list</h2>
       <p>Click <b>Add an item</b>, or click <b>Change</b> or <b>Delete</b> beside an item. A donation that is open uses the new price at once, and its screen says so. A finished donation keeps the prices its total was recorded with.</p>
@@ -212,7 +214,7 @@
         <li>Click <b>Finish</b> and record the total in the donation log. Click <b>Start Donation</b> for the next donation.</li>
       </ol>
       <p>To correct a mistake, click <b>Undo</b>, the − or + button, or <b>Remove</b>. The app asks you to confirm a quantity over 25.</p>
-      <p>To correct a finished donation, click <b>← Change this donation</b> on its total screen. From the Home screen, click <b>Show it again</b> first. Make the correction, click <b>Finish</b>, and correct the total in the donation log. After a product is added to the next donation, the earlier donation can be corrected only in the donation log.</p>
+      <p>To correct a finished donation, click <b>← Change this donation</b> on its total screen. From the Home screen, click <b>Show last donation</b> first. Make the correction, click <b>Finish</b>, and correct the total in the donation log. After a product is added to the next donation, the earlier donation can be corrected only in the donation log.</p>
       <p>Closing the window does not lose a donation. Open the app again and click <b>Continue the donation in progress</b>.</p>
       <p>If a product is not on the price list, ask an administrator what to do.</p>
       <h2>Signing in</h2>

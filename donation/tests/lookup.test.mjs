@@ -435,7 +435,7 @@ test("what the third round of the mock shift found: a misspelled chicken noodle 
   for (const q of ["kroger cereal", "store brand cereal"]) assert.deepEqual(at(q), [mine.name], q);
   assert.deepEqual(at("cereal"), ["Cereal - family -18-24oz", "Cereal - small 8-12oz", mine.name], "the word alone keeps the sheet's order");
   assert.deepEqual(at("walmart cereal"), ["Cereal - family -18-24oz", "Cereal - small 8-12oz", mine.name], "an ignored word that is not in the other name moves nothing");
-  // the starting list is unchanged by this: its other names with such words still find their items
+  // the original list is unchanged by this: its other names with such words still find their items
   assert.deepEqual(sure(find("great value cereal")), ["Cereal - family -18-24oz", "Cereal - small 8-12oz"]);
 });
 
@@ -495,7 +495,7 @@ test("what the review before the fourth round found: the soup's two words joined
   for (const q of ["great", "value", "walmart brand", "walmart", "the great value"]) assert.deepEqual(offered(C.search(fourth, q)), [], q);
   assert.deepEqual(names(C.search(fourth, "great value corn").others), ["Corn - 15 oz can", "Corn - 29 oz can"]);
   assert.deepEqual(names(C.search(fourth, "equate soap").others), ["Bar of Soap", "Dish Soap", "Hand (Liquid) Soap"]);
-  for (const q of ["equate", "great value", "walmart"]) assert.deepEqual(offered(find(q)), [], q + ": the starting list is unchanged");
+  for (const q of ["equate", "great value", "walmart"]) assert.deepEqual(offered(find(q)), [], q + ": the original list is unchanged");
 });
 
 test("what the lookup review of the closing round found: half a word that is also a misspelling, the soup's two words in a product they do not name, the order under a correction, extra large as typed, a plural of creme, a name that begins with a number", () => {
@@ -522,7 +522,7 @@ test("what the lookup review of the closing round found: half a word that is als
     for (const q of ["chicken noodle", "Chicken Noodle", "chicken-noodle", "chicken noodles", "chiken noodle", "chicken nodle", "chicken noodl", "chicken noodle s", "2 chicken noodle", "great value chicken noodle"]) {
       const r = C.search(list, q);
       assert.deepEqual([sure(r), r.fixes.length], [[], 0], extra[0] + ", " + q + ": that product is not shown as what was typed");
-      assert.deepEqual(names(r.closest), soups, extra[0] + ", " + q + ": the soups, as on the starting list");
+      assert.deepEqual(names(r.closest), soups, extra[0] + ", " + q + ": the soups, as on the original list");
       assert.match(r.rest, / soup$/, q);
     }
     // it is found by its own words
@@ -552,7 +552,7 @@ test("what the lookup review of the closing round found: half a word that is als
   assert.deepEqual(sure(C.search(xl, lrge.fixes[0].text)), [bags, eggs], "accepted, the correction lists what it showed");
   const gloves = add(["Xlarge Gloves 100 ct"]);
   for (const q of ["extra large gloves", "extra large glove"]) { const r = C.search(gloves, q); assert.deepEqual([names(r.starts), names(r.others)], [[], ["Xlarge Gloves 100 ct"]], q + ": found by a reading, so not the row that begins with the entry"); }
-  for (const q of ["extra large", "extra large chips", "snacks extra large", "extra large snacks", "Extra Large"]) { const r = find(q); assert.deepEqual([names(r.starts), names(r.others)], [[], ["Snacks Xlarge"]], q + ": the starting list"); }
+  for (const q of ["extra large", "extra large chips", "snacks extra large", "extra large snacks", "Extra Large"]) { const r = find(q); assert.deepEqual([names(r.starts), names(r.others)], [[], ["Snacks Xlarge"]], q + ": the original list"); }
   assert.deepEqual([find("extra large eggs").rest, names(find("extra large eggs").closest)[0]], ["large eggs", "Eggs - 12dz Large"], "unchanged");
   // 5. a beginning of either spelling is a beginning of both, also of a plural
   const cremes = add(["Sandwich Cremes 13 oz"], ["Creams - assorted"]);
@@ -666,7 +666,7 @@ test("the final review of the last check: a glued product an administrator added
     assert.equal(fixes(r)[0][0], text, q);
     assert.ok(fixes(r)[0][1].includes(want), q + ": " + want);
   }
-  // on the starting list they are still not on it
+  // on the original list they are still not on it
   for (const q of ["sourcream", "creamcheese", "icecream"]) assert.equal(find(q).allOther, true, q);
   // a baby food, a kit or a meal that has the two words after what it is: "chicken noodle" still offers the soups
   for (const name of ["Baby Food - Chicken Noodle Dinner 4 oz", "Hormel Compleats Chicken & Noodles 10 oz", "Dinner Kit - Chicken Noodle", "Frozen Meal - Chicken Noodle Bake"]) {
@@ -734,7 +734,7 @@ test("the review of the delta: label words after “Chicken Noodle”; a kind be
     assert.deepEqual(sure(r), [], q);
     assert.deepEqual(r.fixes.map((f) => [f.text, names(f.items)]), [[text, [name]]], q);
   }
-  // on the starting list nothing of this changes: "sour cream" is not "Soup - Cream", "flour" not Floor Cleaner
+  // on the original list nothing of this changes: "sour cream" is not "Soup - Cream", "flour" not Floor Cleaner
   for (const q of ["sour cream", "flour", "beer", "cream cheese", "sourcream", "pork chops"]) assert.equal(find(q).allOther, true, q);
 });
 

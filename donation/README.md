@@ -17,7 +17,7 @@ and on); the checks refuse an update that changes the file without raising it, s
 4. Click **Price list**, then **Instructions**, and print them for the office: backup, getting the list back, a new
    version.
 5. Check that the list survives: after the first change to the price list (or after **Load a backup copy**), close the
-   browser, restart the PC, open the file. The Home screen must not say "the starting list" after the price list's
+   browser, restart the PC, open the file. The Home screen must not say "the original list" after the price list's
    date. (A PC that wipes browsing data at shutdown cannot keep the list.)
 
 ## Signing in (everyone)
@@ -81,14 +81,14 @@ first?").
 ## What to know
 - The list and its changes are kept **on that PC, in that browser, under that Windows sign-in**, not in the file and
   not on the internet. Clearing the browser's history ("cookies and site data"), another browser or sign-in, or a broken
-  PC loses them. The app then shows the starting list dated November 1, 2026, and the Home screen says "the starting
+  PC loses them. The app then shows the original list dated November 1, 2026, and the Home screen says "the original
   list" after the price list's date. **To get the list back: sign in, click Price list, click Load a backup copy.**
 - So: **save a backup copy after a batch of changes and move it from the Downloads folder to Documents or OneDrive**
   (OneDrive keeps it if the PC breaks). When the price list is opened, the app asks the browser to keep
   its data even when the disk runs low (persistent storage; Edge and Chrome decide by themselves). The app asks for a backup when
   the price list is left with changes not backed up. Load a backup copy describes both lists before it replaces
   anything and says when the copy is older; when the current list has changes that are in no backup copy, it saves one
-  first; one Undo (it asks first, and says how the two lists differ) puts the previous list back.
+  first; one Undo (it asks first, and says how the two lists differ) reinstates the previous list.
 - A power cut or a browser closed by force loses nothing that was on the screen: every change is written twice, and the
   second copy is on the disk at once (a browser writes its ordinary storage up to a minute late). When the app is
   opened again it brings back what the first copy lost. Both copies are in the same browser: clearing its data, or a
@@ -108,7 +108,7 @@ first?").
 - A newer version: save a backup copy, then put the new file where the old one was. In Edge and Chrome the list is
   kept; in another browser, load the backup copy.
 
-## The starting list
+## The original list
 `items.json`: the 120 priced rows of the sheet's "Product list" with its "Low price" column, rounded to the cent.
 Eleven names and four store names with certain spelling slips are corrected ("Talapia" → "Tilapia"); Type and Group
 are not carried. Not included: the 13 "PPP-" Power Pack rows (the food bank decides). "Other names" holds other
@@ -117,7 +117,7 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
 
 ## For developers
 - `core.js` rules (lookup, money, quantity, donation lines, list editing, backup, the sign-in's hash) · `ui.js` screens ·
-  `page.html`, `style.css` · `items.json` the starting list
+  `page.html`, `style.css` · `items.json` the original list
 - `node donation/build.mjs` rebuilds the single file (`--check` verifies it is current; the `donation` workflow checks
   it on every pull request, and that a changed file has a version above every one main has had: `VERSION` in
   `build.mjs`)
@@ -125,6 +125,6 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts and the reviews found, and the sign-in (251 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
+  shifts and the reviews found, and the sign-in (252 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; the `donation` workflow runs it in both)

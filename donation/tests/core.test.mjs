@@ -1,4 +1,4 @@
-// The rules other than the lookup (tests/lookup.test.mjs): the starting list, money, quantities, the donation,
+// The rules other than the lookup (tests/lookup.test.mjs): the original list, money, quantities, the donation,
 // the list editing, files, the password and the volunteers' sign-in.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +11,7 @@ const { items, listDate } = JSON.parse(readFileSync(new URL("../items.json", imp
 const names = (list) => list.map((it) => it.name);
 const item = (name) => items.find((it) => it.name === name);
 
-test("the starting list: every item has a name and a price, no name twice, the sheet's spelling slips corrected", () => {
+test("the original list: every item has a name and a price, no name twice, the sheet's spelling slips corrected", () => {
   assert.equal(items.length, 120);
   assert.match(listDate, /^\d{4}-\d{2}-\d{2}$/);
   const seen = new Set();
@@ -28,7 +28,7 @@ test("the starting list: every item has a name and a price, no name twice, the s
   assert.deepEqual(Array.from(new Set(items.map((it) => it.store))).sort(), ["", "Amazon", "Costco", "Dollar Tree", "Donated", "Giant Eagle", "Grocery Outlet", "Marc's", "Walmart", "Walmart / Dollar Tree"]);
   // the readings of the sheet that are not whole cents were rounded half up
   assert.deepEqual([item("Chicken - can - 12.5 oz").cents, item("Hot Dogs (Beef) 10 ct").cents, item("Ramen Noodles 3oz").cents], [224, 425, 30]);
-  assert.deepEqual(C.readList({ items, changed: listDate }, items).items, items, "the starting list is a list the app accepts as it is");
+  assert.deepEqual(C.readList({ items, changed: listDate }, items).items, items, "the original list is a list the app accepts as it is");
 });
 
 test("sorting reads numbers as numbers", () => {
@@ -231,7 +231,7 @@ test("backup: what is saved loads back the same, ids and search words included; 
   assert.deepEqual(C.parseBackup(C.makeBackup(gap, listDate)).items.map((it) => it.id), gap.map((it) => it.id), "ids are kept, not renumbered");
   const v1 = JSON.stringify({ app: "sfb-donation-inventory", version: 1, listDate: "2026-12-05", items: [{ id: 1, name: "Rice", type: "Staple", group: "Side", cents: 350, store: "Walmart" }] });
   assert.deepEqual(C.parseBackup(v1).items, [{ id: 1, name: "Rice", cents: 350, store: "Walmart", also: "" }], "a backup of the first version loads");
-  assert.equal(C.parseBackup(v1).noWords, true, "and is marked as made before the other names existed (the screen then keeps the starting list's words)");
+  assert.equal(C.parseBackup(v1).noWords, true, "and is marked as made before the other names existed (the screen then keeps the original list's words)");
   assert.equal(back.noWords, false);
   assert.ok(!isNaN(Date.parse(back.savedAt)) && Math.abs(Date.now() - Date.parse(back.savedAt)) < 60000, "a copy carries the time it was saved");
   assert.equal(C.parseBackup(v1).savedAt, "", "an earlier copy has none");

@@ -51,15 +51,13 @@ body[data-screen="signin"] > main { flex: 1 0 auto; width: 100%; display: flex; 
 body[data-screen="signin"] > main::before { content: ""; flex: 1 1 0; max-height: 7rem; }
 body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
 #s-signin { width: 100%; max-width: 30rem; margin: 0 auto; }
-/* The card's parts in reading order (the app's name, what to do, the form, the administrators' way in, the version);
-   the version is drawn at the right of the name, on its line. */
-.signin-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; align-items: baseline; padding: 1.4rem 2rem 0;
+/* The card's parts in reading order: the app's name, what to do, the form, and the foot (whom to ask, the version). */
+.signin-card { display: grid; grid-template-columns: minmax(0, 1fr); padding: 1.4rem 2rem 0;
   background: var(--card); border: 1px solid var(--line); border-radius: .8rem;
   box-shadow: 0 1px 2px rgba(22, 33, 27, .06), 0 12px 32px rgba(22, 33, 27, .08); }
-.signin-card > h1 { grid-area: 1 / 1; font-size: 1.6rem; line-height: 1.2; margin: 0; }
-#signin-version { grid-area: 1 / 2; margin: 0; color: #636e66; }   /* a shade under the line below the name (5.3:1 on white): the name leads */
-#signin-sub { grid-area: 2 / 1 / auto / -1; margin: .15rem 0 0; }
-#signin-form { grid-area: 3 / 1 / auto / -1; margin-top: 1.1rem; padding-bottom: 1.4rem; }
+.signin-card > h1 { font-size: 1.6rem; line-height: 1.2; margin: 0; }
+#signin-sub { margin: .15rem 0 0; }
+#signin-form { margin-top: 1.1rem; padding-bottom: 1.4rem; }
 #signin-form label { margin: 0 0 .3rem; }
 .label-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .6rem; margin-top: .8rem; }
 /* "Caps Lock is on": amber like the app's other cautions, never red (nothing was refused). With its frame it is
@@ -79,36 +77,43 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
    ring round the box the keyboard is in */
 #signin-error { scroll-margin-bottom: 4.2rem; }
 #signin-form input { scroll-margin: .4rem 0; }
-/* whom to ask when the sign-in is forgotten: the card's foot */
-#signin-forgot { grid-area: 5 / 1 / auto / -1; margin: 0 -2rem; padding: .65rem 1rem; background: var(--bg); color: var(--quiet); text-align: center; border-top: 1px solid var(--line); border-radius: 0 0 .75rem .75rem; }   /* on one line in the card, in a wide font too */
-/* A narrow window (a phone, a page zoomed to 250% and more): less room at the card's sides, the version under the
-   button, and two lines kept for a reason (it no longer fits on one). */
+/* The card's foot: whom to ask when the sign-in is forgotten and, under it, the version, both centred. */
+#signin-foot { margin: 0 -2rem; padding: .65rem 1rem; background: var(--bg); text-align: center; border-top: 1px solid var(--line); border-radius: 0 0 .75rem .75rem; }
+#signin-forgot { margin: 0; color: var(--quiet); }   /* on one line in the card, in a wide font too */
+#signin-version { margin: .3rem 0 0; color: #636e66; }   /* a shade under the line above it (5.3:1 on white, 4.9:1 on the foot) */
+/* A narrow window (a phone, a page zoomed to 250% and more): less room at the card's sides, and two lines kept for a
+   reason (it no longer fits on one). */
 @media (max-width: 620px) {
   .signin-card { padding: 1rem 1rem 0; }
   .signin-card > h1 { grid-column: 1 / -1; font-size: 1.5rem; }   /* on one line in a window 342 px wide */
-  #signin-version { grid-area: 4 / 1 / auto / -1; padding-bottom: .7rem; text-align: center; }
   #signin-form { padding-bottom: .8rem; }
-  #signin-forgot { margin: 0 -1rem; padding: .5rem 1rem; }
+  #signin-foot { margin: 0 -1rem; padding: .5rem 1rem; }
   #signin-error { min-height: 2.7em; }
 }
 /* Narrower still (400%): no frame, so the boxes are as wide as the window allows and a reason still takes two lines. */
 @media (max-width: 360px) {
   .signin-card { padding: 0; border: 0; background: none; box-shadow: none; }
-  #signin-forgot { margin: 0; padding: .5rem 0; background: none; border-radius: 0; }
+  #signin-foot { margin: 0; padding: .5rem 0; background: none; border-radius: 0; }
 }
-/* A short window (a page zoomed to 125% and more, a phone on its side): the card closes up, so that at 125% all of it
-   is still in the window; shorter still, the line under the name gives way, so that at 150% the button is. */
+/* A window up to 600 px tall (Edge leaves 587 px on a 1280 x 720 screen): the room above and below the card gives
+   way, never the card's own spacing, so the whole card with both lines of its foot is in the window. */
+@media (max-height: 600px) {
+  body[data-screen="signin"] > main { padding-top: .4rem; padding-bottom: .4rem; }
+}
+/* A short window (a page zoomed to 125% and more, a phone on its side): the card closes up and the line under the
+   name gives way, so that at 125% all of it is still in the window; shorter still, it closes up more, so that at
+   150% the button is. */
 @media (max-height: 560px) {
+  #signin-sub { display: none; }
   .signin-card { padding-top: .8rem; }
   #signin-form { margin-top: .7rem; padding-bottom: .7rem; }
   #signin-form label { margin-bottom: .2rem; }
   .label-row { margin-top: .5rem; }
   .caps { margin-bottom: .2rem; }
   #signin-error { margin: .35rem 0; }
-  #signin-forgot { padding-top: .3rem; padding-bottom: .3rem; }
+  #signin-foot { padding-top: .3rem; padding-bottom: .3rem; }
 }
 @media (max-height: 440px) {
-  #signin-sub { display: none; }
   .signin-card { padding-top: .6rem; }
   #signin-form { margin-top: .5rem; }
 }
@@ -355,8 +360,10 @@ dialog h2 { margin-bottom: .3rem; }
         <p id="signin-error" class="error" role="alert"></p>
         <button type="submit" class="primary big" id="signin-submit">Sign in</button>
       </form>
-      <p id="signin-forgot">Forgot the sign-in? Ask the person who set up this app.</p>
-      <p class="quiet" id="signin-version"></p>
+      <div id="signin-foot">
+        <p id="signin-forgot">Forgot the sign-in? Ask the person who set up this app.</p>
+        <p id="signin-version"></p>
+      </div>
     </div>
   </section>
 
@@ -367,7 +374,7 @@ dialog h2 { margin-bottom: .3rem; }
     <p id="home-note" class="notice" role="status" hidden></p>
     <button type="button" id="resume-btn" class="primary huge" hidden><span>Continue the donation in progress</span><span id="resume-info" class="sub"></span></button>
     <button type="button" id="start-btn" class="primary huge">Start Donation</button>
-    <p id="home-last" hidden><span id="home-last-text"></span> <button type="button" id="home-last-show" class="link">Show it again</button></p>
+    <p id="home-last" hidden><span id="home-last-text"></span> <button type="button" id="home-last-show" class="link">Show last donation</button></p>
     <p class="quiet" id="home-list-info"></p>
     <p><button type="button" id="admin-btn" class="link">Price list</button> <button type="button" id="help-btn" class="link">Help</button> <button type="button" id="signout-btn" class="link">Sign out</button></p>
     <p class="quiet" id="home-version"></p>
@@ -413,7 +420,7 @@ dialog h2 { margin-bottom: .3rem; }
         <h2>This donation</h2>
         <ul id="lines" class="lines"></ul>
         <p id="lines-empty" class="quiet">Nothing added yet.</p>
-        <p id="don-last" class="quiet" hidden><span id="don-last-text"></span> <button type="button" id="don-last-show" class="link">Show it again</button></p>
+        <p id="don-last" class="quiet" hidden><span id="don-last-text"></span> <button type="button" id="don-last-show" class="link">Show last donation</button></p>
         <div class="row end">
           <button type="button" id="cancel-btn" class="secondary">Erase all entries</button>
         </div>
@@ -461,12 +468,12 @@ dialog h2 { margin-bottom: .3rem; }
       <input id="admin-q" type="text" autocomplete="off" spellcheck="false" maxlength="60">
     </div>
     <p class="status"><span id="admin-status" class="added" role="status" aria-live="polite"></span></p>
-    <p id="list-undo-row" class="quiet" hidden><span id="list-undo-text"></span> <button type="button" id="list-undo" class="link" aria-label="Undo: put back the previous list">Undo</button></p>
+    <p id="list-undo-row" class="quiet" hidden><span id="list-undo-text"></span> <button type="button" id="list-undo" class="link" aria-label="Undo: reinstate the previous list">Undo</button></p>
     <table id="admin-table" class="table">
       <thead><tr><th scope="col">Description</th><th scope="col" class="num">Price</th><th scope="col">Store</th><th scope="col">Other names</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
       <tbody></tbody>
     </table>
-    <p class="quiet"><button type="button" id="list-reset" class="link">Put back the starting list (<span id="reset-date"></span>)</button></p>
+    <p class="quiet"><button type="button" id="list-reset" class="link">Reinstate original list (<span id="reset-date"></span>)</button></p>
   </section>
 
   <!-- Administrator instructions: for whoever looks after the price list (reached from the price list only) -->
@@ -480,23 +487,23 @@ dialog h2 { margin-bottom: .3rem; }
       <p>Keep a printed copy of this page in the office.</p>
       <h2>Where the price list is kept</h2>
       <p>The price list and every change to it are kept by the web browser on this computer only. They are not on the internet and not in the app file.</p>
-      <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer breaks. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the starting list, and the Home screen says “the starting list” after the price list’s date. To get the list back, sign in, click <b>Price list</b>, and click <b>Load a backup copy</b>.</p>
+      <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer breaks. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the original list, and the Home screen says “the original list” after the price list’s date. To get the list back, sign in, click <b>Price list</b>, and click <b>Load a backup copy</b>.</p>
       <h2>The sign-in</h2>
       <p>Everyone signs in with the same username and password (not printed here). It is the only password in the app: whoever is signed in can open the price list. Signing in lasts for that window until it is closed or someone clicks <b>Sign out</b>. If the browser offers to save the password, click <b>Never</b>.</p>
       <p>The username and password are part of the app file. They cannot be changed on this computer, and loading a backup copy does not change them. If they are forgotten or need to change, ask the person who set up this app.</p>
       <h2>Save a backup copy after a batch of changes</h2>
       <ol>
         <li>On the Price list screen, click <b>Save a backup copy</b>. The file is saved in the Downloads folder.</li>
-        <li>Move the file from the Downloads folder to Documents or OneDrive. A copy in OneDrive is kept even if this computer breaks.</li>
+        <li>Move the file from the Downloads folder to Documents or OneDrive. A copy in OneDrive remains available if this computer fails.</li>
       </ol>
-      <h2>Get the price list back</h2>
+      <h2>Restore price list</h2>
       <p>Follow these steps on this computer or a new one:</p>
       <ol>
         <li>Open the app, sign in, and click <b>Price list</b>.</li>
         <li>Click <b>Load a backup copy</b> and choose the file. Its name includes the date and time.</li>
         <li>Read the question that opens. It shows how the backup copy differs from the current list and whether it is older. Nothing is replaced until you click <b>Yes, replace the list</b>.</li>
       </ol>
-      <p>If you load the wrong copy or put back the starting list by mistake, click <b>Undo</b> on the Price list screen. The app shows how the two lists differ and asks before changing anything. <b>Undo</b> is available until the next change to the list.</p>
+      <p>If the wrong backup copy is loaded or the original list is reinstated by mistake, click <b>Undo</b> on the Price list screen. The app shows how the two lists differ and asks before changing anything. <b>Undo</b> is available until the next change to the list.</p>
       <p>A printed price list has the descriptions and prices only. Only a backup copy can bring the list back.</p>
       <h2>Change the price list</h2>
       <p>Click <b>Add an item</b>, or click <b>Change</b> or <b>Delete</b> beside an item. A donation that is open uses the new price at once, and its screen says so. A finished donation keeps the prices its total was recorded with.</p>
@@ -533,7 +540,7 @@ dialog h2 { margin-bottom: .3rem; }
         <li>Click <b>Finish</b> and record the total in the donation log. Click <b>Start Donation</b> for the next donation.</li>
       </ol>
       <p>To correct a mistake, click <b>Undo</b>, the − or + button, or <b>Remove</b>. The app asks you to confirm a quantity over 25.</p>
-      <p>To correct a finished donation, click <b>← Change this donation</b> on its total screen. From the Home screen, click <b>Show it again</b> first. Make the correction, click <b>Finish</b>, and correct the total in the donation log. After a product is added to the next donation, the earlier donation can be corrected only in the donation log.</p>
+      <p>To correct a finished donation, click <b>← Change this donation</b> on its total screen. From the Home screen, click <b>Show last donation</b> first. Make the correction, click <b>Finish</b>, and correct the total in the donation log. After a product is added to the next donation, the earlier donation can be corrected only in the donation log.</p>
       <p>Closing the window does not lose a donation. Open the app again and click <b>Continue the donation in progress</b>.</p>
       <p>If a product is not on the price list, ask an administrator what to do.</p>
       <h2>Signing in</h2>
@@ -1251,7 +1258,7 @@ dialog h2 { margin-bottom: .3rem; }
 
   // ---- money and quantity -----------------------------------------------------------------------------------------
   /**
-   * "1.5", "$1.50", "1,000.00", "2.820" -> cents (more than two decimals are rounded half up, as the starting list was);
+   * "1.5", "$1.50", "1,000.00", "2.820" -> cents (more than two decimals are rounded half up, as the original list was);
    * null when it is not a price. A comma is only a thousands separator: "1,25" is refused, not read as 125.00.
    */
   function parsePrice(text) {
@@ -1425,7 +1432,7 @@ dialog h2 { margin-bottom: .3rem; }
   /**
    * A stored list, checked: { items, changed, stamp, nextId, backup, dirty } or null when it cannot be used
    * (changed: the day of the last change; stamp: its exact time, "" when the list was saved before times were kept).
-   * An item saved before the search words existed takes the starting list's words when it is still that item.
+   * An item saved before the search words existed takes the original list's words when it is still that item.
    */
   function readList(v, seed) {
     if (!v || typeof v !== "object") return null;
@@ -1571,7 +1578,7 @@ dialog h2 { margin-bottom: .3rem; }
    * It is fixed in the file. Nothing on the computer changes it: not the browser's storage, not a backup copy
    * (docs/DECISIONS.md, 2026-12-16, "one sign-in"). A new one is a new version of the file (makeSignIn, new salt).
    */
-  const SIGN_IN = { salt: "b64ae0902195d4f9be385b42c177e816", rounds: PW_ROUNDS, hash: "faeeea1501f62d6f6b80f24513edaee8f0d31fd3060517ccd8d148e94564167d" };
+  const SIGN_IN = { salt: "54fa7b8c6ed1036d60e2ac367dec91e0", rounds: PW_ROUNDS, hash: "02a84751a14d62273a097fd01950e40b917b93ff39a6ea72d26e864a889a30c8" };
 
   return {
     CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,
@@ -1688,7 +1695,7 @@ dialog h2 { margin-bottom: .3rem; }
       if (key === KEY.donation && othersDon(value.started)) throw new Error("another window's donation");   // kept here, with the warning
       localStorage.setItem(key, text); unsaved.delete(key); delete memory[key]; storageWorked(key, true); mirror(key, text);
       // A list written while the copy kept for its one Undo is in this window only: a copy kept on the disk from an
-      // earlier replacement must not stand in for it once this window is closed (an Undo that would put back an older list).
+      // earlier replacement must not stand in for it once this window is closed (an Undo that would reinstate an older list).
       // Only a list this window could not write before (the copy on the disk then still belongs to the list it replaces);
       // a list written again as it was (a backup copy saved) leaves another window's Undo copy alone.
       if (key === KEY.list && late && unsaved.has(KEY.before)) { try { localStorage.removeItem(KEY.before); mirror(KEY.before, null); } catch (e2) { /* nothing can be removed either */ } }
@@ -1697,7 +1704,7 @@ dialog h2 { margin-bottom: .3rem; }
       memory[key] = text; unsaved.add(key); storageFailed(key);
       // The donation could not be written, and the warning says it will be lost: an older copy of it left on the disk
       // must not come back at the next start as the donation in progress, with a total the volunteer did not record.
-      // A finished donation stays (it may be the one "Show it again" offers); removing frees room, so it normally works.
+      // A finished donation stays (it may be the one "Show last donation" offers); removing frees room, so it normally works.
       if (key === KEY.donation) {
         unsavedDon = value.started;
         try {
@@ -1822,7 +1829,7 @@ dialog h2 { margin-bottom: .3rem; }
   // ---- state ----
   const original = JSON.parse($("default-list").textContent);
   const startingList = () => ({ items: original.items.map((it) => Object.assign({}, it)), changed: original.listDate, stamp: "", nextId: C.nextId(original.items, 0), backup: "", dirty: false });
-  let listStored = false;      // false: nothing is saved on this computer yet, the starting list is shown
+  let listStored = false;      // false: nothing is saved on this computer yet, the original list is shown
   function readListNow() {
     const text = rawGet(KEY.list);
     if (text == null) { listStored = false; unwarn("damaged"); return startingList(); }
@@ -1831,7 +1838,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (!l) {
       listStored = false;
       if (rawGet(KEY.damaged) == null) { try { localStorage.setItem(KEY.damaged, text); } catch (e) { /* kept where it is */ } }
-      warn("damaged", "The price list saved on this computer could not be read. The starting list dated " + longDate(original.listDate) + ", is shown instead. Tell an administrator. A backup copy can be loaded. The unreadable list was kept.");
+      warn("damaged", "The price list saved on this computer could not be read. The original list dated " + longDate(original.listDate) + ", is shown instead. Tell an administrator. A backup copy can be loaded. The unreadable list was kept.");
       return startingList();
     }
     listStored = true;
@@ -1901,7 +1908,7 @@ dialog h2 { margin-bottom: .3rem; }
   let noAuto = false;          // a correction was just accepted: nothing is marked until the volunteer points or types
   let undo = null;             // { lines }: the donation as it was before the last change
   let viewLast = false;        // the Finish screen shows the donation before the current one
-  let shownAgain = false;      // the Finish screen shows a donation finished earlier ("Show it again"), not one finished just now
+  let shownAgain = false;      // the Finish screen shows a donation finished earlier ("Show last donation"), not one finished just now
   let finishNote = "";         // said on the Finish screen: another window finished the donation while a product was chosen here
   let homeNote = "";
   let moved = "";              // said on the donation screen until the volunteer acts: another window started a new donation
@@ -1918,7 +1925,7 @@ dialog h2 { margin-bottom: .3rem; }
   }
   const LOG = " If that total is in the donation log, correct the log.";
   const lastDone = () => (don && don.finished ? don : last);
-  let reopened = "";           // the last donation made the current one again ("Show it again") while it could not be written: its copy as the last one is still on the disk
+  let reopened = "";           // the last donation made the current one again ("Show last donation") while it could not be written: its copy as the last one is still on the disk
   function saveDon() {
     // (also this window's last donation kept on the disk as its only copy (drop): the window shows that copy from now on,
     // so that the next "Start Donation" writes it as the last one, not a new donation over it)
@@ -1935,13 +1942,13 @@ dialog h2 { margin-bottom: .3rem; }
   }
   /** An edit of the list (add, change, delete). The one-step "Undo" of a replaced list ends here. */
   function saveList() { list.changed = today(); list.stamp = nowISO(); list.dirty = true; save(KEY.list, list); listStored = true; drop(KEY.before); }
-  /** The whole list is about to be replaced (a backup copy loaded, the starting list put back): what it was is kept for one Undo. */
+  /** The whole list is about to be replaced (a backup copy loaded, the original list reinstated): what it was is kept for one Undo. */
   function keepBefore(how) {
     let old = null;                    // the copy kept on the disk from an earlier replacement, read before the new one is written
     try { old = localStorage.getItem(KEY.before); } catch (e) { old = null; }
     save(KEY.before, { items: list.items, changed: list.changed, stamp: list.stamp, nextId: list.nextId, backup: list.backup, dirty: list.dirty, how, at: nowISO() });
     // Not written (it stays in this window for the one Undo): a copy kept from an earlier replacement must not stand in
-    // for it once this window is closed, as an Undo that would put back an older list. It is taken off the disk now,
+    // for it once this window is closed, as an Undo that would reinstate an older list. It is taken off the disk now,
     // which also makes room for the new list, and put back if the new list cannot be written either (keptBack).
     const wrote = !unsaved.has(KEY.before);
     if (!wrote && old != null) { try { localStorage.removeItem(KEY.before); mirror(KEY.before, null); } catch (e) { /* nothing can be removed either */ } }
@@ -2222,7 +2229,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (d && d.lines.length) $("home-last-text").textContent = "Last donation: " + C.formatMoney(C.donationTotal(d.lines)) + (d.finished ? ", finished " + when(d.finished) : "") + ".";
     // Nothing is saved on this computer: a new one, or one whose browsing data was cleared. The line says so (the
     // instructions and the README tell an administrator what that means: load the last backup copy).
-    $("home-list-info").textContent = "Price list: " + items(list.items.length) + " · last changed " + longDate(list.changed) + (listStored ? "" : " · the starting list");
+    $("home-list-info").textContent = "Price list: " + items(list.items.length) + " · last changed " + longDate(list.changed) + (listStored ? "" : " · the original list");
     $("home-version").textContent = VERSION ? "Version " + VERSION : "";
   }
   function startFresh() {
@@ -2232,7 +2239,7 @@ dialog h2 { margin-bottom: .3rem; }
       last = don; save(KEY.last, last);
       // Not written (it stays in this window, with the warning): the donation kept on the disk as the last one is the one
       // before it, which a window opened later must not name as the last donation and offer to change.
-      // (The same donation in an earlier state, a reopened one that was changed, stays: as after "Show it again".)
+      // (The same donation in an earlier state, a reopened one that was changed, stays: as after "Show last donation".)
       if (unsaved.has(KEY.last)) {
         try { const s = C.readDonation(JSON.parse(localStorage.getItem(KEY.last))); if (s && s.started !== last.started) { localStorage.removeItem(KEY.last); mirror(KEY.last, null); } } catch (e) { /* nothing can be removed either */ }
         remember();
@@ -2261,7 +2268,7 @@ dialog h2 { margin-bottom: .3rem; }
       title: "Start a new donation?",
       text: "The donation in progress (" + items(C.donationCount(don.lines)) + ", " + C.formatMoney(C.donationTotal(don.lines)) + ") will be erased."
         + (don.was ? "\n" + finishedAs(don).replace(/\.$/, "") + " and changed afterward." + LOG : ""),
-      yes: "Yes, start a new one", no: "No, keep it", danger: true }))) return;
+      yes: "Yes, start new donation", no: "No, keep it", danger: true }))) return;
     if (current !== "home") return;
     // changed in another window while the question was open: the question named another count and total
     if (asked && asked !== (inProgress() ? don.started + " " + C.donationTotal(don.lines) + " " + C.donationCount(don.lines) : "")) {
@@ -2765,7 +2772,7 @@ dialog h2 { margin-bottom: .3rem; }
     const typed = $("qty").value.trim();
     pending = true;
     const ok = await ask({ title: verb + " without “" + picked.name + "”?", text: "This product was chosen but not added to the donation. " + (typed ? "The quantity “" + typed + "” was typed, but “Add” was not clicked." : "No quantity was typed."),
-      yes: "Yes, " + verb.toLowerCase() + " without it", no: "No, go back to it" });
+      yes: "Yes, " + verb.toLowerCase() + " without it", no: "No, return to donation" });
     pending = false;
     return ok;
   }
@@ -2776,7 +2783,7 @@ dialog h2 { margin-bottom: .3rem; }
       title: "Erase all entries?",
       text: "This donation’s " + items(C.donationCount(don.lines)) + " (" + C.formatMoney(C.donationTotal(don.lines)) + ") will be erased.\nThis cannot be undone."
         + (finishedAs(don) ? "\n" + finishedAs(don) + LOG : ""),
-      yes: "Yes, erase them", no: "No, keep them", danger: true }))) { if (e.detail === 0) $("cancel-btn").focus(); else focusBox(); return; }   // the keyboard stays where it was
+      yes: "Yes, erase all entries", no: "No, keep them", danger: true }))) { if (e.detail === 0) $("cancel-btn").focus(); else focusBox(); return; }   // the keyboard stays where it was
     if (!don || current !== "donation") { if (!don) show("home"); return; }
     // changed in another window while the question was open: the question named another count and total
     if (don.started !== asked || C.donationTotal(don.lines) !== askedCents || C.donationCount(don.lines) !== askedCount) { say("The donation was changed in another window. Nothing was erased."); focusBox(); return; }
@@ -2799,7 +2806,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (!don.lines.length) {
       const fin = finishedAs(don);                               // finished once, opened again and emptied
       const asked = don.started;
-      const end = await ask({ title: "End this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : "Nothing was added to it.", yes: "Yes, end it", no: "No, keep going" });
+      const end = await ask({ title: "End this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : "Nothing was added to it.", yes: "Yes, end it", no: "No, continue" });
       if (!don || current !== "donation" || don.started !== asked || don.lines.length) return;   // changed in another window meanwhile: its lines are on the screen
       if (end) {
         don = null; saveDon();
@@ -2834,7 +2841,7 @@ dialog h2 { margin-bottom: .3rem; }
     const again = shownAgain;                                    // not the screen that follows "Finish"
     $("finish-title").textContent = again ? "Last donation" : "Donation total";
     // The last donation with nothing under way (a donation another window started and left empty is not): it can still be
-    // changed, as "Show it again" would offer it. The screen is the one that follows "Finish".
+    // changed, as "Show last donation" would offer it. The screen is the one that follows "Finish".
     const open = viewLast && !inProgress() && !(don && don.finished);
     $("finish-note").hidden = !finishNote || (open && finishNote === STARTED);    // a product chosen here and not added is still said
     $("finish-note").textContent = finishNote;
@@ -2929,7 +2936,7 @@ dialog h2 { margin-bottom: .3rem; }
         : failedPart() === "list" ? "not working for the last change to the price list. It will be lost when this window is closed. No donation has failed to save."
         : failedPart() === "undo" ? "not working for the previous list. “Undo” works only until this window is closed."
         : "not working. Nothing is kept when this window is closed."),
-      "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the starting list. No changes to it are saved on this computer."),
+      "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the original list. No changes to it are saved on this computer."),
       "Last backup copy: " + (list.backup ? new Date(list.backup).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) + (list.dirty ? ". The list has changed since then." : ".") : "never."),
       "Opened from: " + (location.protocol === "file:" ? "a file on this computer." : "a web address.") + (VERSION ? " Version " + VERSION + "." : ""),
     ];
@@ -2994,7 +3001,7 @@ dialog h2 { margin-bottom: .3rem; }
     $("admin-backup").hidden = !list.dirty;
     const was = readBefore(), kept = was ? load(KEY.before) || {} : {};
     $("list-undo-row").hidden = !was;
-    $("list-undo-text").textContent = (kept.how === "load" ? "A backup copy was loaded" : kept.how === "reset" ? "The starting list was put back" : "The whole list was replaced") + (when(kept.at) ? " " + when(kept.at) : "") + ".";
+    $("list-undo-text").textContent = (kept.how === "load" ? "A backup copy was loaded" : kept.how === "reset" ? "Original list reinstated" : "The whole list was replaced") + (when(kept.at) ? " " + when(kept.at) : "") + ".";
     $("reset-date").textContent = longDate(original.listDate);
     const dl = $("stores");
     dl.textContent = "";
@@ -3114,7 +3121,7 @@ dialog h2 { margin-bottom: .3rem; }
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
-  const AWAY = "Now move it from the Downloads folder to Documents or OneDrive. A copy in OneDrive is kept even if this computer breaks.";
+  const AWAY = "Move the backup copy from the Downloads folder to Documents or OneDrive. A copy in OneDrive remains available if this computer fails.";
   function saveBackup() {
     const d = new Date();                // the time is in the name, so two copies of one day can be told apart
     download("SEFB-price-list-backup-" + today() + "-" + p2(d.getHours()) + p2(d.getMinutes()) + ".json", C.makeBackup(list.items, list.changed, list.nextId, list.stamp), "application/json");
@@ -3136,7 +3143,7 @@ dialog h2 { margin-bottom: .3rem; }
       if (r.error) { said(r.error, true); return; }
       reread();
       if (!unlocked) return;
-      if (r.noWords) {                                  // a copy made before "Other names" existed: an item of the starting list keeps the starting words
+      if (r.noWords) {                                  // a copy made before "Other names" existed: an item of the original list keeps the starting words
         const seed = new Map(original.items.map((it) => [it.id, it]));
         for (const it of r.items) { const o = seed.get(it.id); if (o && C.norm(o.name) === C.norm(it.name)) it.also = o.also || ""; }
       }
@@ -3174,14 +3181,14 @@ dialog h2 { margin-bottom: .3rem; }
       renderAdmin();
       said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + "." + (safety ? " A backup copy of the previous list is in the Downloads folder." : "") + " If this is the wrong copy, click “Undo” below."
         + (notSaved(KEY.list) ? " This browser could not save the loaded list. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
-      $("admin-q").focus({ preventScroll: true });           // as after Undo and the starting list: the next thing typed looks an item up
+      $("admin-q").focus({ preventScroll: true });           // as after Undo and the original list: the next thing typed looks an item up
     };
     reader.onerror = () => said("That file could not be read.", true);
     reader.readAsText(f);
   });
   $("list-reset").addEventListener("click", async () => {
     if (!unlocked) return;
-    if (!(await ask({ title: "Put back the starting list?", text: "The starting list dated " + longDate(original.listDate) + ", will replace the current list. Every change made since then will be removed.\nA backup copy of the current list will be saved in the Downloads folder first.", yes: "Yes, put it back", no: "No, keep the list", danger: true }))) return;
+    if (!(await ask({ title: "Reinstate original list?", text: "The original list dated " + longDate(original.listDate) + ", will replace the current list. Every change made since then will be removed.\nA backup copy of the current list will be saved in the Downloads folder first.", yes: "Yes, reinstate", no: "No, keep the list", danger: true }))) return;
     if (!unlocked) return;
     reread();
     if (!unlocked) return;
@@ -3196,7 +3203,7 @@ dialog h2 { margin-bottom: .3rem; }
     save(KEY.list, list); listStored = true; keptBack(old);
     $("admin-q").value = "";
     renderAdmin();
-    said("The starting list is back. A backup copy of the previous list is in the Downloads folder." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
+    said("The original list is back. A backup copy of the previous list is in the Downloads folder." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
     window.scrollTo(0, 0);                                     // the link is under the last row: show the line above and the Undo beside it
     $("admin-q").focus({ preventScroll: true });
   });
@@ -3214,14 +3221,14 @@ dialog h2 { margin-bottom: .3rem; }
     if (diff.onlyA) parts.push(items(diff.onlyA) + " only on the current list (" + (diff.onlyA === 1 ? "it" : "they") + " will be removed)");
     if (diff.other) parts.push(items(diff.other) + " with a different store or other names");
     if (diff.caps) parts.push(items(diff.caps) + " whose description differs only in capitals");
-    const how = kept.how === "load" ? "A backup copy was loaded" : kept.how === "reset" ? "The starting list was put back" : "The whole list was replaced";
-    const again = kept.how === "load" ? "load that backup copy again" : kept.how === "reset" ? "click “Put back the starting list”" : "load a backup copy";
+    const how = kept.how === "load" ? "A backup copy was loaded" : kept.how === "reset" ? "Original list reinstated" : "The whole list was replaced";
+    const again = kept.how === "load" ? "load that backup copy again" : kept.how === "reset" ? "click “Reinstate original list”" : "load a backup copy";
     const text = how + (when(kept.at) ? " " + when(kept.at) : "") + ".\n"
       + "Current list: " + listFacts(list) + ".\n"
       + "Previous list: " + listFacts(was) + ".\n"
       + (parts.length ? "Differences: " + parts.join("; ") + "." : "The two lists are the same. Nothing will change.")
       + "\nTo get the current list back afterward, " + again + ".";
-    if (!(await ask({ title: "Put back the previous list?", text, yes: "Yes, put it back", no: "No, keep the current list", danger: true }))) return;
+    if (!(await ask({ title: "Reinstate previous list?", text, yes: "Yes, reinstate", no: "No, keep the current list", danger: true }))) return;
     if (!unlocked) return;
     reread();
     if (!unlocked) return;
@@ -3241,8 +3248,8 @@ dialog h2 { margin-bottom: .3rem; }
     if (unlocked && list.dirty) {
       const a = await ask({
         title: "Save a backup copy first?",
-        text: "The price list has changes that are not in a backup copy. Without one, they will be lost if this computer breaks or its browsing data is cleared.",
-        yes: "Yes, save one", no: "No, leave without one", focus: "yes" });
+        text: "The price list has changes that are not in a backup copy. Without a backup copy, these changes will be lost if this computer fails or its browsing data is cleared.",
+        yes: "Yes, save backup copy", no: "No, leave without saving", focus: "yes" });
       if (a === null && unlocked) return;                // Esc is neither answer: the price list stays open
       if (a && unlocked) { saveBackup(); note = "Saved a backup copy in the Downloads folder. " + AWAY; }
     }
@@ -3265,7 +3272,7 @@ dialog h2 { margin-bottom: .3rem; }
     }
   }, 15000);
   // ---- the same file open in a second window, or changed while this one was in the background ----
-  const LIST_GONE = "The price list saved on this computer is gone: the browser’s data was cleared. The starting list is shown.";
+  const LIST_GONE = "The price list saved on this computer is gone: the browser’s data was cleared. The original list is shown.";
   function reread() {
     const now = stored();
     if (now === seen) return;
@@ -3278,7 +3285,7 @@ dialog h2 { margin-bottom: .3rem; }
     const idOf = (d) => (d ? d.started || "finished " + d.finished : "");
     const onShow = idOf(shown), wasLast = viewLast, hadDon = don ? don.started : "";
     // The list this computer kept is no longer there (the browser's data was cleared while this window was open): the
-    // starting list takes its place, and the screen says how the food bank's own list comes back.
+    // original list takes its place, and the screen says how the food bank's own list comes back.
     const listGone = listStored && rawGet(KEY.list) == null;
     list = readListNow();
     don = readDonNow();
