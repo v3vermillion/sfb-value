@@ -398,6 +398,7 @@
   function showPassword(eye, on) {
     const box = $(eye.getAttribute("aria-controls"));
     eye.setAttribute("aria-pressed", on ? "true" : "false");
+    eye.title = on ? "Hide password" : "Show password";               // what a click does now, for a pointer resting on the eye
     if ((box.type === "text") === on) return;
     const a = box.selectionStart, b = box.selectionEnd, dir = box.selectionDirection;
     box.type = on ? "text" : "password";
@@ -409,7 +410,7 @@
     box.setAttribute("autocapitalize", "off"); box.setAttribute("autocorrect", "off");
     const wrap = el("span", { class: "pw-box" });
     box.replaceWith(wrap);
-    const eye = el("button", { type: "button", class: "pw-eye", "aria-controls": box.id, "aria-label": "Show password", "aria-pressed": "false" }, [eyeIcon()]);
+    const eye = el("button", { type: "button", class: "pw-eye", "aria-controls": box.id, "aria-label": "Show password", "aria-pressed": "false", title: "Show password" }, [eyeIcon()]);
     wrap.append(box, eye);
     eyes.push(eye);
     eye.addEventListener("mousedown", (e) => e.preventDefault());       // a click leaves the keyboard in the box
@@ -433,6 +434,7 @@
     }
     if (name !== "login") adminDoor = false;
     current = name;
+    document.body.setAttribute("data-screen", name);     // the sign-in screen is laid out in the whole window (style.css)
     hidePasswords();
     for (const s of screens) $("s-" + s).hidden = s !== name;
     $("home-btn").hidden = name === "home" || name === "signin";
@@ -540,8 +542,12 @@
   /** The sign-in that applies: the one chosen on this computer, else the one this file comes with. */
   function signInRecord() { return C.readSignIn(load(KEY.signin), C.SIGN_IN) || C.SIGN_IN; }
   function chosenSignIn() { return C.readSignIn(load(KEY.signin), C.SIGN_IN); }
+  /** The boxes a refused sign-in is about are framed in red (style.css) and said to be invalid, until either is changed. */
+  function signinWrong(user, pw) {
+    for (const [id, on] of [["si-user", user], ["si-pw", pw]]) { if (on) $(id).setAttribute("aria-invalid", "true"); else $(id).removeAttribute("aria-invalid"); }
+  }
   function renderSignin() {
-    $("si-user").value = ""; $("si-pw").value = ""; $("signin-error").textContent = "";
+    $("si-user").value = ""; $("si-pw").value = ""; $("signin-error").textContent = ""; signinWrong(false, false);
     $("signin-admin-row").hidden = !load(KEY.auth);      // the way in for an administrator who forgot them: only with a password to type
     $("signin-version").textContent = VERSION ? "Version " + VERSION : "";
     $("si-user").focus();
@@ -558,16 +564,18 @@
     // the reason and the box the keyboard goes to are both in view on a zoomed page
     if (!user.trim() || !pw) {
       $("signin-error").textContent = "Type the username and the password.";
+      signinWrong(!user.trim(), !pw);
       seeRefusal($(user.trim() ? "si-pw" : "si-user"), $("signin-error"));
       return;
     }
     if (!C.checkSignIn(user, pw, signInRecord())) {
       $("signin-error").textContent = "The username or password is incorrect. Try again.";
+      signinWrong(true, true);                                   // either may be the wrong one
       $("si-pw").value = ""; seeRefusal($("si-pw"), $("signin-error"));
       return;
     }
     signIn(pw);
-    $("si-user").value = ""; $("si-pw").value = ""; $("signin-error").textContent = "";
+    $("si-user").value = ""; $("si-pw").value = ""; $("signin-error").textContent = ""; signinWrong(false, false);
     reread();
     show("home");
     resetAsked();                      // #reset-password at the end of the address waited for the sign-in
@@ -590,6 +598,28 @@
   function signedOutElsewhere() { if (signedIn && signOuts() !== signedUnder) signOutHere(); }
   window.addEventListener("storage", (e) => { if (e.key === SIGNED_OUT || e.key === null) signedOutElsewhere(); });
   window.addEventListener("focus", signedOutElsewhere);
+
+  // ---- Caps Lock ----
+  // The volunteers' password is told apart by its capitals, and a shared keyboard is often left with Caps Lock on: the
+  // sign-in screen says so beside the Password box's name while the keyboard is in that box (also beside a reason:
+  // Caps Lock is the likeliest cause of a refused sign-in). A browser tells whether Caps Lock is on only with a key or
+  // a mouse button, so what the last of them said is kept: a box the keyboard is then moved to (Tab, a click, a
+  // refused sign-in) says it at once. The Caps Lock key's own press tells the earlier state in some browsers
+  // (Firefox); its release tells the new one in all of them, so both are heard.
+  let capsOn = false;
+  function drawCaps() {
+    const say = capsOn && current === "signin" && document.activeElement === $("si-pw") ? "Caps Lock is on" : "";
+    if ($("signin-caps").textContent !== say) $("signin-caps").textContent = say;
+  }
+  for (const type of ["keydown", "keyup", "mousedown", "mouseup"]) {
+    document.addEventListener(type, (e) => {
+      if (typeof e.getModifierState !== "function") return;
+      capsOn = e.getModifierState("CapsLock");
+      drawCaps();
+    }, true);
+  }
+  $("si-pw").addEventListener("focus", drawCaps);
+  $("si-pw").addEventListener("blur", () => { $("signin-caps").textContent = ""; });
   $("signout-btn").addEventListener("click", () => {
     try { localStorage.setItem(SIGNED_OUT, String(signOuts() + 1)); } catch (err) { /* other windows stay signed in */ }
     signOutHere();
@@ -1446,6 +1476,7 @@
     for (const b of boxes) $(b).addEventListener("input", () => {
       if (why === "login-error" && lockedUntil > Date.now()) return;
       $(why).textContent = "";
+      if (why === "signin-error") signinWrong(false, false);             // and so do the red frames of the sign-in's boxes
       if (why === "login-error") $("pw-hint").style.visibility = "";     // the rule it stood in for is shown again
     });
   }

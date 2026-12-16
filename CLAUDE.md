@@ -32,8 +32,8 @@ Work on the barcode app belongs in sfb-barcode.
   `page.html`, `style.css`, starting list `items.json`, README screenshots `screens/`.
 - `node donation/build.mjs` after any source change, and commit the rebuilt `SEFB-Donation-Inventory.html` with it
   (`--check` verifies the committed file is current).
-- The version the app shows is `VERSION` in `build.mjs` (3.1 on 2026-12-14). Raise it once for each update that reaches
-  main (3.2, 3.3 and on). A version names one file, ever: the `donation` workflow (`build.mjs --check --since`, with
+- The version the app shows is `VERSION` in `build.mjs` (3.2 on 2026-12-15). Raise it once for each update that reaches
+  main (3.3, 3.4 and on). A version names one file, ever: the `donation` workflow (`build.mjs --check --since`, with
   main's whole history) refuses a changed file whose version is not above every version main has had, and a version
   another file already had; a revert to a file main had before keeps its version. It checks a pull request against the
   main it merges into, and main against the commit it replaced (that stops the deploy). Locally `--since` needs a clone

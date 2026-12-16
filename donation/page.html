@@ -18,18 +18,25 @@
 
 <main class="no-print">
   <!-- Volunteers: sign in (every screen is behind it) -->
-  <section id="s-signin" class="screen center" hidden>
-    <h1>Donation Inventory</h1>
-    <form id="signin-form" class="stack" novalidate>
-      <label for="si-user">Username</label>
-      <input id="si-user" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60">
-      <label for="si-pw">Password</label>
-      <input id="si-pw" type="password" autocomplete="off" maxlength="100">
-      <p id="signin-error" class="error" role="alert"></p>
-      <button type="submit" class="primary big" id="signin-submit">Sign in</button>
-    </form>
-    <p id="signin-admin-row" hidden><button type="button" id="signin-admin" class="link">Administrators: forgot the username or password?</button></p>
-    <p class="quiet" id="signin-version"></p>
+  <section id="s-signin" class="screen" hidden>
+    <div class="signin-card">
+      <h1>Donation Inventory</h1>
+      <p class="quiet" id="signin-sub">Sign in to continue</p>
+      <form id="signin-form" novalidate>
+        <label for="si-user">Username</label>
+        <input id="si-user" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60">
+        <!-- beside the box's name: "Caps Lock is on", while the keyboard is in the box (ui.js) -->
+        <div class="label-row">
+          <label for="si-pw">Password</label>
+          <span id="signin-caps" class="caps" role="status"></span>
+        </div>
+        <input id="si-pw" type="password" autocomplete="off" maxlength="100">
+        <p id="signin-error" class="error" role="alert"></p>
+        <button type="submit" class="primary big" id="signin-submit">Sign in</button>
+      </form>
+      <p id="signin-admin-row" hidden><button type="button" id="signin-admin" class="link">Administrators: forgot the username or password?</button></p>
+      <p class="quiet" id="signin-version"></p>
+    </div>
   </section>
 
   <!-- Home -->

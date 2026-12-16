@@ -4,7 +4,7 @@ Built to the food bank's specification of 12/04/26 ("Donation Inventory APP") an
 look up the standard price of each donated product and keep a running total for the donation log.
 One file, `SEFB-Donation-Inventory.html`. It runs on the food bank's one PC by double-clicking it: no install, no internet.
 The same file is also served at https://sfb-value.forgetraining.workers.dev ("What to know" says what that changes).
-The sign-in screen and the Home screen show its version (for example `Version 3.1`). Each update raises it (3.2, 3.3
+The sign-in screen and the Home screen show its version (for example `Version 3.2`). Each update raises it (3.3, 3.4
 and on); the checks refuse an update that changes the file without raising it, so a version always names one file.
 
 ## Setting up the PC (once)
@@ -22,7 +22,9 @@ and on); the checks refuse an update that changes the file without raising it, s
 ## Signing in (everyone)
 The app opens on a sign-in screen: one username and password shared by all the volunteers (the specification: "All
 donation people will share one login/password"); administrators sign in with them too. Capitals and extra spaces (at
-the ends, or doubled) do not matter in the username; capitals do in the password. Signing in lasts for that window until
+the ends, or doubled) do not matter in the username; capitals do in the password, so the screen says "Caps Lock is on"
+beside the Password box while the keyboard is in it. The eye in that box shows what was typed. A sign-in that is
+refused says why under the boxes and frames in red the boxes it is about. Signing in lasts for that window until
 it is closed or **Sign out** on the Home screen is clicked, which signs out every window of the app; a donation in
 progress is kept and offered again after the next sign-in. A new window asks again, and so does a browser that reopens
 its tabs after it was closed (Edge and Chrome's "Continue where you left off"). Neither the username nor the password is in this repository (it is public): the file holds only a salted,
@@ -128,6 +130,6 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts and the reviews found, and the volunteers' sign-in (261 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
+  shifts and the reviews found, and the volunteers' sign-in (267 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; the `donation` workflow runs it in both)

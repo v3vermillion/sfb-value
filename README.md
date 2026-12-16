@@ -59,7 +59,7 @@ new version.
     <th>Home</th>
   </tr>
   <tr>
-    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: Username, Password, Sign in, and the version"></td>
+    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: one white card with the app's name and version, Sign in to continue, Username, Password and Sign in"></td>
     <td><img src="donation/screens/2-home.png" width="420" alt="Home screen on a new PC: the setup notice, Start Donation, the price list's date, Price list (administrators), Help and Sign out"></td>
   </tr>
   <tr>
@@ -88,7 +88,7 @@ new version.
   </tr>
 </table>
 
-<sub>Version 3.1 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
+<sub>Version 3.2 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
 full size.</sub>
 
 ## Keep the price list safe
@@ -167,7 +167,7 @@ node donation/build.mjs                         # rebuilds the single file; comm
 node donation/build.mjs --check                 # fails when the committed file is not what the sources build
 node donation/build.mjs --check --since origin/main  # also fails when VERSION was not raised (needs the whole git history)
 node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
-node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (261 checks)
+node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (267 checks)
 BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox
 node donation/tests/powercut.mjs                # the browser killed a moment after Add: the product must be there
 BROWSER=firefox node donation/tests/powercut.mjs
