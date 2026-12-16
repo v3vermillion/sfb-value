@@ -88,7 +88,7 @@ new version.
   </tr>
 </table>
 
-<sub>Version 3.2 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
+<sub>Version 3.3 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
 full size.</sub>
 
 ## Keep the price list safe

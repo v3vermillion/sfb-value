@@ -1321,6 +1321,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await visible(page, "#signin-admin-row"), false, "no administrator password yet: the card ends under the button");
     assert.ok(r.card.bottom - r.button.bottom >= 20 && r.card.bottom - r.button.bottom <= 40, "with room under it");
     assert.equal(await visible(page, "#signin-caps"), false, "nothing is said about Caps Lock");
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("signin-version")).color), "rgb(99, 110, 102)", "the version a shade lighter than the line under the name");
     await shot(page, "0f-signin-card");
   });
   await check("a refused sign-in frames in red the boxes it is about, and says they are invalid, until a box is changed", async () => {
@@ -1335,7 +1336,8 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await focusId(page), "si-pw");
     await wrongPair();
     assert.deepEqual(await invalid(), [["true", RED], ["true", RED]], "a wrong pair: either may be the wrong one");
-    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("si-pw")).boxShadow !== "none"), true, "the frame is heavier too, not only red");
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("si-user")).boxShadow !== "none"), true, "the frame is heavier too, not only red");
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("si-pw")).boxShadow), "none", "the box the keyboard is in: its red border inside the ring, no third line");
     await page.fill("#si-user", "Somebody else");
     assert.deepEqual((await invalid()).map((b) => b[0]), [null, null], "the username changed: both marks go with the reason");
     assert.notEqual((await invalid())[0][1], RED);
