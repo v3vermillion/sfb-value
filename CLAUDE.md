@@ -19,21 +19,24 @@ Work on the barcode app belongs in sfb-barcode.
 - Never commit secrets. The deploy's `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are GitHub Actions secrets.
 - The owner works from a phone. Anything that must run goes through GitHub Actions or Cloudflare.
 - Never put names of the food bank's staff or volunteers in the repository or the app.
-- Never write the volunteers' username or password in the repository (it is public): `core.js` `SIGN_IN` holds only a
-  salted hash of the two (`makeSignIn`, new salt), and the tests use a stand-in record (docs/DECISIONS.md 2026-12-10,
-  "the volunteers' sign-in"). Administrators change it on the PC ("Change volunteers' sign-in": a hash in the browser,
-  `sfbdi.signin.v1`, used only while `SIGN_IN` is the one it replaced).
+- Never write the app's password in the repository (it is public), nor anything about what it looks like: `core.js`
+  `SIGN_IN` holds only a salted hash of the username and the password (`makeSignIn`, new salt), and the tests use a
+  stand-in record and a stand-in password. The username (one word since 3.4) is named in the tests by the owner's
+  decision; keep it out of the app's screens and the README files. The sign-in is the only password in the app and is
+  fixed in the file: nothing in the browser and no backup copy changes it (docs/DECISIONS.md 2026-12-16, "one
+  sign-in").
 
 ## The Donation Inventory
 - donation/: the food bank's own fixed price list and donation total, one file that runs on its one PC from disk,
-  behind the volunteers' shared sign-in (sessionStorage: per window, until it is closed or "Sign out", which signs out
-  every window; a restored or long-unseen window asks again; the price list also needs the administrator password);
+  behind the one shared sign-in (sessionStorage: per window, until it is closed or "Sign out", which signs out
+  every window; a restored or long-unseen window asks again; five incorrect tries in a row mean a 30-second wait; the
+  price list opens for whoever is signed in);
   lookup with corrections and other names (`core.js`; expectations in `tests/lookup-entries.json`), screens `ui.js`,
-  `page.html`, `style.css`, starting list `items.json`, README screenshots `screens/`.
+  `page.html`, `style.css`, original list `items.json`, README screenshots `screens/`.
 - `node donation/build.mjs` after any source change, and commit the rebuilt `SEFB-Donation-Inventory.html` with it
   (`--check` verifies the committed file is current).
-- The version the app shows is `VERSION` in `build.mjs` (3.3 on 2026-12-16). Raise it once for each update that reaches
-  main (3.4, 3.5 and on). A version names one file, ever: the `donation` workflow (`build.mjs --check --since`, with
+- The version the app shows is `VERSION` in `build.mjs` (3.4 on 2026-12-16). Raise it once for each update that reaches
+  main (3.5, 3.6 and on). A version names one file, ever: the `donation` workflow (`build.mjs --check --since`, with
   main's whole history) refuses a changed file whose version is not above every version main has had, and a version
   another file already had; a revert to a file main had before keeps its version. It checks a pull request against the
   main it merges into, and main against the commit it replaced (that stops the deploy). Locally `--since` needs a clone

@@ -28,10 +28,10 @@ main { max-width: 1500px; margin: 0 auto; padding: .6rem 1rem 1.2rem; }
 .notice { background: var(--amber); border-left: 8px solid var(--amber-line); border-radius: .4rem; padding: .5rem .8rem; text-align: left; }
 .error { color: var(--red); font-weight: 600; margin: .25rem 0; }
 .error:empty { display: none; }
-/* The sign-in and password screens keep a line for the reason under the boxes: the button below is never against the
-   last box, and does not move down when a reason appears. */
-#signin-error, #login-error { display: block; min-height: 1.35em; margin: .5rem 0; }
-@media (max-height: 330px), (max-width: 560px) { #signin-error, #login-error { min-height: 2.7em; } }   /* a zoomed page: a reason of two lines */
+/* The sign-in screen keeps a line for the reason under the boxes: the button below is never against the last box, and
+   does not move down when a reason appears. */
+#signin-error { display: block; min-height: 1.35em; margin: .5rem 0; }
+@media (max-height: 330px), (max-width: 560px) { #signin-error { min-height: 2.7em; } }   /* a zoomed page: a reason of two lines */
 
 /* ---- The sign-in: one white card (docs/DECISIONS.md 2026-12-15) ----
    Its frame is the donation screen's panels' (.col), with a soft shadow. Everything in it hangs from one left edge.
@@ -43,15 +43,13 @@ body[data-screen="signin"] > main { flex: 1 0 auto; width: 100%; display: flex; 
 body[data-screen="signin"] > main::before { content: ""; flex: 1 1 0; max-height: 7rem; }
 body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
 #s-signin { width: 100%; max-width: 30rem; margin: 0 auto; }
-/* The card's parts in reading order (the app's name, what to do, the form, the administrators' way in, the version);
-   the version is drawn at the right of the name, on its line. */
-.signin-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; align-items: baseline; padding: 1.4rem 2rem 0;
+/* The card's parts in reading order: the app's name, what to do, the form, and the foot (whom to ask, the version). */
+.signin-card { display: grid; grid-template-columns: minmax(0, 1fr); padding: 1.4rem 2rem 0;
   background: var(--card); border: 1px solid var(--line); border-radius: .8rem;
   box-shadow: 0 1px 2px rgba(22, 33, 27, .06), 0 12px 32px rgba(22, 33, 27, .08); }
-.signin-card > h1 { grid-area: 1 / 1; font-size: 1.6rem; line-height: 1.2; margin: 0; }
-#signin-version { grid-area: 1 / 2; margin: 0; color: #636e66; }   /* a shade under the line below the name (5.3:1 on white): the name leads */
-#signin-sub { grid-area: 2 / 1 / auto / -1; margin: .15rem 0 0; }
-#signin-form { grid-area: 3 / 1 / auto / -1; margin-top: 1.1rem; padding-bottom: 1.4rem; }
+.signin-card > h1 { font-size: 1.6rem; line-height: 1.2; margin: 0; }
+#signin-sub { margin: .15rem 0 0; }
+#signin-form { margin-top: 1.1rem; padding-bottom: 1.4rem; }
 #signin-form label { margin: 0 0 .3rem; }
 .label-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .6rem; margin-top: .8rem; }
 /* "Caps Lock is on": amber like the app's other cautions, never red (nothing was refused). With its frame it is
@@ -71,38 +69,43 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
    ring round the box the keyboard is in */
 #signin-error { scroll-margin-bottom: 4.2rem; }
 #signin-form input { scroll-margin: .4rem 0; }
-/* the administrators' way in, when there is one: the card's foot */
-#signin-admin-row { grid-area: 5 / 1 / auto / -1; margin: 0 -2rem; padding: .5rem 2rem; background: var(--bg); border-top: 1px solid var(--line); border-radius: 0 0 .75rem .75rem; }
-#signin-admin { margin-left: -.3rem; text-align: left; }   /* its words, not the room round them, start at the card's left edge */
-/* A narrow window (a phone, a page zoomed to 250% and more): less room at the card's sides, the version under the
-   button, and two lines kept for a reason (it no longer fits on one). */
+/* The card's foot: whom to ask when the sign-in is forgotten and, under it, the version, both centred. */
+#signin-foot { margin: 0 -2rem; padding: .65rem 1rem; background: var(--bg); text-align: center; border-top: 1px solid var(--line); border-radius: 0 0 .75rem .75rem; }
+#signin-forgot { margin: 0; color: var(--quiet); }   /* on one line in the card, in a wide font too */
+#signin-version { margin: .3rem 0 0; color: #636e66; }   /* a shade under the line above it (5.3:1 on white, 4.9:1 on the foot) */
+/* A narrow window (a phone, a page zoomed to 250% and more): less room at the card's sides, and two lines kept for a
+   reason (it no longer fits on one). */
 @media (max-width: 620px) {
   .signin-card { padding: 1rem 1rem 0; }
   .signin-card > h1 { grid-column: 1 / -1; font-size: 1.5rem; }   /* on one line in a window 342 px wide */
-  #signin-version { grid-area: 4 / 1 / auto / -1; padding-bottom: .7rem; text-align: center; }
   #signin-form { padding-bottom: .8rem; }
-  #signin-admin-row { margin: 0 -1rem; padding: .5rem 1rem; text-align: center; }
-  #signin-admin { margin-left: 0; text-align: center; }
+  #signin-foot { margin: 0 -1rem; padding: .5rem 1rem; }
   #signin-error { min-height: 2.7em; }
 }
 /* Narrower still (400%): no frame, so the boxes are as wide as the window allows and a reason still takes two lines. */
 @media (max-width: 360px) {
   .signin-card { padding: 0; border: 0; background: none; box-shadow: none; }
-  #signin-admin-row { margin: 0; padding: .5rem 0; background: none; border-radius: 0; }
+  #signin-foot { margin: 0; padding: .5rem 0; background: none; border-radius: 0; }
 }
-/* A short window (a page zoomed to 125% and more, a phone on its side): the card closes up, so that at 125% all of it
-   is still in the window; shorter still, the line under the name gives way, so that at 150% the button is. */
+/* A window up to 600 px tall (Edge leaves 587 px on a 1280 x 720 screen): the room above and below the card gives
+   way, never the card's own spacing, so the whole card with both lines of its foot is in the window. */
+@media (max-height: 600px) {
+  body[data-screen="signin"] > main { padding-top: .4rem; padding-bottom: .4rem; }
+}
+/* A short window (a page zoomed to 125% and more, a phone on its side): the card closes up and the line under the
+   name gives way, so that at 125% all of it is still in the window; shorter still, it closes up more, so that at
+   150% the button is. */
 @media (max-height: 560px) {
+  #signin-sub { display: none; }
   .signin-card { padding-top: .8rem; }
   #signin-form { margin-top: .7rem; padding-bottom: .7rem; }
   #signin-form label { margin-bottom: .2rem; }
   .label-row { margin-top: .5rem; }
   .caps { margin-bottom: .2rem; }
   #signin-error { margin: .35rem 0; }
-  #signin-admin-row { padding-top: .25rem; padding-bottom: .25rem; }
+  #signin-foot { padding-top: .3rem; padding-bottom: .3rem; }
 }
 @media (max-height: 440px) {
-  #signin-sub { display: none; }
   .signin-card { padding-top: .6rem; }
   #signin-form { margin-top: .5rem; }
 }
@@ -259,17 +262,17 @@ dialog h2 { margin-bottom: .3rem; }
 /* The buttons of a dialog stay in view however short the window is. */
 .foot { position: sticky; bottom: 0; background: #fff; margin: 0; padding: .6rem 0 1.1rem; }
 /* A form: a box the keyboard goes to is not left under the answers, at any size (150% and 175% too). */
-#pwd, #edit, #vsi { scroll-padding-bottom: 5.5rem; }
+#edit { scroll-padding-bottom: 5.5rem; }
 /* A short or narrow window (a zoomed page): the two answers side by side and the words a little smaller, so the question
    and what it says stay in view above the buttons. */
 @media (max-height: 330px), (max-width: 560px) {
   dialog { padding: .7rem .9rem 0; }
   /* a form: a message that appears does not move the box (Firefox) */
-  #pwd, #edit, #vsi { overflow-anchor: none; }
+  #edit { overflow-anchor: none; }
   dialog h2 { font-size: 1.2rem; }
   dialog p { font-size: 1rem; }
   .foot { flex-wrap: nowrap; padding: .4rem 0 .7rem; }
-  .foot .big { flex: 1 1 0; min-width: min-content; font-size: 1rem; padding: .45rem .5rem; }   /* a word is never broken ("Change password" at 400%) */
+  .foot .big { flex: 1 1 0; min-width: min-content; font-size: 1rem; padding: .45rem .5rem; }   /* a word is never broken ("Cancel" at 400%) */
 }
 /* A window so short (400%) that the two answers would cover the question in every scroll position: they come after it,
    reached with the wheel; the keyboard is on an answer as before. */
@@ -306,9 +309,9 @@ dialog h2 { margin-bottom: .3rem; }
    Not under 451 px, where two of them no longer fit side by side ("condiment" / "conditioner") and would stand one under
    the other, each as tall as two lines. */
 @media (min-width: 451px) and (max-width: 650px) { .fix:nth-last-child(n+2), .fix:nth-last-child(n+2) ~ .fix { flex-basis: 7rem; flex-direction: column; align-items: flex-start; gap: 0; } }
-/* The two forms in a window 240 px tall or less (300%): their answers come after them, so the box and what is wrong with it are in view
+/* The item's form in a window 240 px tall or less (300%): its answers come after it, so the box and what is wrong with it are in view
    (Chrome brings a box of several lines into view by its first line: "Other names" keeps some room under it). */
-@media (max-height: 240px) { #pwd, #vsi { scroll-padding-bottom: 0; } #edit { scroll-padding-bottom: 3rem; } #pwd .foot, #edit .foot, #vsi .foot { position: static; } }
+@media (max-height: 240px) { #edit { scroll-padding-bottom: 3rem; } #edit .foot { position: static; } }
 /* The total screen in a narrow window (250% in a 1024 x 576 window, 400%): its lines fit without "Each" (the price of one
    stands on the donation screen and in the printout) and with less room between the columns, and a long word of a product
    ("Conditioner") breaks where it must, so no line total is cut at the window's edge. */

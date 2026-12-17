@@ -12,20 +12,21 @@ sheet of November 1, 2026.
    to the Desktop or Documents, and keep it there.
 2. Double-click it. It opens in the PC's browser (Microsoft Edge or Google Chrome; Firefox works too). Always use the
    same browser and the same Windows sign-in: the price list is kept by that browser.
-3. Sign in with the volunteers' username and password (the owner has them). The Home screen says "Setup is not
-   finished on this computer". Click *Price list (administrators)* and choose the administrator password.
-4. On the Price list screen, click *Instructions* and print them for the office.
-5. Close the browser, restart the PC and open the file again. If the setup notice is back, this PC clears the browser's
-   data and cannot keep the price list.
+3. Sign in with the username and password (the owner has them). It is the only password in the app.
+4. Click *Price list*, then *Instructions*, and print them for the office.
+5. After the first change to the price list (or after *Load a backup copy*), close the browser, restart the PC and open
+   the file again. If the Home screen says "the original list" after the price list's date, this PC clears the
+   browser's data and cannot keep the price list.
 
 ## How it is used
 
-**Everyone signs in first** with the volunteers' username and password, shared by all the volunteers (administrators
-use them too). Capitals do not matter in the username; they do in the password. Signing in lasts for that window until
-it is closed or someone clicks *Sign out* on the Home screen, which signs out every window of the app; a new window asks
-again, and so does a browser that reopens its tabs after it was closed. A donation in progress is kept. An administrator can change the
-username and password on the Price list screen (*Change volunteers' sign-in*). An administrator who forgot them clicks
-*Administrators: forgot the username or password?* on the sign-in screen and types the administrator password.
+**Everyone signs in first** with one username and password, shared by everyone who uses the app. It is the only
+password in the app. Capitals do not matter in the username; they do in the password. Signing in lasts for that window
+until it is closed or someone clicks *Sign out* on the Home screen, which signs out every window of the app; a new
+window asks again, and so does a browser that reopens its tabs after it was closed. A donation in progress is kept.
+After five incorrect tries in a row the app asks for a 30-second wait. The username and password are fixed in the
+file: they cannot be changed on the PC, and a new version of the file is the only way to change them. Whoever forgot
+them asks the person who set up the app.
 
 **Volunteers.** Click *Start Donation*, start typing the product name, choose the product, type the
 quantity, click *Add*. The running total and *Finish* stay at the top. *Finish* shows the total to write in the donation
@@ -39,17 +40,16 @@ log, and *Start Donation* begins the next donation.
   administrator what to do.
 - A quantity over 25 must be confirmed. *Undo*, − and +, and *Remove* correct a mistake.
 - To correct a finished donation, click *← Change this donation* on its total screen (from the Home screen, click *Show
-  it again* first). This works until the next donation has a product in it; after that, correct the donation log by
+  last donation* first). This works until the next donation has a product in it; after that, correct the donation log by
   hand.
 
-**Administrators (the administrator password as well).** *Price list (administrators)* opens the Price list screen: *Add an item*, *Change* or
-*Delete* beside an item, "Other names" for an item, *Print the list*, *Save a backup copy*, *Load a backup copy*,
-*Change password* (the administrator password), *Change volunteers' sign-in* and the printable *Instructions*. *Home*
-locks the price list again, in every window (it offers a backup copy first when one is needed), and it locks itself
-after 10 minutes without use.
+**Administrators.** *Price list* on the Home screen opens the Price list screen for whoever is signed in, with no
+second password: *Add an item*, *Change* or *Delete* beside an item, "Other names" for an item, *Print the list*,
+*Save a backup copy*, *Load a backup copy* and the printable *Instructions*. *Home* leaves it (it offers a backup copy
+first when one is needed).
 
-The full guide is [donation/README.md](donation/README.md): what volunteers see, backup copies, a forgotten password, a
-new version.
+The full guide is [donation/README.md](donation/README.md): what volunteers see, backup copies, getting the list back,
+a new version.
 
 ## Screens
 
@@ -59,8 +59,8 @@ new version.
     <th>Home</th>
   </tr>
   <tr>
-    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: one white card with the app's name and version, Sign in to continue, Username, Password and Sign in"></td>
-    <td><img src="donation/screens/2-home.png" width="420" alt="Home screen on a new PC: the setup notice, Start Donation, the price list's date, Price list (administrators), Help and Sign out"></td>
+    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: one white card with the app's name, Sign in to continue, Username, Password and Sign in, and in its foot whom to ask about a forgotten sign-in and the version"></td>
+    <td><img src="donation/screens/2-home.png" width="420" alt="Home screen on a new PC: Start Donation, the price list's date and the words the original list, Price list, Help and Sign out"></td>
   </tr>
   <tr>
     <th>Typing a product</th>
@@ -79,23 +79,24 @@ new version.
     <td><img src="donation/screens/6-total.png" width="420" alt="Donation total: the total and item count, Record this total in the donation log, Start Donation, and the donation's lines"></td>
   </tr>
   <tr>
-    <th>The price list (administrators)</th>
+    <th>The price list</th>
     <th>Help</th>
   </tr>
   <tr>
-    <td><img src="donation/screens/7-price-list.png" width="420" alt="Price list: add, print, backup copies, passwords, and each item with its price, store and other names"></td>
+    <td><img src="donation/screens/7-price-list.png" width="420" alt="Price list: add, print, backup copies, instructions, and each item with its price, store and other names"></td>
     <td><img src="donation/screens/8-help.png" width="420" alt="Help: how to total a donation, step by step"></td>
   </tr>
 </table>
 
-<sub>Version 3.3 on a 1366 × 768 screen in Chrome, with the starting price list. Click or tap a screenshot to see it
+<sub>Version 3.4 on a 1366 × 768 screen in Chrome, with the original price list. Click or tap a screenshot to see it
 full size.</sub>
 
 ## Keep the price list safe
 
-- The price list, the password and the donations are kept by the browser on the PC, under that Windows sign-in. They
-  are not in the file. Clearing the browser's history or "cookies and site data", another browser or sign-in, or a broken
-  PC loses them.
+- The price list and the donations are kept by the browser on the PC, under that Windows sign-in. They are not in the
+  file. Clearing the browser's history or "cookies and site data", another browser or sign-in, or a broken PC loses
+  them. The app then shows the original list, and the Home screen says "the original list". To get the list back: sign
+  in, click *Price list*, click *Load a backup copy*.
 - Click *Save a backup copy* after a batch of changes to the price list, then move the file from the Downloads folder to
   Documents or OneDrive.
 - For a new version: click *Save a backup copy*, then put the new file where the old one was. In Edge and Chrome the
@@ -105,12 +106,11 @@ full size.</sub>
 
 The same app is also at <https://sfb-value.forgetraining.workers.dev>. It needs the internet to open.
 
-- **Use the file or the link on the food bank's PC, never both.** The browser keeps a separate price list, password and
+- **Use the file or the link on the food bank's PC, never both.** The browser keeps a separate price list and
   donations for each, so a change saved through one is not there through the other. *Help* shows which one is open
   ("Opened from: a file on this computer." or "a web address.").
 - To switch from one to the other: finish the donation in progress, click *Save a backup copy*, open the other one,
-  click *Price list (administrators)*, type the administrator password (or choose one if it asks), and click *Load a
-  backup copy*. Then remove the one no longer used from the PC (delete the file, or the link's bookmark), so no one
+  sign in, click *Price list*, and click *Load a backup copy*. Then remove the one no longer used from the PC (delete the file, or the link's bookmark), so no one
   opens its old list.
 - Trying the link on another computer or a phone changes nothing on the food bank's PC.
 - The link serves the version on `main`: when a change to `donation/` reaches `main`, the `donation` workflow checks
@@ -122,19 +122,18 @@ The same app is also at <https://sfb-value.forgetraining.workers.dev>. It needs 
 
 ## Privacy
 
-Nothing the app keeps leaves the PC. Neither the volunteers' username nor their password is in the file or in this
-repository, which is public: the file holds only a salted, repeated SHA-256 of the two, and a username and password an
-administrator chooses on the PC are kept the same way, in the browser. Once open, the page makes no network request: its code has none, and its content
-security policy (`default-src 'none'`) would block one. Opened from the link, the browser fetches the page itself from
-Cloudflare. The price list, the donations and a salted, repeated SHA-256 of the password are kept in the browser's own
-storage on that PC. The password keeps volunteers out of the price list on a shared PC; it is a lock, not protection
-against someone technical. The repository holds no names of the food bank's staff or volunteers.
+Nothing the app keeps leaves the PC. The password is not in the file or in this repository, which is public: the file
+holds only a salted, repeated SHA-256 of the username and the password together. Once open, the page makes no network
+request: its code has none, and its content security policy (`default-src 'none'`) would block one. Opened from the
+link, the browser fetches the page itself from Cloudflare. The price list and the donations are kept in the browser's
+own storage on that PC. The sign-in keeps others out of the app on a shared PC; it is a lock, not protection against
+someone technical. The repository holds no names of the food bank's staff or volunteers.
 
 ## What is in this repository
 
 | Where | What it is |
 |---|---|
-| `donation/` | The Donation Inventory: its sources (`core.js` rules, `ui.js` screens, `page.html`, `style.css`), the starting list `items.json`, the built file `SEFB-Donation-Inventory.html`, its tests, the screenshots above and its [README](donation/README.md). |
+| `donation/` | The Donation Inventory: its sources (`core.js` rules, `ui.js` screens, `page.html`, `style.css`), the original list `items.json`, the built file `SEFB-Donation-Inventory.html`, its tests, the screenshots above and its [README](donation/README.md). |
 | `donation/deploy/` | What the link serves besides the page: `sw.js`, its `_headers` (`sw.js` is never cached), and `wrangler.toml` for the `sfb-value` Worker. |
 | `.github/workflows/donation.yml` | The checks and the deploy (below). |
 | `docs/DECISIONS.md` | Every decision about the Donation Inventory, dated, from December 5, 2026. |
@@ -167,7 +166,7 @@ node donation/build.mjs                         # rebuilds the single file; comm
 node donation/build.mjs --check                 # fails when the committed file is not what the sources build
 node donation/build.mjs --check --since origin/main  # also fails when VERSION was not raised (needs the whole git history)
 node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
-node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (267 checks)
+node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (252 checks)
 BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox
 node donation/tests/powercut.mjs                # the browser killed a moment after Add: the product must be there
 BROWSER=firefox node donation/tests/powercut.mjs

@@ -1,4 +1,4 @@
-// The rules other than the lookup (tests/lookup.test.mjs): the starting list, money, quantities, the donation,
+// The rules other than the lookup (tests/lookup.test.mjs): the original list, money, quantities, the donation,
 // the list editing, files, the password and the volunteers' sign-in.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +11,7 @@ const { items, listDate } = JSON.parse(readFileSync(new URL("../items.json", imp
 const names = (list) => list.map((it) => it.name);
 const item = (name) => items.find((it) => it.name === name);
 
-test("the starting list: every item has a name and a price, no name twice, the sheet's spelling slips corrected", () => {
+test("the original list: every item has a name and a price, no name twice, the sheet's spelling slips corrected", () => {
   assert.equal(items.length, 120);
   assert.match(listDate, /^\d{4}-\d{2}-\d{2}$/);
   const seen = new Set();
@@ -28,7 +28,7 @@ test("the starting list: every item has a name and a price, no name twice, the s
   assert.deepEqual(Array.from(new Set(items.map((it) => it.store))).sort(), ["", "Amazon", "Costco", "Dollar Tree", "Donated", "Giant Eagle", "Grocery Outlet", "Marc's", "Walmart", "Walmart / Dollar Tree"]);
   // the readings of the sheet that are not whole cents were rounded half up
   assert.deepEqual([item("Chicken - can - 12.5 oz").cents, item("Hot Dogs (Beef) 10 ct").cents, item("Ramen Noodles 3oz").cents], [224, 425, 30]);
-  assert.deepEqual(C.readList({ items, changed: listDate }, items).items, items, "the starting list is a list the app accepts as it is");
+  assert.deepEqual(C.readList({ items, changed: listDate }, items).items, items, "the original list is a list the app accepts as it is");
 });
 
 test("sorting reads numbers as numbers", () => {
@@ -231,7 +231,7 @@ test("backup: what is saved loads back the same, ids and search words included; 
   assert.deepEqual(C.parseBackup(C.makeBackup(gap, listDate)).items.map((it) => it.id), gap.map((it) => it.id), "ids are kept, not renumbered");
   const v1 = JSON.stringify({ app: "sfb-donation-inventory", version: 1, listDate: "2026-12-05", items: [{ id: 1, name: "Rice", type: "Staple", group: "Side", cents: 350, store: "Walmart" }] });
   assert.deepEqual(C.parseBackup(v1).items, [{ id: 1, name: "Rice", cents: 350, store: "Walmart", also: "" }], "a backup of the first version loads");
-  assert.equal(C.parseBackup(v1).noWords, true, "and is marked as made before the other names existed (the screen then keeps the starting list's words)");
+  assert.equal(C.parseBackup(v1).noWords, true, "and is marked as made before the other names existed (the screen then keeps the original list's words)");
   assert.equal(back.noWords, false);
   assert.ok(!isNaN(Date.parse(back.savedAt)) && Math.abs(Date.now() - Date.parse(back.savedAt)) < 60000, "a copy carries the time it was saved");
   assert.equal(C.parseBackup(v1).savedAt, "", "an earlier copy has none");
@@ -261,27 +261,13 @@ test("backup: the question before loading names each kind of difference truly", 
   assert.deepEqual(C.listDiff([long], again), { price: 0, onlyA: 0, onlyB: 0, other: 0, caps: 0 }, "a copy just saved loads as the same list");
 });
 
-test("password: SHA-256 is the standard one; only the right password opens", () => {
+test("SHA-256 is the standard one", () => {
   assert.equal(C.sha256Hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   assert.equal(C.sha256Hex(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
   assert.equal(C.sha256Hex("a".repeat(200)), "c2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae5");
-  const auth = C.makeAuth("pantry2026", "salt1", "2026-12-05");
-  assert.ok(!JSON.stringify(auth).includes("pantry2026"));
-  assert.equal(auth.set, "2026-12-05");
-  assert.equal(C.checkPassword("pantry2026", auth), true);
-  assert.equal(C.checkPassword("Pantry2026", auth), false);
-  assert.equal(C.checkPassword("", auth), false);
-  assert.equal(C.checkPassword("pantry2026", null), false);
-  assert.equal(C.checkPassword("pantry2026", { salt: "salt1", rounds: 2000, hash: auth.hash }), true, "a password saved by the first version still opens");
-  assert.notEqual(C.makeAuth("pantry2026", "salt2").hash, auth.hash);
-  assert.ok(C.passwordProblem("abc", "abc"));
-  assert.ok(C.passwordProblem("abcd", "abce"));
-  assert.equal(C.passwordProblem("abcd", "abcd"), "");
-  assert.ok(C.passwordProblem("#reset-password", "#reset-password"), "the words that clear a forgotten password cannot be the password");
-  assert.ok(C.passwordProblem("Reset Password", "Reset Password"));
 });
 
-test("volunteers' sign-in: one username (capitals and spaces do not matter) and one password (exact); only a hash is kept", () => {
+test("the sign-in: one username (capitals and spaces do not matter) and one password (exact); only a hash is kept", () => {
   assert.equal(C.normUser("  Test   VOLUNTEERS "), "test volunteers");
   assert.equal(C.normUser(null), "");
   const rec = C.makeSignIn("Test Volunteers", "Pass word 1!", "00112233445566778899aabbccddeeff");
@@ -296,6 +282,7 @@ test("volunteers' sign-in: one username (capitals and spaces do not matter) and 
   assert.equal(C.checkSignIn("", "", rec), false);
   assert.equal(C.checkSignIn(null, undefined, rec), false);
   assert.equal(C.checkSignIn("Test Volunteers", "Pass word 1!", null), false);
+  assert.equal(C.checkSignIn("Test Volunteers", "Pass word 1!", { salt: 5, rounds: 2000, hash: rec.hash }), false);
   assert.notEqual(C.makeSignIn("Test Volunteers", "Pass word 1!", "ffeeddccbbaa99887766554433221100").hash, rec.hash, "another salt, another hash");
   // the food bank's own: in the repository only as this record (the repository is public), written out, never computed
   // from a username and password written in the file
@@ -305,34 +292,40 @@ test("volunteers' sign-in: one username (capitals and spaces do not matter) and 
   assert.match(C.SIGN_IN.salt, /^[0-9a-f]{32}$/);
   assert.match(C.SIGN_IN.hash, /^[0-9a-f]{64}$/);
   assert.equal(C.SIGN_IN.rounds, 2000);
-  for (const [u, p] of [["", ""], ["admin", "admin"], ["Test Volunteers", "Pass word 1!"], ["volunteer", "password"]]) assert.equal(C.checkSignIn(u, p, C.SIGN_IN), false, u + " / " + p);
+  for (const [u, p] of [["", ""], ["admin", "admin"], ["Test Volunteers", "Pass word 1!"], ["volunteer", "password"], ["SEFBValue", ""], ["SEFBValue", "SEFBValue"], ["SEFB Value", "password"]]) assert.equal(C.checkSignIn(u, p, C.SIGN_IN), false, u + " / " + p);
 });
 
-test("volunteers' sign-in chosen on the computer: read only as it was made, and only for the sign-in it replaced", () => {
-  const base = C.makeSignIn("Test Volunteers", "Pass word 1!", "00112233445566778899aabbccddeeff");
-  const mine = Object.assign(C.makeSignIn("Front Desk", "Other pass 2", "ffeeddccbbaa99887766554433221100"), { set: "2026-12-10T15:00:00.000Z", base: base.hash });
-  assert.equal(C.readSignIn(mine, base), mine);
-  assert.equal(C.checkSignIn("front desk", "Other pass 2", C.readSignIn(mine, base)), true);
-  assert.equal(C.checkSignIn("Test Volunteers", "Pass word 1!", C.readSignIn(mine, base)), false, "the earlier one no longer opens it");
-  // a new version of the file with another sign-in of its own starts from that one
-  const next = C.makeSignIn("New Team", "New pass 3", "0123456789abcdef0123456789abcdef");
-  assert.equal(C.readSignIn(mine, next), null);
-  for (const bad of [null, undefined, "x", 5, [], {}, Object.assign({}, mine, { base: undefined }), Object.assign({}, mine, { salt: "00" }), Object.assign({}, mine, { hash: "zz" + mine.hash.slice(2) }),
-    Object.assign({}, mine, { rounds: 1 }), Object.assign({}, mine, { rounds: "2000" }), Object.assign({}, mine, { salt: 5 })]) assert.equal(C.readSignIn(bad, base), null, JSON.stringify(bad));
-  assert.equal(C.readSignIn(mine, null), null);
-  assert.equal(C.usernameProblem(""), "Type the new username.");
-  assert.equal(C.usernameProblem("   "), "Type the new username.");
-  assert.equal(C.usernameProblem(" ab "), "Use at least 3 characters in the username.");
-  assert.equal(C.usernameProblem(" a  b "), "", "spaces inside count once");
-  assert.equal(C.usernameProblem("a b"), "");
-  assert.equal(C.usernameProblem("Front Desk"), "");
-  assert.equal(C.usernameProblem(null), "Type the new username.");
+test("the username of version 3.4 is one word: SEFBValue signs in, the earlier SEFB Value does not", () => {
+  // (with a stand-in password: the real one is nowhere in the repository)
+  const rec = C.makeSignIn("SEFBValue", "Pass word 1!", "00112233445566778899aabbccddeeff");
+  for (const u of ["SEFBValue", "sefbvalue", "SEFBVALUE", "  SEFBValue "]) assert.equal(C.checkSignIn(u, "Pass word 1!", rec), true, JSON.stringify(u));
+  for (const u of ["SEFB Value", "sefb value", "SEFB  Value", "SEFB-Value", "SEFB_Value", "SEFBValu", "SEFBValues"]) assert.equal(C.checkSignIn(u, "Pass word 1!", rec), false, JSON.stringify(u));
+  assert.equal(C.checkSignIn("SEFBValue", "pass word 1!", rec), false);
+  // the file's own sign-in is a new one: not the record of versions 3.1 to 3.3, whose username had the space
+  assert.notEqual(C.SIGN_IN.hash, "faeeea1501f62d6f6b80f24513edaee8f0d31fd3060517ccd8d148e94564167d", "core.js still holds the sign-in of version 3.3");
+  assert.notEqual(C.SIGN_IN.salt, "b64ae0902195d4f9be385b42c177e816", "a new sign-in has a new salt");
 });
 
-test("the forgotten-password address works however it is typed", () => {
-  for (const h of ["#reset-password", "#Reset-Password", "#RESET-PASSWORD", "#reset-password ", "#reset password", "#resetpassword", "#reset_password", "#reset%20password", "# reset-password"]) assert.equal(C.isResetHash(h), true, h);
-  for (const h of ["", "#", "#reset", "#password", "reset-password", "#reset-passwords", "#x-reset-password"]) assert.equal(C.isResetHash(h), false, h);
-  // the same words typed in the password box of the sign-in screen, with or without the #
-  for (const t of ["#reset-password", "reset-password", "Reset Password", " #RESET-PASSWORD ", "resetpassword", "# reset_password"]) assert.equal(C.isResetText(t), true, t);
-  for (const t of ["", "#", "reset", "password", "reset-passwords", "my reset-password", "pantry-2026", null, undefined]) assert.equal(C.isResetText(t), false, String(t));
+test("one sign-in, and no other password: nothing in the app makes, keeps or reads one", () => {
+  for (const gone of ["makeAuth", "checkPassword", "passwordProblem", "usernameProblem", "readSignIn", "isResetHash", "isResetText"]) assert.equal(C[gone], undefined, gone);
+  const ui = readFileSync(new URL("../ui.js", import.meta.url), "utf8"), page = readFileSync(new URL("../page.html", import.meta.url), "utf8");
+  // what earlier versions kept in the browser is named once, to be removed, and never read
+  assert.equal(ui.split("sfbdi.auth.v1").length - 1, 1);
+  assert.equal(ui.split("sfbdi.signin.v1").length - 1, 1);
+  assert.match(ui, /const RETIRED = \["sfbdi\.auth\.v1", "sfbdi\.signin\.v1", "sfbdi\.locked"\];/);
+  assert.doesNotMatch(ui, /KEY\.(auth|signin)\b/);
+  assert.doesNotMatch(ui, /checkSignIn\((?![^)]*C\.SIGN_IN\))/, "the sign-in is checked against the file's own record only");
+  assert.equal(page.split('type="password"').length - 1, 1, "one password box: the sign-in's");
+  assert.doesNotMatch(page + ui + readFileSync(new URL("../core.js", import.meta.url), "utf8"), /administrator password|reset-password|Change password|Change volunteers/i);
+});
+
+test("a backup copy is the price list only: administrator or sign-in data in an old or altered copy is not read", () => {
+  const copy = JSON.parse(C.makeBackup([{ id: 1, name: "Jam 18 oz", cents: 250, store: "Walmart", also: "jelly" }], "2026-12-01", 2, "2026-12-01T15:00:00.000Z"));
+  assert.deepEqual(Object.keys(copy).sort(), ["app", "items", "listDate", "listStamp", "nextId", "savedAt", "version"]);
+  const forged = C.makeSignIn("Someone Else", "Other pass 2", "ffeeddccbbaa99887766554433221100");
+  Object.assign(copy, { auth: { salt: "salt1", rounds: 2000, hash: "00".repeat(32), set: "2026-12-05" }, signin: forged, SIGN_IN: forged, "sfbdi.signin.v1": forged, "sfbdi.auth.v1": forged });
+  const r = C.parseBackup(JSON.stringify(copy));
+  assert.deepEqual(Object.keys(r).sort(), ["items", "listDate", "listStamp", "nextId", "noWords", "savedAt"]);
+  assert.deepEqual(r.items, [{ id: 1, name: "Jam 18 oz", cents: 250, store: "Walmart", also: "jelly" }]);
+  assert.ok(!JSON.stringify(r).includes(forged.hash));
 });

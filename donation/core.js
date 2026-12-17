@@ -659,7 +659,7 @@
 
   // ---- money and quantity -----------------------------------------------------------------------------------------
   /**
-   * "1.5", "$1.50", "1,000.00", "2.820" -> cents (more than two decimals are rounded half up, as the starting list was);
+   * "1.5", "$1.50", "1,000.00", "2.820" -> cents (more than two decimals are rounded half up, as the original list was);
    * null when it is not a price. A comma is only a thousands separator: "1,25" is refused, not read as 125.00.
    */
   function parsePrice(text) {
@@ -833,7 +833,7 @@
   /**
    * A stored list, checked: { items, changed, stamp, nextId, backup, dirty } or null when it cannot be used
    * (changed: the day of the last change; stamp: its exact time, "" when the list was saved before times were kept).
-   * An item saved before the search words existed takes the starting list's words when it is still that item.
+   * An item saved before the search words existed takes the original list's words when it is still that item.
    */
   function readList(v, seed) {
     if (!v || typeof v !== "object") return null;
@@ -896,7 +896,7 @@
     return aDate < bDate;
   }
 
-  // ---- administrator password: only a salted, repeated SHA-256 of it is kept ----
+  // ---- the sign-in's hash: only a salted, repeated SHA-256 of the username and the password is kept ----
   const K = new Uint32Array(64);
   (function () {
     let n = 0;
@@ -945,7 +945,7 @@
   function hex(bytes) { return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(""); }
   function sha256Hex(s) { return hex(sha256Bytes(utf8(s))); }
 
-  const PW_ROUNDS = 2000, PW_MIN = 4;
+  const PW_ROUNDS = 2000;
 
   function hashPassword(password, salt, rounds) {
     let d = sha256Bytes(utf8(salt + ":" + password));
@@ -958,70 +958,34 @@
     return hex(d);
   }
 
-  /** What is kept of the password: never the password itself. `set` is when it was chosen (a time; a day in records of earlier versions), shown to the administrators. */
-  function makeAuth(password, salt, set) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(password, salt, PW_ROUNDS), set: set || "" }; }
-
-  function checkPassword(password, auth) {
-    if (!auth || typeof auth.salt !== "string" || typeof auth.hash !== "string") return false;
-    const got = hashPassword(password, auth.salt, auth.rounds);
-    let diff = got.length ^ auth.hash.length;
-    for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ auth.hash.charCodeAt(i % auth.hash.length);
+  /** The sign-in as typed against what is kept of it ({ salt, rounds, hash }); every character of the two hashes is compared. */
+  function checkHash(text, rec) {
+    if (!rec || typeof rec.salt !== "string" || typeof rec.hash !== "string") return false;
+    const got = hashPassword(text, rec.salt, rec.rounds);
+    let diff = got.length ^ rec.hash.length;
+    for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ rec.hash.charCodeAt(i % rec.hash.length);
     return diff === 0;
   }
 
-  // ---- the volunteers' sign-in: one username and password shared by everyone who totals donations ----
+  // ---- the sign-in: one username and password shared by everyone who uses the app, and the only password in it ----
   /** The username as it is compared: capitals and extra spaces do not matter. The password is compared exactly. */
   function normUser(user) { return String(user == null ? "" : user).trim().replace(/\s+/g, " ").toLowerCase(); }
   /** What is kept of a sign-in: a salted, repeated SHA-256 of the username and the password together, never either of them. */
   function makeSignIn(user, password, salt) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(normUser(user) + "\n" + password, salt, PW_ROUNDS) }; }
-  function checkSignIn(user, password, rec) { return checkPassword(normUser(user) + "\n" + String(password == null ? "" : password), rec); }
+  function checkSignIn(user, password, rec) { return checkHash(normUser(user) + "\n" + String(password == null ? "" : password), rec); }
   /**
-   * The food bank's sign-in as the file comes: the owner's username of 2026-12-10 and, since 2026-12-14, a long random
-   * password the owner chose (the hash is public and can be tried offline: docs/DECISIONS.md, 2026-12-14). The repository
-   * is public, so only this is in it. The administrators can choose another one on the computer (the price list, "Change volunteers' sign-in"): that
-   * one is kept by the browser, made the same way, and read with readSignIn.
+   * The food bank's sign-in: the owner's username and password of 2026-12-16 (version 3.4; the username is one word).
+   * The repository is public, so only this is in it: the hash can be tried offline (docs/DECISIONS.md, 2026-12-14).
+   * It is fixed in the file. Nothing on the computer changes it: not the browser's storage, not a backup copy
+   * (docs/DECISIONS.md, 2026-12-16, "one sign-in"). A new one is a new version of the file (makeSignIn, new salt).
    */
-  const SIGN_IN = { salt: "b64ae0902195d4f9be385b42c177e816", rounds: PW_ROUNDS, hash: "faeeea1501f62d6f6b80f24513edaee8f0d31fd3060517ccd8d148e94564167d" };
-  const USER_MIN = 3;
-  /** A sign-in chosen on the computer, as the browser kept it ({ salt, rounds, hash, set, base }), or null. */
-  function readSignIn(rec, builtIn) {
-    if (!rec || typeof rec !== "object" || !builtIn) return null;
-    if (typeof rec.salt !== "string" || !/^[0-9a-f]{32}$/.test(rec.salt) || typeof rec.hash !== "string" || !/^[0-9a-f]{64}$/.test(rec.hash) || rec.rounds !== PW_ROUNDS) return null;
-    // It replaced the sign-in this file comes with. A new version of the file with another one of its own starts from
-    // that one: the way back when both the volunteers' sign-in and the administrator password are forgotten.
-    return rec.base === builtIn.hash ? rec : null;
-  }
-  /** Why a new username cannot be used ("" when it can). The password follows passwordProblem. */
-  function usernameProblem(user) {
-    const u = normUser(user);
-    if (!u) return "Type the new username.";
-    if (u.length < USER_MIN) return "Use at least " + USER_MIN + " characters in the username.";
-    return "";
-  }
-
-  function passwordProblem(pw, again) {
-    if (String(pw).length < PW_MIN) return "Use at least " + PW_MIN + " characters.";
-    if (isResetText(pw)) return "Those words clear a forgotten password. Choose others.";   // one line: "Save password" does not move
-    if (pw !== again) return "The passwords do not match. Type both again.";
-    return "";
-  }
-
-  /** The end of the file's address that clears a forgotten password, however it was typed: #reset-password, #Reset Password ... */
-  function isResetHash(hash) {
-    let h = String(hash || "");
-    try { h = decodeURIComponent(h); } catch (e) { /* as typed */ }
-    return /^#\s*reset[\s_-]*password\s*$/i.test(h);
-  }
-
-  /** The same words typed in the password box of the sign-in screen: with or without the #. */
-  function isResetText(text) { return /^\s*#?\s*reset[\s_-]*password\s*$/i.test(String(text == null ? "" : text)); }
+  const SIGN_IN = { salt: "54fa7b8c6ed1036d60e2ac367dec91e0", rounds: PW_ROUNDS, hash: "02a84751a14d62273a097fd01950e40b917b93ff39a6ea72d26e864a889a30c8" };
 
   return {
     CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,
     parsePrice, priceNeedsConfirm, formatMoney, parseQty, needsConfirm,
     findLine, addLine, canAdd, setLineQty, removeLine, followPrices, addRepriced, lineTotal, donationTotal, donationCount, readDonation,
     cleanAlso, validateItem, nextId, readList, makeBackup, parseBackup, listDiff, isOlder,
-    sha256Hex, hashPassword, makeAuth, checkPassword, passwordProblem, isResetHash, isResetText,
-    normUser, makeSignIn, checkSignIn, SIGN_IN, readSignIn, usernameProblem,
+    sha256Hex, hashPassword, normUser, makeSignIn, checkSignIn, SIGN_IN,
   };
 });
