@@ -22,7 +22,7 @@ and on); the checks refuse an update that changes the file without raising it, s
 
 ## Signing in (everyone)
 The app opens on a sign-in screen: one username and password shared by everyone who uses the app (the specification:
-"All donation people will share one login/password"). Since version 3.4 it is the only password in the app: whoever is
+"All donation people will share one login/password"). Since version 3.4 it is the only password in the app: anyone who is
 signed in can open the price list. The username is one word; capitals and spaces at its ends do not matter in it, a
 space inside it does. Capitals matter in the password, so the screen says "Caps Lock is on"
 beside the Password box while the keyboard is in it. The eye in that box shows what was typed. A sign-in that is
@@ -73,7 +73,7 @@ Finish stay at the top. Finish shows the total to write in the donation log; Sta
   the first click put under the pointer. Only − and + can be clicked again and again.
 
 ## The price list (administrators)
-**Price list** on the Home screen opens it for whoever is signed in; there is no second password and it does not lock
+**Price list** on the Home screen opens it for anyone who is signed in; there is no second password and it does not lock
 itself. Add, change or delete items; give an item other names ("Other names"); print the list (description and
 price); save a backup copy; load a backup copy; print the instructions.
 *Home* leaves it and offers a backup copy first when the list has changes that are in none ("Save a backup copy
@@ -81,8 +81,8 @@ first?").
 
 ## What to know
 - The list and its changes are kept **on that PC, in that browser, under that Windows sign-in**, not in the file and
-  not on the internet. Clearing the browser's history ("cookies and site data"), another browser or sign-in, or a broken
-  PC loses them. The app then shows the original list dated November 1, 2026, and the Home screen says "the original
+  not on the internet. Clearing the browser's history ("cookies and site data"), another browser or sign-in, or a failed
+  computer loses them. The app then shows the original list dated November 1, 2026, and the Home screen says "the original
   list" after the price list's date. **To restore the list: sign in, click Price list, click Load a backup copy.**
 - So: **save a backup copy after a batch of changes and move it from the Downloads folder to Documents or OneDrive**
   (OneDrive keeps it if the PC fails). When the price list is opened, the app asks the browser to keep
@@ -92,8 +92,8 @@ first?").
   first; one Undo (it asks first, and says how the two lists differ) reinstates the previous list.
 - A power cut or a browser closed by force loses nothing that was on the screen: every change is written twice, and the
   second copy is on the disk at once (a browser writes its ordinary storage up to a minute late). When the app is
-  opened again it brings back what the first copy lost. Both copies are in the same browser: clearing its data, or a
-  broken PC, still loses them.
+  opened again it restores what the first copy lost. Both copies are in the same browser: clearing its data, or a
+  failed computer, still loses them.
 - **The link and the file keep separate lists.** Opened from https://sfb-value.forgetraining.workers.dev, the app needs
   the internet to open, and the browser keeps a separate price list and donations for it. Use only one of the
   two on the PC. Help shows which one is open ("Opened from: a file on this computer." or "a web address."). To switch,

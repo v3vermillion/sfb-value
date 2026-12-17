@@ -1636,7 +1636,7 @@
       + "Current list: " + listFacts(list) + ".\n"
       + "Previous list: " + listFacts(was) + ".\n"
       + (parts.length ? "Differences: " + parts.join("; ") + "." : "The two lists are the same. Nothing will change.")
-      + "\nTo get the current list back afterward, " + again + ".";
+      + "\nTo restore the current list afterward, " + again + ".";
     if (!(await ask({ title: "Reinstate previous list?", text, yes: "Yes, reinstate", no: "No, keep the current list", danger: true }))) return;
     if (!unlocked) return;
     reread();
@@ -1649,7 +1649,7 @@
     drop(KEY.before);
     $("admin-q").value = "";
     renderAdmin();
-    said("The previous list is back: " + listFacts(list) + ". To get the other list back, " + again + "." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : ""), notSaved(KEY.list));
+    said("Previous list reinstated: " + listFacts(list) + ". To restore the other list, " + again + "." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : ""), notSaved(KEY.list));
     $("admin-q").focus();                                      // "Undo" is gone from the screen: the keyboard is not left on nothing
   });
   async function leaveAdmin() {
@@ -1681,7 +1681,7 @@
     }
   }, 15000);
   // ---- the same file open in a second window, or changed while this one was in the background ----
-  const LIST_GONE = "The price list saved on this computer is gone: the browser’s data was cleared. The original list is shown.";
+  const LIST_GONE = "The saved price list is no longer available because the browser’s data was cleared. The original list is shown.";
   function reread() {
     const now = stored();
     if (now === seen) return;

@@ -424,7 +424,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.ok(!/password/i.test(await text(page, "#s-admin")), "no word of a password");
     await page.click("#guide-btn");
     const guide = await text(page, "#guide-text");
-    assert.match(guide, /It is the only password in the app: whoever is signed in can open the price list\./);
+    assert.match(guide, /It is the only password in the app: anyone who is signed in can open the price list\./);
     assert.match(guide, /To restore the list, sign in, click Price list, and click Load a backup copy\./);
     assert.match(guide, /They cannot be changed on this computer, and loading a backup copy does not change them\./);
     assert.ok(!/Administrator password:/.test(await text(page, "#guide-computer")));
@@ -2283,7 +2283,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await openList(p2);
     await p2.click("#list-undo");                               // it replaces every price, so it asks first and says how the lists differ
     assert.equal(await text(p2, "#ask-title"), "Reinstate previous list?");
-    assert.match(await text(p2, "#ask-text"), /^A backup copy was loaded today at \d+:\d\d [AP]M\.\nCurrent list: 121 items, last changed today at \d+:\d\d [AP]M\.\nPrevious list: 120 items, last changed today at \d+:\d\d [AP]M\.\nDifferences: 1 item with a different price; 1 item only on the current list \(it will be removed\)\.\nTo get the current list back afterward, load that backup copy again\.$/);
+    assert.match(await text(p2, "#ask-text"), /^A backup copy was loaded today at \d+:\d\d [AP]M\.\nCurrent list: 121 items, last changed today at \d+:\d\d [AP]M\.\nPrevious list: 120 items, last changed today at \d+:\d\d [AP]M\.\nDifferences: 1 item with a different price; 1 item only on the current list \(it will be removed\)\.\nTo restore the current list afterward, load that backup copy again\.$/);
     assert.equal(await focusId(p2), "ask-no");
     await p2.keyboard.press("Enter");                          // No is the default
     assert.equal((await stored(p2, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, cents("Bread"), "No changes nothing");
@@ -2294,7 +2294,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(l.items.find((x) => x.name === "Bread").cents, 199);
     assert.equal(l.items.length, 120);
     assert.equal(l.dirty, false, "the list that came back is the one in the backup copy saved before the load");
-    assert.match(await text(p2, "#admin-status"), /^The previous list is back: 120 items, last changed today at \d+:\d\d [AP]M\. To get the other list back, load that backup copy again\.$/);
+    assert.match(await text(p2, "#admin-status"), /^Previous list reinstated: 120 items, last changed today at \d+:\d\d [AP]M\. To restore the other list, load that backup copy again\.$/);
     assert.equal(await visible(p2, "#list-undo"), false);
     await download(p2, async () => { await p2.click("#list-reset"); await yes(p2); });
     assert.equal((await stored(p2, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, cents("Bread"));
@@ -2302,7 +2302,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await p2.click("#list-undo");
     assert.match(await text(p2, "#ask-text"), /^Original list reinstated today at \d+:\d\d [AP]M\.\nCurrent list: /);
     await yes(p2);
-    assert.match(await text(p2, "#admin-status"), /To get the other list back, click “Reinstate original list”\.$/);
+    assert.match(await text(p2, "#admin-status"), /To restore the other list, click “Reinstate original list”\.$/);
     l = await stored(p2, "sfbdi.list.v1");
     assert.equal(l.items.find((x) => x.name === "Bread").cents, 199);
     await loadBackup(p2, backup);   // back to the backup's list for what follows
@@ -2336,6 +2336,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.match(f, /Price list: 120 items, last changed November 1, 2026\./);
     assert.doesNotMatch(f, /password/i);
     assert.match(await text(p2, "#guide-text"), /If the app says “This browser is not saving anything”/);
+    assert.match(await text(p2, "#guide-text"), /ask the person responsible for this computer to free up disk space, or the browser’s own storage if the disk is not full\./);
     assert.match(f, /Opened from: a file on this computer\. Version \d+\.\d+\./);
     await p2.click("#guide-back");
     assert.equal(await visible(p2, "#s-admin"), true);
@@ -2394,7 +2395,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await wipe(p2);
     await p2.evaluate(() => window.dispatchEvent(new Event("focus")));
     assert.equal(await visible(p2, "#s-admin"), true, "the price list stays open: there is no password to have lost");
-    assert.equal(await text(p2, "#admin-status"), "The price list saved on this computer is gone: the browser’s data was cleared. The original list is shown. To restore the list, click “Load a backup copy”.");
+    assert.equal(await text(p2, "#admin-status"), "The saved price list is no longer available because the browser’s data was cleared. The original list is shown. To restore the list, click “Load a backup copy”.");
     assert.equal(await p2.getAttribute("#admin-status", "class"), "error");
     assert.match(await text(p2, "#admin-info"), /^120 items · last changed November 1, 2026 · last backup copy: never$/);
     assert.equal(await p2.inputValue("#e-name"), "Typed meanwhile", "what was being typed is still in its box");
@@ -3025,7 +3026,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     assert.match(help, /To correct a finished donation, click ← Change this donation on its total screen\. From the Home screen, click Show last donation first\. Make the correction, click Finish, and correct the total in the donation log\. After a product is added to the next donation, the earlier donation can be corrected only in the donation log\./);
     assert.ok(!/finish it first/.test(help), "Help does not promise what the app cannot do");
     assert.match(help, /Closing the window does not lose a donation\. Open the app again and click Continue the donation in progress\./);
-    assert.match(help, /The app asks for the username and password in each new window[^\n]*After five incorrect tries in a row, the app asks you to wait 30 seconds\.[^\n]*If you forget the username or password, contact the developer\./);
+    assert.match(help, /The app asks for the username and password in each new window, again after the browser is closed, and after it is reopened with the browser’s Back arrow\.[^\n]*After five incorrect tries in a row, the app asks you to wait 30 seconds\.[^\n]*If you forget the username or password, contact the developer\./);
     assert.doesNotMatch(help, /volunteers’ username/);
     await page.click("#help-back2");
   });

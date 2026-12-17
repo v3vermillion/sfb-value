@@ -43,7 +43,7 @@ log, and *Start Donation* begins the next donation.
   last donation* first). This works until the next donation has a product in it; after that, correct the donation log by
   hand.
 
-**Administrators.** *Price list* on the Home screen opens the Price list screen for whoever is signed in, with no
+**Administrators.** *Price list* on the Home screen opens the Price list screen for anyone who is signed in, with no
 second password: *Add an item*, *Change* or *Delete* beside an item, "Other names" for an item, *Print the list*,
 *Save a backup copy*, *Load a backup copy* and the printable *Instructions*. *Home* leaves it (it offers a backup copy
 first when one is needed).
@@ -94,7 +94,7 @@ full size.</sub>
 ## Keep the price list safe
 
 - The price list and the donations are kept by the browser on the PC, under that Windows sign-in. They are not in the
-  file. Clearing the browser's history or "cookies and site data", another browser or sign-in, or a broken PC loses
+  file. Clearing the browser's history or "cookies and site data", another browser or sign-in, or a failed computer loses
   them. The app then shows the original list, and the Home screen says "the original list". To restore the list: sign
   in, click *Price list*, click *Load a backup copy*.
 - Click *Save a backup copy* after a batch of changes to the price list, then move the file from the Downloads folder to
