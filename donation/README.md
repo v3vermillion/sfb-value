@@ -4,7 +4,7 @@ Built to the food bank's specification of 12/04/26 ("Donation Inventory APP") an
 look up the standard price of each donated product and keep a running total for the donation log.
 One file, `SEFB-Donation-Inventory.html`. It runs on the food bank's one PC by double-clicking it: no install, no internet.
 The same file is also served at https://sfb-value.forgetraining.workers.dev ("What to know" says what that changes).
-The sign-in screen and the Home screen show its version (for example `Version 3.4`). Each update raises it (3.5, 3.6
+The sign-in screen and the Home screen show its version (for example `Version 3.5`). Each update raises it (3.6, 3.7
 and on); the checks refuse an update that changes the file without raising it, so a version always names one file.
 
 ## Setting up the PC (once)
@@ -14,7 +14,7 @@ and on); the checks refuse an update that changes the file without raising it, s
    and the same Windows sign-in: the price list is kept by that browser.
 3. Sign in with the username and password (the owner has them). It is the only password in the app; there is nothing
    else to set up.
-4. Click **Price list**, then **Instructions**, and print them for the office: backup, getting the list back, a new
+4. Click **Price list**, then **Instructions**, and print them for the office: backup, restoring the list, a new
    version.
 5. Check that the list survives: after the first change to the price list (or after **Load a backup copy**), close the
    browser, restart the PC, open the file. The Home screen must not say "the original list" after the price list's
@@ -26,7 +26,8 @@ The app opens on a sign-in screen: one username and password shared by everyone 
 signed in can open the price list. The username is one word; capitals and spaces at its ends do not matter in it, a
 space inside it does. Capitals matter in the password, so the screen says "Caps Lock is on"
 beside the Password box while the keyboard is in it. The eye in that box shows what was typed. A sign-in that is
-refused says why under the boxes and frames in red the boxes it is about. Signing in lasts for that window until
+refused says why under the boxes and frames in red the boxes it is about; room for two lines of that reason is
+always kept, so nothing moves when it appears, whatever font the computer has. Signing in lasts for that window until
 it is closed or **Sign out** on the Home screen is clicked, which signs out every window of the app; a donation in
 progress is kept and offered again after the next sign-in. A new window asks again, and so does a browser that reopens
 its tabs after it was closed (Edge and Chrome's "Continue where you left off"). The password is not in this repository
@@ -82,9 +83,9 @@ first?").
 - The list and its changes are kept **on that PC, in that browser, under that Windows sign-in**, not in the file and
   not on the internet. Clearing the browser's history ("cookies and site data"), another browser or sign-in, or a broken
   PC loses them. The app then shows the original list dated November 1, 2026, and the Home screen says "the original
-  list" after the price list's date. **To get the list back: sign in, click Price list, click Load a backup copy.**
+  list" after the price list's date. **To restore the list: sign in, click Price list, click Load a backup copy.**
 - So: **save a backup copy after a batch of changes and move it from the Downloads folder to Documents or OneDrive**
-  (OneDrive keeps it if the PC breaks). When the price list is opened, the app asks the browser to keep
+  (OneDrive keeps it if the PC fails). When the price list is opened, the app asks the browser to keep
   its data even when the disk runs low (persistent storage; Edge and Chrome decide by themselves). The app asks for a backup when
   the price list is left with changes not backed up. Load a backup copy describes both lists before it replaces
   anything and says when the copy is older; when the current list has changes that are in no backup copy, it saves one
@@ -125,6 +126,6 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts and the reviews found, and the sign-in (252 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
+  shifts and the reviews found, and the sign-in (253 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; the `donation` workflow runs it in both)

@@ -425,7 +425,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await page.click("#guide-btn");
     const guide = await text(page, "#guide-text");
     assert.match(guide, /It is the only password in the app: whoever is signed in can open the price list\./);
-    assert.match(guide, /To get the list back, sign in, click Price list, and click Load a backup copy\./);
+    assert.match(guide, /To restore the list, sign in, click Price list, and click Load a backup copy\./);
     assert.match(guide, /They cannot be changed on this computer, and loading a backup copy does not change them\./);
     assert.ok(!/Administrator password:/.test(await text(page, "#guide-computer")));
     await page.click("#guide-back");
@@ -565,7 +565,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await typeSignIn(page, TEST_USER, TEST_PW);
     assert.equal(await visible(page, "#s-home"), true);
   });
-  await check("after the browser's data is cleared: sign in, “Price list”, “Load a backup copy” brings the list back; until then Home says “the original list”", async () => {
+  await check("after the browser's data is cleared: sign in, “Price list”, “Load a backup copy” restores the list; until then Home says “the original list”", async () => {
     await page.click("#admin-btn");
     assert.match(await text(page, "#admin-info"), /^2 items/);
     const d = await download(page, () => page.click("#list-backup"));
@@ -1134,6 +1134,13 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
   /** What a key tells the page about Caps Lock (the browsers under test have no keyboard whose Caps Lock is on). */
   const capsKey = (on, type = "keyup") => page.evaluate(([o, t]) => { document.activeElement.dispatchEvent(new KeyboardEvent(t, { key: "CapsLock", bubbles: true, modifierCapsLock: o })); }, [on, type]);
   const wrongPair = async () => { await page.fill("#si-user", "Somebody"); await page.fill("#si-pw", "not the password"); await page.keyboard.press("Enter"); };
+  /** The reason as it is drawn: how many lines its words take, where they are, and the room kept for them. */
+  const reasonLines = () => page.evaluate(() => {
+    const e = document.getElementById("signin-error"), g = document.createRange();
+    g.selectNodeContents(e);
+    const rs = Array.from(g.getClientRects()).filter((r) => r.width > 0), b = e.getBoundingClientRect();
+    return { lines: new Set(rs.map((r) => Math.round(r.top))).size, top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom)), boxTop: b.top, boxBottom: b.bottom };
+  });
   await check("the sign-in card: everything on one left edge, the button as wide and as tall as a box; the foot says whom to ask and, under it, the version", async () => {
     assert.equal(await page.evaluate(() => document.body.getAttribute("data-screen")), "signin");
     const r = {};
@@ -1141,7 +1148,8 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     for (const name of ["title", "sub", "userName", "pwName", "pw", "button"]) assert.equal(Math.round(r[name].left), Math.round(r.user.left), name + " starts where the Username box starts");
     for (const name of ["pw", "button"]) assert.equal(Math.round(r[name].right), Math.round(r.user.right), name + " ends where the Username box ends");
     assert.equal(Math.round(r.button.height), Math.round(r.user.height), "the button is as tall as a box");
-    assert.equal(Math.round(r.button.top - r.pw.bottom), Math.round(r.pw.top - r.user.bottom), "and as far under the Password box as that box is under the Username box");
+    assert.equal(Math.round(r.button.top - r.pw.bottom), 57, "under the Password box, the room kept for a reason of two lines, with or without a reason in it");
+    assert.equal(await page.evaluate(() => { const e = document.getElementById("signin-error"), c = getComputedStyle(e), b = e.getBoundingClientRect(); return [Math.round(b.height), c.marginTop, c.marginBottom, c.lineHeight, c.fontSize].join(" "); }), "57 0px 0px 24px 20px", "that room is the reason's own box: two lines of 24 px and 9 px over, in the app's smallest size");
     assert.deepEqual(await page.locator(".signin-card > *").evaluateAll((es) => es.map((e) => e.tagName + (e.id ? " " + e.id : ""))), ["H1", "P signin-sub", "FORM signin-form", "DIV signin-foot"], "above the form only the name and “Sign in to continue”");
     assert.equal(Math.round(r.user.left - r.card.left), Math.round(r.card.right - r.user.right), "the same room at both sides of the card");
     assert.ok(r.card.width <= 600.5 && r.card.width >= 560, "the card is about as wide as the form was: " + r.card.width);
@@ -1228,7 +1236,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
       const what = w + " x " + h, bar = await rect(".top"), card = await rect(".signin-card"), version = await rect("#signin-version"), forgot = await rect("#signin-forgot");
       assert.equal(await page.evaluate(() => [document.documentElement.scrollHeight - window.innerHeight, window.scrollY].join(" ")), "0 0", what + ": nothing to scroll");
       assert.equal(await sideways(page), 0, what);
-      assert.ok(card.top >= bar.bottom + 8 - 0.5 && card.bottom <= h - 8 + 0.5, what + ": the card at " + card.top + " to " + card.bottom + " of " + h + ", clear of the bar and of the window's edge");
+      assert.ok(card.top >= bar.bottom + 4 - 0.5 && card.bottom <= h - 4 + 0.5, what + ": the card at " + card.top + " to " + card.bottom + " of " + h + ", clear of the bar and of the window's edge");
       assert.ok(forgot.bottom <= version.top && version.bottom <= card.bottom && version.bottom <= h, what + ": both lines of the foot are in the window");
       assert.match(await text(page, "#signin-version"), /^Version \d+\.\d+$/, what);
       assert.equal(await visible(page, "#signin-sub"), true, what + ": “Sign in to continue” is there");
@@ -1237,6 +1245,41 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
       inside.push(JSON.stringify([card.height, (await rect("#si-user")).top - card.top, (await rect("#signin-submit")).top - card.top, (await rect("#signin-foot")).height].map(Math.round)));
     }
     assert.equal(inside[0], inside[1], "the card is the same inside at both sizes");
+    await page.setViewportSize(SIZE);
+    await page.reload();
+  });
+  await check("a computer without the app's fonts (a wider one forced: DejaVu Sans, then a typewriter font): a reason of two lines is inside the room kept for it; “Sign in” does not move and the page does not grow or scroll, for a refusal and for the wait", async () => {
+    if (await visible(page, "#s-home")) await page.click("#signout-btn");
+    for (const [font, wraps] of [["\"DejaVu Sans\", Verdana, sans-serif", false], ["monospace", true]]) {
+      for (const [w, h] of [[1366, 630], [1280, 587]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.reload();
+        await page.evaluate((f) => { document.body.style.fontFamily = f; }, font);          // every word of the page is drawn in it
+        const what = font + " at " + w + " x " + h;
+        assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("signin-error")).fontFamily === getComputedStyle(document.body).fontFamily && getComputedStyle(document.getElementById("signin-submit")).fontFamily === getComputedStyle(document.body).fontFamily), true, what + ": the reason and the button are drawn in that font");
+        const button = await at("#signin-submit"), tall = await page.evaluate(() => document.documentElement.scrollHeight), scrolled = await scrollsDown();
+        if (h === 630) assert.ok(scrolled <= 0, what + ": the page is no taller than the window");
+        const same = async (when) => {
+          const r = await reasonLines();
+          assert.ok(r.lines >= 1 && r.lines <= 2, what + ", " + when + ": two lines at most (" + r.lines + ")");
+          if (wraps) assert.equal(r.lines, 2, what + ", " + when + ": in a font this wide the reason takes two lines");
+          assert.ok(r.top >= r.boxTop - 0.5 && r.bottom <= r.boxBottom + 0.5, what + ", " + when + ": the words are inside the room kept for them: " + JSON.stringify(r));
+          assert.ok(r.boxBottom <= (await rect("#signin-submit")).top + 0.5, what + ", " + when + ": above the button");
+          assert.equal(await at("#signin-submit"), button, what + ", " + when + ": “Sign in” did not move");
+          assert.equal(await page.evaluate(() => document.documentElement.scrollHeight), tall, what + ", " + when + ": the page did not grow");
+          assert.equal(await scrollsDown(), scrolled, what + ", " + when + ": nothing more to scroll than before");
+          assert.equal(await page.evaluate(() => window.scrollY), 0, what + ", " + when + ": the page was not scrolled");
+        };
+        await wrongPair();
+        assert.equal(await text(page, "#signin-error"), "The username or password is incorrect. Try again.");
+        await same("a refusal");
+        for (let i = 0; i < 4; i++) await wrongPair();
+        assert.equal(await text(page, "#signin-error"), "Too many incorrect tries. Try again in 30 seconds.");
+        await same("the wait");
+        await page.keyboard.type("x");
+        assert.equal(await at("#signin-submit"), button, what + ": nor when a box is typed in");
+      }
+    }
     await page.setViewportSize(SIZE);
     await page.reload();
   });
@@ -1249,14 +1292,13 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
       const bar = await rect(".top"), card = await rect(".signin-card"), foot = await rect("#signin-foot"), button = await at("#signin-submit");
       assert.ok(await scrollsDown() <= 0, what + ": the page is no taller than the window");
       assert.equal(await sideways(page), 0, what);
-      assert.ok(card.top - bar.bottom >= 7.5 && card.bottom <= h - 7.5, what + ": the card at " + Math.round(card.top) + " to " + Math.round(card.bottom) + " of " + h);
+      assert.ok(card.top - bar.bottom >= 3.5 && card.bottom <= h - 3.5, what + ": the card at " + Math.round(card.top) + " to " + Math.round(card.bottom) + " of " + h);
       assert.ok(card.top - bar.bottom <= (h - card.bottom) + 1, what + ": never more room above the card than below it");
       assert.ok(Math.abs(foot.bottom - card.bottom) <= 1.5 && Math.abs(foot.left - card.left) <= 1.5 && Math.abs(foot.right - card.right) <= 1.5, what + ": the strip is the card's foot");
       assert.ok(foot.height < 95, what + ": whom to ask and the version, one line each (" + foot.height + ")");
       await wrongPair();
       assert.equal(await visible(page, "#signin-error"), true);
-      const reason = await rect("#signin-error");
-      assert.ok(reason.height < 30, what + ": the reason takes one line (" + reason.height + ")");
+      assert.equal((await reasonLines()).lines, 1, what + ": the reason takes one line");
       assert.equal(await at("#signin-submit"), button, what + ": the button did not move when the reason appeared");
       assert.ok(await scrollsDown() <= 0, what + ": still no taller than the window");
       await page.keyboard.type("x");
@@ -1264,7 +1306,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     }
     await page.setViewportSize(SIZE);
   });
-  await check("the sign-in card in narrow windows (a phone, a page zoomed to 300% and 400%): nothing sideways, the version in the foot, two lines kept for a reason, “Caps Lock is on” fits", async () => {
+  await check("the sign-in card in narrow windows (a phone, a page zoomed to 300% and 400%): nothing sideways, the version in the foot, three lines kept for a reason, “Caps Lock is on” fits", async () => {
     for (const [w, h, what, framed] of [[390, 664, "a phone", true], [455, 210, "300%", true], [342, 158, "400%", false]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.reload();
@@ -1277,7 +1319,8 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
       const gap = async () => Math.round((await rect("#signin-submit")).top - (await rect(".signin-card .pw-box")).bottom);
       const before = await gap();
       await wrongPair();
-      assert.ok((await rect("#signin-error")).height <= 55, what + ": the reason takes two lines at most");
+      const reason = await reasonLines();
+      assert.ok(reason.lines <= 2 && reason.top >= reason.boxTop - 0.5 && reason.bottom <= reason.boxBottom + 0.5, what + ": the reason takes two lines at most, inside the room kept for three: " + JSON.stringify(reason));
       assert.equal(await gap(), before, what + ": the button did not move under the box when the reason appeared");
       const name = await at("label[for=si-pw]"), box = (await rect("#si-pw")).top - (await rect("label[for=si-pw]")).top;
       await capsKey(true);
@@ -2166,7 +2209,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
   });
   await ctx.close();
 
-  // A second computer (or this one after a repair): the backup copy brings the list back.
+  // A second computer (or this one after a repair): the backup copy restores the list.
   const { ctx: ctx2, page: p2 } = await fresh();
   await openList(p2);
   await check("Load a backup copy: asked first, then the list is the backup's; a file that is not a backup is refused", async () => {
@@ -2260,7 +2303,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(l.items.length, 120);
     assert.equal(l.changed, "2026-11-01");
     assert.equal(l.nextId, 123, "numbers already used stay used");
-    assert.match(await text(p2, "#admin-status"), /^The original list is back\./);
+    assert.match(await text(p2, "#admin-status"), /^Original list reinstated\./);
     assert.equal(await p2.evaluate(() => window.scrollY), 0, "the link is under the last row: the screen goes back to the top, where the line and the Undo are");
     assert.equal(await p2.evaluate(() => { const r = document.getElementById("list-undo").getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }), true, "the Undo is in view");
   });
@@ -2329,7 +2372,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.match(out, /Donation total\s*3\s*\$3\.81$/);
     assert.equal(await p2.locator("#print-area *").count(), 0);
   });
-  await check("the browser's data cleared under an open price list: the original list is shown, and the line says how to get the list back", async () => {
+  await check("the browser's data cleared under an open price list: the original list is shown, and the line says how to restore the list", async () => {
     await p2.click("#home-btn");
     await openList(p2);
     assert.ok(await stored(p2, "sfbdi.list.v1"), "this computer has a list of its own");
@@ -2338,7 +2381,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await wipe(p2);
     await p2.evaluate(() => window.dispatchEvent(new Event("focus")));
     assert.equal(await visible(p2, "#s-admin"), true, "the price list stays open: there is no password to have lost");
-    assert.equal(await text(p2, "#admin-status"), "The price list saved on this computer is gone: the browser’s data was cleared. The original list is shown. To get the list back, click “Load a backup copy”.");
+    assert.equal(await text(p2, "#admin-status"), "The price list saved on this computer is gone: the browser’s data was cleared. The original list is shown. To restore the list, click “Load a backup copy”.");
     assert.equal(await p2.getAttribute("#admin-status", "class"), "error");
     assert.match(await text(p2, "#admin-info"), /^120 items · last changed November 1, 2026 · last backup copy: never$/);
     assert.equal(await p2.inputValue("#e-name"), "Typed meanwhile", "what was being typed is still in its box");

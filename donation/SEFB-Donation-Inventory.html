@@ -36,10 +36,12 @@ main { max-width: 1500px; margin: 0 auto; padding: .6rem 1rem 1.2rem; }
 .notice { background: var(--amber); border-left: 8px solid var(--amber-line); border-radius: .4rem; padding: .5rem .8rem; text-align: left; }
 .error { color: var(--red); font-weight: 600; margin: .25rem 0; }
 .error:empty { display: none; }
-/* The sign-in screen keeps a line for the reason under the boxes: the button below is never against the last box, and
-   does not move down when a reason appears. */
-#signin-error { display: block; min-height: 1.35em; margin: .5rem 0; }
-@media (max-height: 330px), (max-width: 560px) { #signin-error { min-height: 2.7em; } }   /* a zoomed page: a reason of two lines */
+/* The sign-in screen keeps room for the reason under the boxes, whatever font the computer has: two lines of it
+   (three in a narrow window, below), so the button under it is never against the last box and never moves when a
+   reason appears, takes a second line or goes. A reason is set closer than other words (line-height 1.2: two lines
+   are 48 px) and stands in the middle of its room (57 px), which leaves its first line clear of the blue ring round
+   the Password box above it and its last line clear of the button. */
+#signin-error { display: flex; align-items: center; min-height: 2.85rem; margin: 0; line-height: 1.2; }
 
 /* ---- The sign-in: one white card (docs/DECISIONS.md 2026-12-15) ----
    Its frame is the donation screen's panels' (.col), with a soft shadow. Everything in it hangs from one left edge.
@@ -70,9 +72,8 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
 #signin-form input[aria-invalid="true"]:focus-visible { box-shadow: none; }   /* with the ring round it, the red border alone: one frame less */
 @media (forced-colors: active) { #signin-form input[aria-invalid="true"] { border-style: dashed; } }   /* Windows high contrast has no red: a broken frame */
 #signin-submit { display: block; width: 100%; min-height: 2.8rem; padding: .3rem 1rem; }   /* as wide as a box, and as tall */
-/* One pitch: the button is as far under the Password box as that box is under the Username box. Each has one line of
-   words above it (the box's name; the line kept for a reason), so the empty line reads as the form's rhythm. */
-#signin-error { margin: .55rem 0; }
+/* The button stands under the room kept for a reason (above): a little farther under the Password box than that box
+   is under the Username box, and always in the same place. */
 /* On a zoomed page a refusal is scrolled into view (ui.js seeRefusal): with it the button under it, and the whole
    ring round the box the keyboard is in */
 #signin-error { scroll-margin-bottom: 4.2rem; }
@@ -81,14 +82,14 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
 #signin-foot { margin: 0 -2rem; padding: .65rem 1rem; background: var(--bg); text-align: center; border-top: 1px solid var(--line); border-radius: 0 0 .75rem .75rem; }
 #signin-forgot { margin: 0; color: var(--quiet); }   /* on one line in the card, in a wide font too */
 #signin-version { margin: .3rem 0 0; color: #636e66; }   /* a shade under the line above it (5.3:1 on white, 4.9:1 on the foot) */
-/* A narrow window (a phone, a page zoomed to 250% and more): less room at the card's sides, and two lines kept for a
-   reason (it no longer fits on one). */
+/* A narrow window (a phone, a page zoomed to 250% and more): less room at the card's sides, and room for three lines
+   of a reason (it takes two there, three in a wider font). */
 @media (max-width: 620px) {
   .signin-card { padding: 1rem 1rem 0; }
   .signin-card > h1 { grid-column: 1 / -1; font-size: 1.5rem; }   /* on one line in a window 342 px wide */
   #signin-form { padding-bottom: .8rem; }
   #signin-foot { margin: 0 -1rem; padding: .5rem 1rem; }
-  #signin-error { min-height: 2.7em; }
+  #signin-error { min-height: 4.05rem; }
 }
 /* Narrower still (400%): no frame, so the boxes are as wide as the window allows and a reason still takes two lines. */
 @media (max-width: 360px) {
@@ -96,9 +97,10 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
   #signin-foot { margin: 0; padding: .5rem 0; background: none; border-radius: 0; }
 }
 /* A window up to 600 px tall (Edge leaves 587 px on a 1280 x 720 screen): the room above and below the card gives
-   way, never the card's own spacing, so the whole card with both lines of its foot is in the window. */
+   way (4 px of it stay), never the card's own spacing, so the whole card with both lines of its foot and the room
+   for a reason of two lines is in the window. */
 @media (max-height: 600px) {
-  body[data-screen="signin"] > main { padding-top: .4rem; padding-bottom: .4rem; }
+  body[data-screen="signin"] > main { padding-top: .2rem; padding-bottom: .2rem; }
 }
 /* A short window (a page zoomed to 125% and more, a phone on its side): the card closes up and the line under the
    name gives way, so that at 125% all of it is still in the window; shorter still, it closes up more, so that at
@@ -110,7 +112,6 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
   #signin-form label { margin-bottom: .2rem; }
   .label-row { margin-top: .5rem; }
   .caps { margin-bottom: .2rem; }
-  #signin-error { margin: .35rem 0; }
   #signin-foot { padding-top: .3rem; padding-bottom: .3rem; }
 }
 @media (max-height: 440px) {
@@ -334,7 +335,7 @@ dialog h2 { margin-bottom: .3rem; }
 @media (max-width: 540px) { #finish-lines { width: calc(100% + 1rem); margin-left: 0; margin-right: -1rem; } }
 </style>
 </head>
-<body data-version="3.4">
+<body data-version="3.5">
 <header class="top no-print">
   <div class="brand">Strongsville Emergency Food Bank <span>Donation Inventory</span></div>
   <button type="button" id="home-btn" class="link" hidden>Home</button>
@@ -487,7 +488,7 @@ dialog h2 { margin-bottom: .3rem; }
       <p>Keep a printed copy of this page in the office.</p>
       <h2>Where the price list is kept</h2>
       <p>The price list and every change to it are kept by the web browser on this computer only. They are not on the internet and not in the app file.</p>
-      <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer breaks. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the original list, and the Home screen says “the original list” after the price list’s date. To get the list back, sign in, click <b>Price list</b>, and click <b>Load a backup copy</b>.</p>
+      <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer fails. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the original list, and the Home screen says “the original list” after the price list’s date. To restore the list, sign in, click <b>Price list</b>, and click <b>Load a backup copy</b>.</p>
       <h2>The sign-in</h2>
       <p>Everyone signs in with the same username and password (not printed here). It is the only password in the app: whoever is signed in can open the price list. Signing in lasts for that window until it is closed or someone clicks <b>Sign out</b>. If the browser offers to save the password, click <b>Never</b>.</p>
       <p>The username and password are part of the app file. They cannot be changed on this computer, and loading a backup copy does not change them. If they are forgotten or need to change, ask the person who set up this app.</p>
@@ -504,7 +505,7 @@ dialog h2 { margin-bottom: .3rem; }
         <li>Read the question that opens. It shows how the backup copy differs from the current list and whether it is older. Nothing is replaced until you click <b>Yes, replace the list</b>.</li>
       </ol>
       <p>If the wrong backup copy is loaded or the original list is reinstated by mistake, click <b>Undo</b> on the Price list screen. The app shows how the two lists differ and asks before changing anything. <b>Undo</b> is available until the next change to the list.</p>
-      <p>A printed price list has the descriptions and prices only. Only a backup copy can bring the list back.</p>
+      <p>A printed price list has the descriptions and prices only. Only a backup copy can restore the list.</p>
       <h2>Change the price list</h2>
       <p>Click <b>Add an item</b>, or click <b>Change</b> or <b>Delete</b> beside an item. A donation that is open uses the new price at once, and its screen says so. A finished donation keeps the prices its total was recorded with.</p>
       <p>In “Other names”, type what else people call the item, separated by commas (for Jam: jelly, preserves, marmalade). Volunteers who type one of these names are shown the item. You do not need to add misspellings. The app recognizes close spellings.</p>
@@ -3203,7 +3204,7 @@ dialog h2 { margin-bottom: .3rem; }
     save(KEY.list, list); listStored = true; keptBack(old);
     $("admin-q").value = "";
     renderAdmin();
-    said("The original list is back. A backup copy of the previous list is in the Downloads folder." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
+    said("Original list reinstated. A backup copy of the previous list is in the Downloads folder." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
     window.scrollTo(0, 0);                                     // the link is under the last row: show the line above and the Undo beside it
     $("admin-q").focus({ preventScroll: true });
   });
@@ -3317,7 +3318,7 @@ dialog h2 { margin-bottom: .3rem; }
         picked = null;
       }
     }
-    if (current === "home") { if (listGone) homeNote = LIST_GONE + " To get the list back, click “Price list”, then “Load a backup copy”."; renderHome(); }
+    if (current === "home") { if (listGone) homeNote = LIST_GONE + " To restore the list, click “Price list”, then “Load a backup copy”."; renderHome(); }
     else if (current === "donation") {
       if (!don || (don.finished && mine && !looking && don.started !== mine)) { show("home"); homeNote = had ? "The donation was erased in another window." : "The donation was closed in another window."; renderHome(); }
       else if (don.finished && !still) {
@@ -3365,7 +3366,7 @@ dialog h2 { margin-bottom: .3rem; }
       const hadUndo = !$("list-undo-row").hidden;
       said(""); renderAdmin();
       if (current === "guide") facts($("guide-computer"));    // "This computer" as it is now, on the screen and on paper
-      if (listGone) said(LIST_GONE + " To get the list back, click “Load a backup copy”.", true);
+      if (listGone) said(LIST_GONE + " To restore the list, click “Load a backup copy”.", true);
       else if (hadUndo && $("list-undo-row").hidden) said("The price list was changed in another window, so “Undo” is no longer offered here.");
     }
     // A question asked on the donation screen goes with what it was about, answered "No": one about the chosen product

@@ -1612,7 +1612,7 @@
     save(KEY.list, list); listStored = true; keptBack(old);
     $("admin-q").value = "";
     renderAdmin();
-    said("The original list is back. A backup copy of the previous list is in the Downloads folder." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
+    said("Original list reinstated. A backup copy of the previous list is in the Downloads folder." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
     window.scrollTo(0, 0);                                     // the link is under the last row: show the line above and the Undo beside it
     $("admin-q").focus({ preventScroll: true });
   });
@@ -1726,7 +1726,7 @@
         picked = null;
       }
     }
-    if (current === "home") { if (listGone) homeNote = LIST_GONE + " To get the list back, click “Price list”, then “Load a backup copy”."; renderHome(); }
+    if (current === "home") { if (listGone) homeNote = LIST_GONE + " To restore the list, click “Price list”, then “Load a backup copy”."; renderHome(); }
     else if (current === "donation") {
       if (!don || (don.finished && mine && !looking && don.started !== mine)) { show("home"); homeNote = had ? "The donation was erased in another window." : "The donation was closed in another window."; renderHome(); }
       else if (don.finished && !still) {
@@ -1774,7 +1774,7 @@
       const hadUndo = !$("list-undo-row").hidden;
       said(""); renderAdmin();
       if (current === "guide") facts($("guide-computer"));    // "This computer" as it is now, on the screen and on paper
-      if (listGone) said(LIST_GONE + " To get the list back, click “Load a backup copy”.", true);
+      if (listGone) said(LIST_GONE + " To restore the list, click “Load a backup copy”.", true);
       else if (hadUndo && $("list-undo-row").hidden) said("The price list was changed in another window, so “Undo” is no longer offered here.");
     }
     // A question asked on the donation screen goes with what it was about, answered "No": one about the chosen product
