@@ -45,7 +45,7 @@ body[data-screen="signin"] > main { flex: 1 0 auto; width: 100%; display: flex; 
 body[data-screen="signin"] > main::before { content: ""; flex: 1 1 0; max-height: 7rem; }
 body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
 #s-signin { width: 100%; max-width: 30rem; margin: 0 auto; }
-/* The card's parts in reading order: the app's name, what to do, the form, and the foot (whom to ask, the version). */
+/* The card's parts in reading order: the app's name, what to do, the form, and the foot (whom to contact, the version). */
 .signin-card { display: grid; grid-template-columns: minmax(0, 1fr); padding: 1.4rem 2rem 0;
   background: var(--card); border: 1px solid var(--line); border-radius: .8rem;
   box-shadow: 0 1px 2px rgba(22, 33, 27, .06), 0 12px 32px rgba(22, 33, 27, .08); }
@@ -70,7 +70,7 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
    ring round the box the keyboard is in */
 #signin-error { scroll-margin-bottom: 4.2rem; }
 #signin-form input { scroll-margin: .4rem 0; }
-/* The card's foot: whom to ask when the sign-in is forgotten and, under it, the version, both centred. */
+/* The card's foot: whom to contact for help with the sign-in and, under it, the version, both centred. */
 #signin-foot { margin: 0 -2rem; padding: .65rem 1rem; background: var(--bg); text-align: center; border-top: 1px solid var(--line); border-radius: 0 0 .75rem .75rem; }
 #signin-forgot { margin: 0; color: var(--quiet); }   /* on one line in the card, in a wide font too */
 #signin-version { margin: .3rem 0 0; color: #636e66; }   /* a shade under the line above it (5.3:1 on white, 4.9:1 on the foot) */

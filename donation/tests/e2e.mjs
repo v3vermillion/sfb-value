@@ -383,12 +383,12 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   const { ctx, page } = await fresh({ signedOut: true });
   /** The screen's own sign-in, typed: the username and password given. */
   const typeSignIn = async (p, user, password) => { await p.fill("#si-user", user); await p.fill("#si-pw", password); await p.keyboard.press("Enter"); };
-  await check("sign-in screen: the boxes, the button and whom to ask; nothing of an administrator password anywhere in the app", async () => {
+  await check("sign-in screen: the boxes, the button and whom to contact; nothing of an administrator password anywhere in the app", async () => {
     assert.equal(await page.locator("#s-signin .lead").count(), 0, "no line of instructions above the boxes");
     assert.deepEqual(await page.locator("#s-signin p.quiet").evaluateAll((ps) => ps.map((p) => p.id + ": " + p.textContent.replace(/[\d.]+$/, "N"))), ["signin-sub: Sign in to continue"],
       "the grey line under the name");
-    assert.deepEqual(await page.locator("#signin-foot > *").evaluateAll((ps) => ps.map((p) => p.tagName + " " + p.id)), ["P signin-forgot", "P signin-version"], "the card's foot: whom to ask, then the version");
-    assert.equal(await text(page, "#signin-forgot"), "Forgot the sign-in? Ask the person who set up this app.");
+    assert.deepEqual(await page.locator("#signin-foot > *").evaluateAll((ps) => ps.map((p) => p.tagName + " " + p.id)), ["P signin-forgot", "P signin-version"], "the card's foot: whom to contact, then the version");
+    assert.equal(await text(page, "#signin-forgot"), "For sign-in assistance, contact the developer.");
     assert.deepEqual(await page.locator("#s-signin button").evaluateAll((bs) => bs.map((b) => b.id || b.className)), ["pw-eye", "signin-submit"], "the eye and “Sign in”: no other way in");
     assert.equal(await page.locator('input[type="password"]').count(), 1, "one password box in the whole app");
     assert.equal(await page.locator("#s-login, #pwd, #vsi, #pw, #pw-change, #signin-change, #signin-admin, #setup-notice").count(), 0, "the administrator password's screens, windows and buttons are gone");
@@ -1141,7 +1141,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     const rs = Array.from(g.getClientRects()).filter((r) => r.width > 0), b = e.getBoundingClientRect();
     return { lines: new Set(rs.map((r) => Math.round(r.top))).size, top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom)), boxTop: b.top, boxBottom: b.bottom };
   });
-  await check("the sign-in card: everything on one left edge, the button as wide and as tall as a box; the foot says whom to ask and, under it, the version", async () => {
+  await check("the sign-in card: everything on one left edge, the button as wide and as tall as a box; the foot says whom to contact and, under it, the version", async () => {
     assert.equal(await page.evaluate(() => document.body.getAttribute("data-screen")), "signin");
     const r = {};
     for (const [name, sel] of [["card", ".signin-card"], ["title", ".signin-card h1"], ["sub", "#signin-sub"], ["userName", "label[for=si-user]"], ["user", "#si-user"], ["pwName", "label[for=si-pw]"], ["pw", ".signin-card .pw-box"], ["button", "#signin-submit"], ["version", "#signin-version"]]) r[name] = await rect(sel);
@@ -1154,11 +1154,11 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(Math.round(r.user.left - r.card.left), Math.round(r.card.right - r.user.right), "the same room at both sides of the card");
     assert.ok(r.card.width <= 600.5 && r.card.width >= 560, "the card is about as wide as the form was: " + r.card.width);
     const foot = await rect("#signin-foot"), forgot = await rect("#signin-forgot");
-    assert.equal(await text(page, "#signin-forgot"), "Forgot the sign-in? Ask the person who set up this app.");
+    assert.equal(await text(page, "#signin-forgot"), "For sign-in assistance, contact the developer.");
     assert.ok(Math.abs(foot.bottom - r.card.bottom) <= 1.5 && Math.abs(foot.left - r.card.left) <= 1.5 && Math.abs(foot.right - r.card.right) <= 1.5, "the strip is the card's foot");
     assert.ok(foot.top - r.button.bottom >= 20 && foot.top - r.button.bottom <= 40, "with room between the button and it");
-    assert.ok(forgot.height < 30 && r.version.height < 30, "whom to ask and the version take one line each (" + forgot.height + ", " + r.version.height + ")");
-    assert.equal(Math.round(r.version.top - forgot.bottom), 6, "the version stands under whom to ask, .3rem below it");
+    assert.ok(forgot.height < 30 && r.version.height < 30, "whom to contact and the version take one line each (" + forgot.height + ", " + r.version.height + ")");
+    assert.equal(Math.round(r.version.top - forgot.bottom), 6, "the version stands under whom to contact, .3rem below it");
     assert.ok(Math.abs((forgot.top - foot.top) - (foot.bottom - r.version.bottom)) <= 1.5, "the strip keeps the same room above its first line as under its second (its top line apart)");
     assert.equal(await page.evaluate(() => { const f = document.getElementById("signin-foot"), c = getComputedStyle(f); return c.textAlign + " " + f.querySelectorAll("button,a").length; }), "center 0", "plain words, centred: nothing to click");
     const mid = (sel) => page.evaluate((s) => { const g = document.createRange(); g.selectNodeContents(document.querySelector(s)); const b = g.getBoundingClientRect(); return (b.left + b.right) / 2; }, sel);
@@ -1248,21 +1248,34 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await page.setViewportSize(SIZE);
     await page.reload();
   });
-  await check("a computer without the app's fonts (a wider one forced: DejaVu Sans, then a typewriter font): a reason of two lines is inside the room kept for it; “Sign in” does not move and the page does not grow or scroll, for a refusal and for the wait", async () => {
+  await check("a computer without the app's fonts (a wider one forced: DejaVu Sans, a typewriter font, then letters set as far apart as a font that takes two lines): a reason of two lines is inside the room kept for it; “Sign in” does not move and the page does not grow or scroll, for a refusal and for the wait", async () => {
     if (await visible(page, "#s-home")) await page.click("#signout-btn");
-    for (const [font, wraps] of [["\"DejaVu Sans\", Verdana, sans-serif", false], ["monospace", true]]) {
+    // Which fonts a computer has is not the test's to choose (one typewriter font is wide, another narrow), so the
+    // third round does not depend on them: it sets the reason's letters apart until its words are 1.4 times as wide
+    // as their room, which is two lines in any font.
+    for (const [font, wraps] of [["\"DejaVu Sans\", Verdana, sans-serif", false], ["monospace", false], ["", true]]) {
       for (const [w, h] of [[1366, 630], [1280, 587]]) {
         await page.setViewportSize({ width: w, height: h });
         await page.reload();
-        await page.evaluate((f) => { document.body.style.fontFamily = f; }, font);          // every word of the page is drawn in it
-        const what = font + " at " + w + " x " + h;
+        if (font) await page.evaluate((f) => { document.body.style.fontFamily = f; }, font);          // every word of the page is drawn in it
+        else await page.evaluate(() => {
+          const box = document.getElementById("signin-error"), probe = document.createElement("span"), words = "Too many incorrect tries. Try again in 30 seconds.";
+          probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap";
+          for (const k of ["fontFamily", "fontSize", "fontWeight", "fontStyle"]) probe.style[k] = getComputedStyle(box)[k];
+          probe.textContent = words;
+          document.body.appendChild(probe);
+          const wide = probe.getBoundingClientRect().width;
+          probe.remove();
+          box.style.letterSpacing = Math.max(0, (1.4 * box.clientWidth - wide) / words.length) + "px";
+        });
+        const what = (font || "letters set apart") + " at " + w + " x " + h;
         assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("signin-error")).fontFamily === getComputedStyle(document.body).fontFamily && getComputedStyle(document.getElementById("signin-submit")).fontFamily === getComputedStyle(document.body).fontFamily), true, what + ": the reason and the button are drawn in that font");
         const button = await at("#signin-submit"), tall = await page.evaluate(() => document.documentElement.scrollHeight), scrolled = await scrollsDown();
-        if (h === 630) assert.ok(scrolled <= 0, what + ": the page is no taller than the window");
+        if (h === 630 || !font) assert.ok(scrolled <= 0, what + ": the page is no taller than the window");
         const same = async (when) => {
           const r = await reasonLines();
           assert.ok(r.lines >= 1 && r.lines <= 2, what + ", " + when + ": two lines at most (" + r.lines + ")");
-          if (wraps) assert.equal(r.lines, 2, what + ", " + when + ": in a font this wide the reason takes two lines");
+          if (wraps) assert.equal(r.lines, 2, what + ", " + when + ": set this wide the reason takes two lines");
           assert.ok(r.top >= r.boxTop - 0.5 && r.bottom <= r.boxBottom + 0.5, what + ", " + when + ": the words are inside the room kept for them: " + JSON.stringify(r));
           assert.ok(r.boxBottom <= (await rect("#signin-submit")).top + 0.5, what + ", " + when + ": above the button");
           assert.equal(await at("#signin-submit"), button, what + ", " + when + ": “Sign in” did not move");
@@ -1295,7 +1308,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
       assert.ok(card.top - bar.bottom >= 3.5 && card.bottom <= h - 3.5, what + ": the card at " + Math.round(card.top) + " to " + Math.round(card.bottom) + " of " + h);
       assert.ok(card.top - bar.bottom <= (h - card.bottom) + 1, what + ": never more room above the card than below it");
       assert.ok(Math.abs(foot.bottom - card.bottom) <= 1.5 && Math.abs(foot.left - card.left) <= 1.5 && Math.abs(foot.right - card.right) <= 1.5, what + ": the strip is the card's foot");
-      assert.ok(foot.height < 95, what + ": whom to ask and the version, one line each (" + foot.height + ")");
+      assert.ok(foot.height < 95, what + ": whom to contact and the version, one line each (" + foot.height + ")");
       await wrongPair();
       assert.equal(await visible(page, "#signin-error"), true);
       assert.equal((await reasonLines()).lines, 1, what + ": the reason takes one line");
@@ -1313,7 +1326,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
       assert.equal(await sideways(page), 0, what);
       const title = await rect(".signin-card h1"), version = await rect("#signin-version"), user = await rect("#si-user");
       assert.ok(title.height < 80, what + ": the name is not broken inside a word (" + title.height + ")");
-      assert.ok(version.top >= (await rect("#signin-forgot")).bottom && version.bottom <= (await rect("#signin-foot")).bottom + 0.5, what + ": the version stands in the foot, under whom to ask");
+      assert.ok(version.top >= (await rect("#signin-forgot")).bottom && version.bottom <= (await rect("#signin-foot")).bottom + 0.5, what + ": the version stands in the foot, under whom to contact");
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".signin-card")).borderTopWidth) !== "0px", framed, what + (framed ? ": the card keeps its frame" : ": no frame, the boxes take the window's width"));
       assert.ok(user.width >= 280, what + ": the boxes are " + Math.round(user.width) + " px wide");
       const gap = async () => Math.round((await rect("#signin-submit")).top - (await rect(".signin-card .pw-box")).bottom);
@@ -2316,7 +2329,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
   });
   await check("the instructions are inside the price list screen, with this computer's facts", async () => {
     await p2.click("#guide-btn");
-    assert.match(await text(p2, "#guide-text"), /The sign-in[\s\S]*It is the only password in the app[\s\S]*ask the person who set up this app\./);
+    assert.match(await text(p2, "#guide-text"), /The sign-in[\s\S]*It is the only password in the app[\s\S]*contact the developer\./);
     assert.doesNotMatch(await text(p2, "#guide-text"), /forgotten password|locks the price list|not next to the donation computer/);
     const f = await text(p2, "#guide-computer");
     assert.match(f, /Saving on this computer: working\./);
@@ -3004,7 +3017,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
       await page.fill("#admin-q", "");
     }
   });
-  await check("Help says how to correct a finished donation, and whom to ask when the sign-in is forgotten", async () => {
+  await check("Help says how to correct a finished donation, and whom to contact when the sign-in is forgotten", async () => {
     await page.click("#home-btn");
     if (await visible(page, "#ask")) await no(page);
     await page.click("#help-btn");
@@ -3012,7 +3025,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     assert.match(help, /To correct a finished donation, click ← Change this donation on its total screen\. From the Home screen, click Show last donation first\. Make the correction, click Finish, and correct the total in the donation log\. After a product is added to the next donation, the earlier donation can be corrected only in the donation log\./);
     assert.ok(!/finish it first/.test(help), "Help does not promise what the app cannot do");
     assert.match(help, /Closing the window does not lose a donation\. Open the app again and click Continue the donation in progress\./);
-    assert.match(help, /The app asks for the username and password in each new window[^\n]*After five incorrect tries in a row, the app asks you to wait 30 seconds\.[^\n]*If you forget the username or password, ask the person who set up this app\./);
+    assert.match(help, /The app asks for the username and password in each new window[^\n]*After five incorrect tries in a row, the app asks you to wait 30 seconds\.[^\n]*If you forget the username or password, contact the developer\./);
     assert.doesNotMatch(help, /volunteers’ username/);
     await page.click("#help-back2");
   });

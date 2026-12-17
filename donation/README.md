@@ -37,9 +37,9 @@ its tabs after it was closed (Edge and Chrome's "Continue where you left off"). 
 - **Five incorrect tries in a row:** the app asks for a 30-second wait in that window and counts the seconds down;
   what is typed during the wait is not checked. A blank box does not count as a try.
 - **Fixed in the file:** the username and password cannot be changed on the PC, and nothing the browser keeps or a
-  backup copy holds can change them (a backup copy is the price list only). To change them, the person who set up the
-  app makes a new version of the file with another `SIGN_IN` (`makeSignIn`, a new salt).
-- **Forgotten:** the sign-in screen says "Forgot the sign-in? Ask the person who set up this app."
+  backup copy holds can change them (a backup copy is the price list only). To change them, the developer makes a
+  new version of the file with another `SIGN_IN` (`makeSignIn`, a new salt).
+- **Forgotten:** the sign-in screen says "For sign-in assistance, contact the developer."
 
 ## Using it (volunteers)
 Start Donation → type the product name → choose the product → type the quantity → Add. The running total and

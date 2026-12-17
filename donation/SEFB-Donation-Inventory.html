@@ -53,7 +53,7 @@ body[data-screen="signin"] > main { flex: 1 0 auto; width: 100%; display: flex; 
 body[data-screen="signin"] > main::before { content: ""; flex: 1 1 0; max-height: 7rem; }
 body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
 #s-signin { width: 100%; max-width: 30rem; margin: 0 auto; }
-/* The card's parts in reading order: the app's name, what to do, the form, and the foot (whom to ask, the version). */
+/* The card's parts in reading order: the app's name, what to do, the form, and the foot (whom to contact, the version). */
 .signin-card { display: grid; grid-template-columns: minmax(0, 1fr); padding: 1.4rem 2rem 0;
   background: var(--card); border: 1px solid var(--line); border-radius: .8rem;
   box-shadow: 0 1px 2px rgba(22, 33, 27, .06), 0 12px 32px rgba(22, 33, 27, .08); }
@@ -78,7 +78,7 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
    ring round the box the keyboard is in */
 #signin-error { scroll-margin-bottom: 4.2rem; }
 #signin-form input { scroll-margin: .4rem 0; }
-/* The card's foot: whom to ask when the sign-in is forgotten and, under it, the version, both centred. */
+/* The card's foot: whom to contact for help with the sign-in and, under it, the version, both centred. */
 #signin-foot { margin: 0 -2rem; padding: .65rem 1rem; background: var(--bg); text-align: center; border-top: 1px solid var(--line); border-radius: 0 0 .75rem .75rem; }
 #signin-forgot { margin: 0; color: var(--quiet); }   /* on one line in the card, in a wide font too */
 #signin-version { margin: .3rem 0 0; color: #636e66; }   /* a shade under the line above it (5.3:1 on white, 4.9:1 on the foot) */
@@ -362,7 +362,7 @@ dialog h2 { margin-bottom: .3rem; }
         <button type="submit" class="primary big" id="signin-submit">Sign in</button>
       </form>
       <div id="signin-foot">
-        <p id="signin-forgot">Forgot the sign-in? Ask the person who set up this app.</p>
+        <p id="signin-forgot">For sign-in assistance, contact the developer.</p>
         <p id="signin-version"></p>
       </div>
     </div>
@@ -491,7 +491,7 @@ dialog h2 { margin-bottom: .3rem; }
       <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer fails. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the original list, and the Home screen says “the original list” after the price list’s date. To restore the list, sign in, click <b>Price list</b>, and click <b>Load a backup copy</b>.</p>
       <h2>The sign-in</h2>
       <p>Everyone signs in with the same username and password (not printed here). It is the only password in the app: whoever is signed in can open the price list. Signing in lasts for that window until it is closed or someone clicks <b>Sign out</b>. If the browser offers to save the password, click <b>Never</b>.</p>
-      <p>The username and password are part of the app file. They cannot be changed on this computer, and loading a backup copy does not change them. If they are forgotten or need to change, ask the person who set up this app.</p>
+      <p>The username and password are part of the app file. They cannot be changed on this computer, and loading a backup copy does not change them. If they are forgotten or need to change, contact the developer.</p>
       <h2>Save a backup copy after a batch of changes</h2>
       <ol>
         <li>On the Price list screen, click <b>Save a backup copy</b>. The file is saved in the Downloads folder.</li>
@@ -545,7 +545,7 @@ dialog h2 { margin-bottom: .3rem; }
       <p>Closing the window does not lose a donation. Open the app again and click <b>Continue the donation in progress</b>.</p>
       <p>If a product is not on the price list, ask an administrator what to do.</p>
       <h2>Signing in</h2>
-      <p>The app asks for the username and password in each new window, again after the browser is closed, and after the browser’s Back arrow brings it back. Capitals do not matter in the username; they do in the password. After five incorrect tries in a row, the app asks you to wait 30 seconds. When you leave the computer, click <b>Sign out</b> on the Home screen: every window of the app signs out. A donation in progress is kept. If you forget the username or password, ask the person who set up this app.</p>
+      <p>The app asks for the username and password in each new window, again after the browser is closed, and after the browser’s Back arrow brings it back. Capitals do not matter in the username; they do in the password. After five incorrect tries in a row, the app asks you to wait 30 seconds. When you leave the computer, click <b>Sign out</b> on the Home screen: every window of the app signs out. A donation in progress is kept. If you forget the username or password, contact the developer.</p>
       <h2>This computer</h2>
       <p id="help-computer"></p>
     </div>

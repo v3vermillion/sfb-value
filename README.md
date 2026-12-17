@@ -26,7 +26,7 @@ until it is closed or someone clicks *Sign out* on the Home screen, which signs 
 window asks again, and so does a browser that reopens its tabs after it was closed. A donation in progress is kept.
 After five incorrect tries in a row the app asks for a 30-second wait. The username and password are fixed in the
 file: they cannot be changed on the PC, and a new version of the file is the only way to change them. Whoever forgot
-them asks the person who set up the app.
+them contacts the developer.
 
 **Volunteers.** Click *Start Donation*, start typing the product name, choose the product, type the
 quantity, click *Add*. The running total and *Finish* stay at the top. *Finish* shows the total to write in the donation
@@ -59,7 +59,7 @@ a new version.
     <th>Home</th>
   </tr>
   <tr>
-    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: one white card with the app's name, Sign in to continue, Username, Password and Sign in, and in its foot whom to ask about a forgotten sign-in and the version"></td>
+    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: one white card with the app's name, Sign in to continue, Username, Password and Sign in, and in its foot whom to contact for sign-in assistance and the version"></td>
     <td><img src="donation/screens/2-home.png" width="420" alt="Home screen on a new PC: Start Donation, the price list's date and the words the original list, Price list, Help and Sign out"></td>
   </tr>
   <tr>
