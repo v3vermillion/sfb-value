@@ -26,7 +26,7 @@ until it is closed or someone clicks *Sign out* on the Home screen, which signs 
 window asks again, and so does a browser that reopens its tabs after it was closed. A donation in progress is kept.
 After five incorrect tries in a row the app asks for a 30-second wait. The username and password are fixed in the
 file: they cannot be changed on the PC, and a new version of the file is the only way to change them. Whoever forgot
-them asks the person who set up the app.
+them contacts the developer.
 
 **Volunteers.** Click *Start Donation*, start typing the product name, choose the product, type the
 quantity, click *Add*. The running total and *Finish* stay at the top. *Finish* shows the total to write in the donation
@@ -43,12 +43,12 @@ log, and *Start Donation* begins the next donation.
   last donation* first). This works until the next donation has a product in it; after that, correct the donation log by
   hand.
 
-**Administrators.** *Price list* on the Home screen opens the Price list screen for whoever is signed in, with no
+**Administrators.** *Price list* on the Home screen opens the Price list screen for anyone who is signed in, with no
 second password: *Add an item*, *Change* or *Delete* beside an item, "Other names" for an item, *Print the list*,
 *Save a backup copy*, *Load a backup copy* and the printable *Instructions*. *Home* leaves it (it offers a backup copy
 first when one is needed).
 
-The full guide is [donation/README.md](donation/README.md): what volunteers see, backup copies, getting the list back,
+The full guide is [donation/README.md](donation/README.md): what volunteers see, backup copies, restoring the list,
 a new version.
 
 ## Screens
@@ -59,7 +59,7 @@ a new version.
     <th>Home</th>
   </tr>
   <tr>
-    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: one white card with the app's name, Sign in to continue, Username, Password and Sign in, and in its foot whom to ask about a forgotten sign-in and the version"></td>
+    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: one white card with the app's name, Sign in to continue, Username, Password and Sign in, and in its foot whom to contact for sign-in assistance and the version"></td>
     <td><img src="donation/screens/2-home.png" width="420" alt="Home screen on a new PC: Start Donation, the price list's date and the words the original list, Price list, Help and Sign out"></td>
   </tr>
   <tr>
@@ -88,14 +88,14 @@ a new version.
   </tr>
 </table>
 
-<sub>Version 3.4 on a 1366 × 768 screen in Chrome, with the original price list. Click or tap a screenshot to see it
+<sub>Version 3.5 on a 1366 × 768 screen in Chrome, with the original price list. Click or tap a screenshot to see it
 full size.</sub>
 
 ## Keep the price list safe
 
 - The price list and the donations are kept by the browser on the PC, under that Windows sign-in. They are not in the
-  file. Clearing the browser's history or "cookies and site data", another browser or sign-in, or a broken PC loses
-  them. The app then shows the original list, and the Home screen says "the original list". To get the list back: sign
+  file. Clearing the browser's history or "cookies and site data", another browser or sign-in, or a failed computer loses
+  them. The app then shows the original list, and the Home screen says "the original list". To restore the list: sign
   in, click *Price list*, click *Load a backup copy*.
 - Click *Save a backup copy* after a batch of changes to the price list, then move the file from the Downloads folder to
   Documents or OneDrive.
@@ -166,7 +166,7 @@ node donation/build.mjs                         # rebuilds the single file; comm
 node donation/build.mjs --check                 # fails when the committed file is not what the sources build
 node donation/build.mjs --check --since origin/main  # also fails when VERSION was not raised (needs the whole git history)
 node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
-node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (252 checks)
+node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (253 checks)
 BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox
 node donation/tests/powercut.mjs                # the browser killed a moment after Add: the product must be there
 BROWSER=firefox node donation/tests/powercut.mjs
