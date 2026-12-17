@@ -30,7 +30,7 @@ Work on the barcode app belongs in sfb-barcode.
 - donation/: the food bank's own fixed price list and donation total, one file that runs on its one PC from disk,
   behind the one shared sign-in (sessionStorage: per window, until it is closed or "Sign out", which signs out
   every window; a restored or long-unseen window asks again; five incorrect tries in a row mean a 30-second wait; the
-  price list opens for whoever is signed in);
+  price list opens for anyone who is signed in);
   lookup with corrections and other names (`core.js`; expectations in `tests/lookup-entries.json`), screens `ui.js`,
   `page.html`, `style.css`, original list `items.json`, README screenshots `screens/`.
 - `node donation/build.mjs` after any source change, and commit the rebuilt `SEFB-Donation-Inventory.html` with it
