@@ -25,8 +25,8 @@ password in the app. Capitals do not matter in the username; they do in the pass
 until it is closed or someone clicks *Sign out* on the Home screen, which signs out every window of the app; a new
 window asks again, and so does a browser that reopens its tabs after it was closed. A donation in progress is kept.
 After five incorrect tries in a row the app asks for a 30-second wait. The username and password are fixed in the
-file: they cannot be changed on the PC, and a new version of the file is the only way to change them. Whoever forgot
-them contacts the developer.
+file: they cannot be changed on the PC, and a new version of the file is the only way to change them. Anyone who has
+forgotten them contacts the developer.
 
 **Volunteers.** Click *Start Donation*, start typing the product name, choose the product, type the
 quantity, click *Add*. The running total and *Finish* stay at the top. *Finish* shows the total to write in the donation
@@ -88,7 +88,7 @@ a new version.
   </tr>
 </table>
 
-<sub>Version 3.5 on a 1366 × 768 screen in Chrome, with the original price list. Click or tap a screenshot to see it
+<sub>Version 3.6 on a 1366 × 768 screen in Chrome, with the original price list. Click or tap a screenshot to see it
 full size.</sub>
 
 ## Keep the price list safe

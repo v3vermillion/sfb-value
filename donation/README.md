@@ -4,7 +4,7 @@ Built to the food bank's specification of 12/04/26 ("Donation Inventory APP") an
 look up the standard price of each donated product and keep a running total for the donation log.
 One file, `SEFB-Donation-Inventory.html`. It runs on the food bank's one PC by double-clicking it: no install, no internet.
 The same file is also served at https://sfb-value.forgetraining.workers.dev ("What to know" says what that changes).
-The sign-in screen and the Home screen show its version (for example `Version 3.5`). Each update raises it (3.6, 3.7
+The sign-in screen and the Home screen show its version (for example `Version 3.6`). Each update raises it (3.7, 3.8
 and on); the checks refuse an update that changes the file without raising it, so a version always names one file.
 
 ## Setting up the PC (once)

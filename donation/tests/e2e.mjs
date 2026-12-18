@@ -154,7 +154,7 @@ async function volunteerSignIn(page, user = TEST_USER, password = TEST_PW) {
   await page.fill("#si-pw", password);
   await page.click("#signin-submit");
 }
-/** "Price list" on Home: it opens for whoever is signed in (no second password since version 3.4). */
+/** "Price list" on Home: it opens for anyone who is signed in (no second password since version 3.4). */
 async function openList(page) {
   await page.click("#admin-btn");
   assert.equal(await visible(page, "#s-admin"), true, "the price list opens");
@@ -376,7 +376,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
 
 // =====================================================================================================================
 // 0b. One sign-in and no administrator password (docs/DECISIONS.md 2026-12-16, "one sign-in"): the username of version
-//     3.4, the price list open to whoever is signed in, the wait after five incorrect sign-ins, and a sign-in that
+//     3.4, the price list open to anyone who is signed in, the wait after five incorrect sign-ins, and a sign-in that
 //     nothing on the computer changes (what earlier versions kept, a backup copy)
 // =====================================================================================================================
 {
@@ -2679,7 +2679,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     }
     await page.emulateMedia({ forcedColors: "none" });
   });
-  await check("a second copy of everything saved is written at once, and brings back what the browser's own storage lost", async () => {
+  await check("a second copy of everything saved is written at once, and restores what the browser's own storage lost", async () => {
     const don = await stored(page, "sfbdi.donation.v2");
     let copy = null;
     for (let i = 0; i < 50 && !(copy && copy.text === JSON.stringify(don)); i++) { if (i) await page.waitForTimeout(100); copy = await vault(page, "sfbdi.donation.v2"); }
@@ -4696,13 +4696,13 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
     assert.equal((await stored(page, "sfbdi.list.before")).items.length, 119, "the list on the disk keeps its own Undo copy");
     await page.click("#list-undo");
     await page.waitForSelector("#ask[open]");
-    assert.match(await text(page, "#ask-text"), /Previous list: 121 items/, "this window’s Undo puts back the list it showed");
+    assert.match(await text(page, "#ask-text"), /Previous list: 121 items/, "this window’s Undo reinstates the list it showed");
     await no(page);
     await page.reload();
     await openList(page);
     await page.click("#list-undo");
     await page.waitForSelector("#ask[open]");
-    assert.match(await text(page, "#ask-text"), /Current list: 121 items[^]*Previous list: 119 items/, "after a reopen Undo puts back the list before");
+    assert.match(await text(page, "#ask-text"), /Current list: 121 items[^]*Previous list: 119 items/, "after a reopen Undo reinstates the list before");
     await no(page);
     await ctx.close();
   });

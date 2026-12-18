@@ -158,7 +158,7 @@
   // The browser writes the storage above to the disk up to a minute late: a power cut or a crash loses what was done
   // in that minute. Every value is therefore also written, at once and with the time of the write, to the browser's
   // database (IndexedDB, "strict": on the disk before it reports done). The same time is kept beside the value in the
-  // storage above (CLOCK + key). At start, a value the database has with a later time is brought back (openVault).
+  // storage above (CLOCK + key). At start, a value the database has with a later time is restored (openVault).
   // Where the browser has no database, nothing changes: the app works as it did without the second copy.
   const CLOCK = "sfbdi.at.";
   let vault = null, opening = false;   // the open database; true while it is being opened
@@ -280,8 +280,8 @@
   let last = readLast();
   if (!last && don && rawGet(KEY.last) != null && C.readDonation(load(KEY.last))) drop(KEY.last);   // the window was closed, or the power went, in that moment
   // The sign-in holds for this window (sessionStorage) until it is closed or "Sign out" is clicked. Edge and
-  // Chrome bring a window's sessionStorage back when they reopen the tabs of a browser that was closed ("Continue where
-  // you left off"): a window brought back that way (a "back_forward" start), or one last seen more than a few minutes
+  // Chrome restore a window's sessionStorage when they reopen the tabs of a browser that was closed ("Continue where
+  // you left off"): a window restored that way (a "back_forward" start), or one last seen more than a few minutes
   // ago, asks again. A reload keeps the sign-in.
   // "Sign out" in one window signs out every window of the app: SIGNED_OUT (localStorage) counts the sign-outs, and a
   // window is signed in only under the count it signed in with.
@@ -301,8 +301,8 @@
   seenSignedIn();
   setInterval(seenSignedIn, 30000);
   window.addEventListener("pagehide", seenSignedIn);
-  // The browser's Back arrow can bring the window back as it was left (the back/forward cache), without starting it
-  // again: it then starts again, signed out, like a window brought back the other way. A donation in progress is kept.
+  // The browser's Back arrow can restore the window as it was left (the back/forward cache), without starting it
+  // again: it then starts again, signed out, like a window restored the other way. A donation in progress is kept.
   window.addEventListener("pageshow", (e) => {
     if (!e.persisted) return;
     signedIn = false;                  // not written back as the window goes ("pagehide")
@@ -358,7 +358,7 @@
     save(KEY.before, { items: list.items, changed: list.changed, stamp: list.stamp, nextId: list.nextId, backup: list.backup, dirty: list.dirty, how, at: nowISO() });
     // Not written (it stays in this window for the one Undo): a copy kept from an earlier replacement must not stand in
     // for it once this window is closed, as an Undo that would reinstate an older list. It is taken off the disk now,
-    // which also makes room for the new list, and put back if the new list cannot be written either (keptBack).
+    // which also makes room for the new list, and reinstated if the new list cannot be written either (keptBack).
     const wrote = !unsaved.has(KEY.before);
     if (!wrote && old != null) { try { localStorage.removeItem(KEY.before); mirror(KEY.before, null); } catch (e) { /* nothing can be removed either */ } }
     return { old, wrote };
@@ -368,7 +368,7 @@
     if (!k || !unsaved.has(KEY.list)) return;
     if (k.wrote) {
       // the new copy was written but the new list was not: it stays in this window for the one Undo, and the list on the
-      // disk gets its own earlier copy back (or none), never a copy of itself
+      // disk is restored from its own earlier copy (or none), never from a copy of itself
       let mine = null;
       try { mine = localStorage.getItem(KEY.before); } catch (e) { mine = null; }
       if (mine != null) { memory[KEY.before] = mine; unsaved.add(KEY.before); storageFailed(KEY.before); }
@@ -524,10 +524,10 @@
 
   // ---- sign in ----
   // One username and password shared by everyone who uses the app (the specification: "All donation people will
-  // share one login/password"), and since version 3.4 the only password in it: the price list opens for whoever is
-  // signed in. Only a salted hash of the two is in the file (core.js, SIGN_IN), and nothing on the computer changes it.
+  // share one login/password"), and since version 3.4 the only password in it: the price list opens for anyone who
+  // is signed in. Only a salted hash of the two is in the file (core.js, SIGN_IN), and nothing on the computer changes it.
   // Signing in lasts for this window until it is closed or "Sign out" is clicked (which signs out every window); a
-  // window the browser brings back, one reached with the Back arrow, or one long unseen asks again (sessionStorage, above).
+  // window the browser restores, one reached with the Back arrow, or one long unseen asks again (sessionStorage, above).
   /** The boxes a refused sign-in is about are framed in red (style.css) and said to be invalid, until either is changed. */
   function signinWrong(user, pw) {
     for (const [id, on] of [["si-user", user], ["si-pw", pw]]) { if (on) $(id).setAttribute("aria-invalid", "true"); else $(id).removeAttribute("aria-invalid"); }
@@ -1092,7 +1092,7 @@
       adding = false;
       // Another window may have changed the donation or the price list meanwhile. The product was read again (reread):
       // it is the same product when its name is, and it is added to the donation as it now is. A product or a donation
-      // that is gone took the question with it, and the screen says what happened.
+      // that is no longer available took the question with it, and the screen says what happened.
       if (!picked || picked.id !== item.id || picked.name !== item.name || !don || current !== "donation") return;
       item = picked;
       if (!ok) { retry(""); return; }
@@ -1170,7 +1170,7 @@
       const same = $("lines").querySelector('button[data-act="' + act + '"][data-key="' + key + '"]');
       if (same) { same.focus(); return; }
     }
-    if (act === "remove") seeBox();    // the line is gone: "Removed ... Undo" is at the top of the page, and so is the box
+    if (act === "remove") seeBox();    // the line was removed: "Removed ... Undo" is at the top of the page, and so is the box
     focusBox();                        // clicked with the mouse: the next key typed belongs to the box, not to this button
   });
   $("lines").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); seeBox(); focusBox(); } });
@@ -1353,7 +1353,7 @@
     lines.forEach((t, i) => { if (i) box.appendChild(el("br")); box.appendChild(document.createTextNode(t)); });
   }
 
-  // ---- the price list opens for whoever is signed in (show() sends anyone else to the sign-in) ----
+  // ---- the price list opens for anyone who is signed in (show() sends anyone else to the sign-in) ----
   $("admin-btn").addEventListener("click", () => {
     reread();
     $("admin-q").value = ""; said("");
@@ -1446,7 +1446,7 @@
     $("edit").showModal();
     $("edit").scrollTop = 0;
     $("e-name").focus();
-    // at its heading: Firefox rolls the form to the box a moment later (not once the keyboard has gone on to another box)
+    // at its heading: Firefox rolls the form to the box a moment later (not once the keyboard has moved on to another box)
     requestAnimationFrame(() => { if (document.activeElement === $("e-name")) $("edit").scrollTop = 0; });
   }
   $("item-add").addEventListener("click", () => { if (unlocked) openEdit(null); });
@@ -1650,7 +1650,7 @@
     $("admin-q").value = "";
     renderAdmin();
     said("Previous list reinstated: " + listFacts(list) + ". To restore the other list, " + again + "." + (notSaved(KEY.list) ? " This browser could not save the change. It is in this window only." : ""), notSaved(KEY.list));
-    $("admin-q").focus();                                      // "Undo" is gone from the screen: the keyboard is not left on nothing
+    $("admin-q").focus();                                      // "Undo" is no longer on the screen: the keyboard is not left on nothing
   });
   async function leaveAdmin() {
     let note = "";
@@ -1751,13 +1751,13 @@
         else { show("donation"); moved = CHANGED; say(moved); }
       }
       else if (onShow && idOf(last) === onShow) {
-        // it is the last donation (now): the total stays, for whoever is copying it into the log
+        // it is the last donation (now): the total stays, for anyone copying it into the log
         if (!wasLast && !finishNote) finishNote = STARTED;     // never in place of the note about a product that was not added
         viewLast = true;
         renderFinish();
       }
       else {
-        // it is gone: erased, or a newer donation took its place as the last one. No other total is shown in its place.
+        // it is no longer available: erased, or a newer donation took its place as the last one. No other total is shown in its place.
         // (finished after it: a donation of another window, whose own could not be saved, may have been started before it)
         const newer = [don, last].some((d) => d && d.finished && shown && (d.started > shown.started || (shown.finished && d.finished > shown.finished)));
         viewLast = false;
@@ -1770,7 +1770,7 @@
         renderHome();
       }
     } else if (current === "admin" || current === "guide") {
-      // what the line said (“click Undo below”) may no longer hold; an Undo that was offered here and is gone is said
+      // what the line said (“click Undo below”) may no longer hold; an Undo that was offered here and is no longer available is said
       const hadUndo = !$("list-undo-row").hidden;
       said(""); renderAdmin();
       if (current === "guide") facts($("guide-computer"));    // "This computer" as it is now, on the screen and on paper
