@@ -62,7 +62,7 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
 /* a refused sign-in: the boxes it is about (ui.js marks them); the frame is a pixel heavier as well as red */
 #signin-form input[aria-invalid="true"] { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
 #signin-form input[aria-invalid="true"]:focus-visible { box-shadow: none; }   /* with the ring round it, the red border alone: one frame less */
-@media (forced-colors: active) { #signin-form input[aria-invalid="true"] { border-style: dashed; } }   /* Windows high contrast has no red: a broken frame */
+@media (forced-colors: active) { #signin-form input[aria-invalid="true"] { border-style: dashed; } }   /* Windows high contrast has no red: a dashed frame */
 #signin-submit { display: block; width: 100%; min-height: 2.8rem; padding: .3rem 1rem; }   /* as wide as a box, and as tall */
 /* The button stands under the room kept for a reason (above): a little farther under the Password box than that box
    is under the Username box, and always in the same place. */
