@@ -15,7 +15,7 @@ password in the app and is fixed in the file: nothing in the browser and no back
 in the browser's own storage on the food bank's PC (what earlier versions kept there for an administrator password and
 a changed sign-in is removed when version 3.4 starts). It sends
 nothing entered in it anywhere: once open, the page makes no network request (its code has none, and its content security
-policy, `default-src 'none'`, would block one), whether it is opened from the file or from
+policy, `default-src 'none'`, would block one; the one picture, the food bank's logo, is carried in the file, `img-src data:`), whether it is opened from the file or from
 https://sfb-value.forgetraining.workers.dev. Opened from the link, the browser fetches the page itself from Cloudflare.
 The sign-in keeps others out of the app, the price list included, on a shared PC; it is not protection against
 someone technical (the whole app is in the one file). After five incorrect sign-ins in a row the app asks for a

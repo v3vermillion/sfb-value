@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>SEFB Donation Inventory</title>
 <style>/*CSS*/</style>
@@ -20,8 +20,9 @@
   <!-- Sign in (every screen is behind it; the only password in the app) -->
   <section id="s-signin" class="screen" hidden>
     <div class="signin-card">
+      <!-- the food bank's logo, over the app's name; the page carries the picture itself (build.mjs) -->
+      <img id="signin-logo" src="/*LOGO*/" alt="Strongsville Emergency Food Bank" width="350" height="134">
       <h1>Donation Inventory</h1>
-      <p class="quiet" id="signin-sub">Sign in to continue</p>
       <form id="signin-form" novalidate>
         <label for="si-user">Username</label>
         <input id="si-user" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60">

@@ -1300,7 +1300,7 @@
     const area = $("print-area");
     area.textContent = "";
     const job = printJob || { admin: "list", guide: "guide", finish: "donation", donation: "donation" }[current] || "";
-    const head = (title, sub) => { area.appendChild(el("h1", { text: "Strongsville Emergency Food Bank: " + title })); area.appendChild(el("p", { text: sub })); };
+    const head = (title, sub) => { area.appendChild(el("img", { class: "plogo", src: $("signin-logo").src, alt: "" })); area.appendChild(el("h1", { text: "Strongsville Emergency Food Bank: " + title })); area.appendChild(el("p", { text: sub })); };
     if (job === "list" && unlocked) {
       head("Donation price list", items(list.items.length) + " · last changed " + longDate(list.changed) + " · printed " + longDate(today()));
       area.appendChild(el("div", { class: "plist" }, C.sortItems(list.items).map((it) => el("div", { class: "prow" }, [el("span", { text: it.name }), el("span", { class: "num", text: C.formatMoney(it.cents) })]))));

@@ -14,9 +14,11 @@ const OUT = "SEFB-Donation-Inventory.html";
 // 3.2, 3.3 and on (4.1 for a new release). The donation workflow checks it with --since: a pull request against the
 // main it would merge into, and main against the commit it replaced, each with main's history (a failure on main
 // stops the deploy).
-const VERSION = "3.6";
+const VERSION = "3.7";
 
 const sources = ["page.html", "style.css", "items.json", "core.js", "ui.js"].map(read);
+// The food bank's logo: its own file (the header of strongsvillefoodbank.org), byte for byte, carried inside the page.
+const logo = "data:image/png;base64," + readFileSync(here("logo.png")).toString("base64");
 const data = JSON.parse(sources[2]);
 if (!/^[1-9]\d*\.[1-9]\d*$/.test(VERSION)) throw new Error("VERSION must be two numbers, like 3.1");
 const version = VERSION;
@@ -29,6 +31,7 @@ const parts = {
   "/*DATA*/": JSON.stringify(data).replace(/</g, "\\u003c"),
   "/*CORE*/": inScript(sources[3]),
   "/*UI*/": inScript(sources[4]),
+  "/*LOGO*/": logo,
 };
 for (const [i, name] of [[1, "style.css"], [2, "items.json"], [3, "core.js"], [4, "ui.js"]]) {
   for (const mark of Object.keys(parts)) if (sources[i].includes(mark)) throw new Error(name + " must not contain " + mark);

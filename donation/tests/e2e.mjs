@@ -385,8 +385,8 @@ const inWindow = (page, sel) => page.evaluate((s) => {
   const typeSignIn = async (p, user, password) => { await p.fill("#si-user", user); await p.fill("#si-pw", password); await p.keyboard.press("Enter"); };
   await check("sign-in screen: the boxes, the button and whom to contact; nothing of an administrator password anywhere in the app", async () => {
     assert.equal(await page.locator("#s-signin .lead").count(), 0, "no line of instructions above the boxes");
-    assert.deepEqual(await page.locator("#s-signin p.quiet").evaluateAll((ps) => ps.map((p) => p.id + ": " + p.textContent.replace(/[\d.]+$/, "N"))), ["signin-sub: Sign in to continue"],
-      "the grey line under the name");
+    assert.deepEqual(await page.locator("#s-signin p.quiet").evaluateAll((ps) => ps.map((p) => p.id + ": " + p.textContent.replace(/[\d.]+$/, "N"))), [],
+      "no grey line under the name: the boxes and the button say what to do");
     assert.deepEqual(await page.locator("#signin-foot > *").evaluateAll((ps) => ps.map((p) => p.tagName + " " + p.id)), ["P signin-forgot", "P signin-version"], "the card's foot: whom to contact, then the version");
     assert.equal(await text(page, "#signin-forgot"), "For sign-in assistance, contact the developer.");
     assert.deepEqual(await page.locator("#s-signin button").evaluateAll((bs) => bs.map((b) => b.id || b.className)), ["pw-eye", "signin-submit"], "the eye and “Sign in”: no other way in");
@@ -1144,13 +1144,14 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
   await check("the sign-in card: everything on one left edge, the button as wide and as tall as a box; the foot says whom to contact and, under it, the version", async () => {
     assert.equal(await page.evaluate(() => document.body.getAttribute("data-screen")), "signin");
     const r = {};
-    for (const [name, sel] of [["card", ".signin-card"], ["title", ".signin-card h1"], ["sub", "#signin-sub"], ["userName", "label[for=si-user]"], ["user", "#si-user"], ["pwName", "label[for=si-pw]"], ["pw", ".signin-card .pw-box"], ["button", "#signin-submit"], ["version", "#signin-version"]]) r[name] = await rect(sel);
-    for (const name of ["title", "sub", "userName", "pwName", "pw", "button"]) assert.equal(Math.round(r[name].left), Math.round(r.user.left), name + " starts where the Username box starts");
+    for (const [name, sel] of [["card", ".signin-card"], ["title", ".signin-card h1"], ["logo", "#signin-logo"], ["userName", "label[for=si-user]"], ["user", "#si-user"], ["pwName", "label[for=si-pw]"], ["pw", ".signin-card .pw-box"], ["button", "#signin-submit"], ["version", "#signin-version"]]) r[name] = await rect(sel);
+    for (const name of ["title", "userName", "pwName", "pw", "button"]) assert.equal(Math.round(r[name].left), Math.round(r.user.left), name + " starts where the Username box starts");
+    assert.equal(Math.round(r.title.right), Math.round(r.user.right), "the name has the card's whole line");
     for (const name of ["pw", "button"]) assert.equal(Math.round(r[name].right), Math.round(r.user.right), name + " ends where the Username box ends");
     assert.equal(Math.round(r.button.height), Math.round(r.user.height), "the button is as tall as a box");
     assert.equal(Math.round(r.button.top - r.pw.bottom), 57, "under the Password box, the room kept for a reason of two lines, with or without a reason in it");
     assert.equal(await page.evaluate(() => { const e = document.getElementById("signin-error"), c = getComputedStyle(e), b = e.getBoundingClientRect(); return [Math.round(b.height), c.marginTop, c.marginBottom, c.lineHeight, c.fontSize].join(" "); }), "57 0px 0px 24px 20px", "that room is the reason's own box: two lines of 24 px and 9 px over, in the app's smallest size");
-    assert.deepEqual(await page.locator(".signin-card > *").evaluateAll((es) => es.map((e) => e.tagName + (e.id ? " " + e.id : ""))), ["H1", "P signin-sub", "FORM signin-form", "DIV signin-foot"], "above the form only the name and “Sign in to continue”");
+    assert.deepEqual(await page.locator(".signin-card > *").evaluateAll((es) => es.map((e) => e.tagName + (e.id ? " " + e.id : ""))), ["IMG signin-logo", "H1", "FORM signin-form", "DIV signin-foot"], "above the form only the food bank's logo and the app's name");
     assert.equal(Math.round(r.user.left - r.card.left), Math.round(r.card.right - r.user.right), "the same room at both sides of the card");
     assert.ok(r.card.width <= 600.5 && r.card.width >= 560, "the card is about as wide as the form was: " + r.card.width);
     const foot = await rect("#signin-foot"), forgot = await rect("#signin-forgot");
@@ -1227,6 +1228,59 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await visible(page, "#s-home"), true);
     assert.equal(await page.evaluate(() => [document.body.getAttribute("data-screen"), getComputedStyle(document.body).display, document.getElementById("signin-caps").textContent].join("|")), "home|block|", "signed in: the line is gone, and only the sign-in screen is laid out in the whole window");
   });
+  await check("the food bank's logo: its own file, every pixel, centred at the top of the card over the centred name; 220 px wide in the PC's window, smaller where the window is shorter, never wider than the card; black on white, not a link", async () => {
+    if (await visible(page, "#s-home")) await page.click("#signout-btn");
+    const own = readFileSync(new URL("../logo.png", import.meta.url)).toString("base64");
+    const mid = (sel) => page.evaluate((q) => { const e = document.querySelector(q), g = document.createRange(); g.selectNodeContents(e); const b = (e.tagName === "IMG" ? e : g).getBoundingClientRect(); return (b.left + b.right) / 2; }, sel);
+    for (const [w, h, wide, why] of [[1366, 630, 220, "the PC"], [1536, 730, 220, "1536 x 864"], [1920, 947, 220, "1920 x 1080"], [1280, 587, 149, "1280 x 720"], [390, 664, 220, "a phone"]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.reload();
+      const l = await page.evaluate(() => { const e = document.getElementById("signin-logo"), c = getComputedStyle(e); return { src: e.getAttribute("src"), alt: e.alt, done: e.complete, nw: e.naturalWidth, nh: e.naturalHeight, back: c.backgroundColor, forced: c.forcedColorAdjust || "none", link: !!e.closest("a,button") }; });
+      assert.equal(l.src, "data:image/png;base64," + own, why + ": the page carries the food bank's own file, byte for byte");
+      assert.deepEqual([l.done, l.nw, l.nh, l.alt, l.back, l.forced, l.link], [true, 350, 134, "Strongsville Emergency Food Bank", "rgb(255, 255, 255)", "none", false], why + ": drawn, named for a screen reader, on white (also in Windows high contrast), nothing to click");
+      const logo = await rect("#signin-logo"), card = await rect(".signin-card"), user = await rect("#si-user"), title = await rect(".signin-card > h1");
+      assert.ok(Math.abs(logo.width - wide) <= 1.5 && Math.abs(logo.width / logo.height - 350 / 134) < 0.03, why + ": " + Math.round(logo.width) + " x " + Math.round(logo.height) + ", in its own proportions");
+      assert.ok(logo.left >= user.left - 0.5 && logo.right <= user.right + 0.5, why + ": inside the card's own edges");
+      assert.ok(Math.abs(await mid("#signin-logo") - (card.left + card.right) / 2) <= 1 && Math.abs(await mid(".signin-card > h1") - (card.left + card.right) / 2) <= 1, why + ": the logo and the name are centred in the card");
+      assert.equal(Math.round(title.top - logo.bottom), 10, why + ": the name is directly under the logo");
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".signin-card > h1")).fontSize), w > 620 ? "32px" : "30px", why + ": the name in its own size");
+      assert.ok(await scrollsDown() <= 0 && await sideways(page) === 0, why + ": nothing to scroll, down or sideways");
+      assert.ok(card.top >= 3.5 && card.bottom <= h - 3.5, why + ": the whole card is in the window (" + Math.round(card.top) + " to " + Math.round(card.bottom) + " of " + h + ")");
+    }
+    await page.setViewportSize(SIZE);
+    await page.reload();
+  });
+  await check("the sign-in screen has no green bar where it has the logo; every other screen has the bar, and the sign-in screen again after “Sign out”; a short window (125% and more) keeps the bar and has no logo", async () => {
+    if (await visible(page, "#s-home")) await page.click("#signout-btn");
+    const bar = () => page.evaluate(() => { const t = document.querySelector(".top"); return getComputedStyle(t).display !== "none" && t.getBoundingClientRect().height > 0; });
+    assert.deepEqual([await bar(), await visible(page, "#signin-logo")], [false, true], "sign-in: the logo, no bar");
+    await volunteerSignIn(page);
+    await page.waitForSelector("#s-home:visible");
+    assert.equal(await bar(), true, "Home: the bar");
+    assert.equal(await text(page, ".top .brand"), "Strongsville Emergency Food Bank Donation Inventory");
+    for (const [btn, screen] of [["#help-btn", "#s-help"], ["#home-btn", "#s-home"], ["#admin-btn", "#s-admin"], ["#home-btn", "#s-home"], ["#start-btn", "#s-donation"], ["#home-btn", "#s-home"]]) {
+      await page.waitForTimeout(900);
+      await page.click(btn);
+      assert.equal(await visible(page, screen), true, screen);
+      assert.equal(await bar(), true, screen + ": the bar");
+    }
+    await page.waitForTimeout(900);
+    await page.click("#signout-btn");
+    assert.deepEqual([await visible(page, "#s-signin"), await bar(), await visible(page, "#signin-logo")], [true, false, true], "signed out: the logo again, no bar");
+    await volunteerSignIn(page);
+    await page.waitForSelector("#s-home:visible");
+    assert.equal(await bar(), true, "signed in again: the bar again");
+    await page.waitForTimeout(900);
+    await page.click("#signout-btn");
+    for (const [w, h, why] of [[1093, 504, "125%"], [911, 420, "150%"], [683, 315, "200%"], [342, 158, "400%"]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.reload();
+      assert.deepEqual([await bar(), await visible(page, "#signin-logo")], [true, false], why + ": the bar names the food bank, and there is no logo");
+      assert.equal(await sideways(page), 0, why);
+    }
+    await page.setViewportSize(SIZE);
+    await page.reload();
+  });
   await check("1366 x 630 and 1280 x 587 (Edge's window on 1366 x 768 and 1280 x 720 screens): the whole card, with both lines of its foot, is in the window without scrolling, and its own spacing is the same in both", async () => {
     if (await visible(page, "#s-home")) await page.click("#signout-btn");
     const inside = [];
@@ -1239,12 +1293,13 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
       assert.ok(card.top >= bar.bottom + 4 - 0.5 && card.bottom <= h - 4 + 0.5, what + ": the card at " + card.top + " to " + card.bottom + " of " + h + ", clear of the bar and of the window's edge");
       assert.ok(forgot.bottom <= version.top && version.bottom <= card.bottom && version.bottom <= h, what + ": both lines of the foot are in the window");
       assert.match(await text(page, "#signin-version"), /^Version \d+\.\d+$/, what);
-      assert.equal(await visible(page, "#signin-sub"), true, what + ": “Sign in to continue” is there");
+      assert.equal(await visible(page, "#signin-logo"), true, what + ": the logo is there");
       for (const sel of ["#si-user", "#si-pw", "#signin-submit"]) assert.equal(await inWindow(page, sel), true, what + ": " + sel);
       // the card's own measures: only the room round it gives way in the shorter window
-      inside.push(JSON.stringify([card.height, (await rect("#si-user")).top - card.top, (await rect("#signin-submit")).top - card.top, (await rect("#signin-foot")).height].map(Math.round)));
+      const logoTall = (await rect("#signin-logo")).height;     // the logo alone is drawn smaller in the shorter window
+      inside.push(JSON.stringify([card.height - logoTall, (await rect("#si-user")).top - card.top - logoTall, (await rect("#signin-submit")).top - card.top - logoTall, (await rect("#signin-foot")).height].map(Math.round)));
     }
-    assert.equal(inside[0], inside[1], "the card is the same inside at both sizes");
+    assert.equal(inside[0], inside[1], "the card is the same inside at both sizes, the logo's own height apart");
     await page.setViewportSize(SIZE);
     await page.reload();
   });
@@ -2342,10 +2397,11 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await visible(p2, "#s-admin"), true);
   });
   await check("printing: the list is two columns of description and price; made when printing starts, gone after", async () => {
-    await p2.evaluate(() => { window.print = () => { window.printed = [document.body.className, document.querySelectorAll("#print-area .prow").length, document.querySelector("#print-area h1").textContent, document.querySelector("#print-area p").textContent]; window.dispatchEvent(new Event("afterprint")); }; });
+    await p2.evaluate(() => { window.print = () => { window.printed = [document.body.className, document.querySelectorAll("#print-area .prow").length, document.querySelector("#print-area h1").textContent, document.querySelector("#print-area p").textContent, (() => { const i = document.querySelectorAll("#print-area img.plogo"); return i.length + "|" + (i[0] ? i[0].src === document.getElementById("signin-logo").src && i[0].naturalWidth === 350 && i[0] === document.getElementById("print-area").firstElementChild : ""); })()]; window.dispatchEvent(new Event("afterprint")); }; });
     await p2.click("#list-print");
-    const [cls, n, h1, sub] = await p2.evaluate(() => window.printed);
+    const [cls, n, h1, sub, plogo] = await p2.evaluate(() => window.printed);
     assert.equal(cls, "print-job");
+    assert.equal(plogo, "1|true", "the printed list begins with the food bank's logo, the same picture as on the sign-in card");
     assert.equal(n, 120);
     assert.equal(h1, "Strongsville Emergency Food Bank: Donation price list");
     assert.match(sub, /^120 items · last changed November 1, 2026 · printed \w+ \d+, \d{4}$/);
@@ -5370,10 +5426,10 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
     await ctx.close();
   });
 }
-await check("the page is closed to the outside: its own rules allow no network, images or forms; nothing was requested; no errors", async () => {
+await check("the page is closed to the outside: its own rules allow no network, no picture but the one the page carries, and no forms; nothing was requested; no errors", async () => {
   const html = readFileSync(file, "utf8");
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)[1];
-  assert.equal(csp, "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
+  assert.equal(csp, "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'");
   assert.ok(!/https?:\/\//.test(html.replace(/<!--[\s\S]*?-->/g, "")), "no web address anywhere in the file");
   assert.deepEqual(problems, []);
 });
