@@ -50,7 +50,7 @@
     <button type="button" id="resume-btn" class="primary huge" hidden><span>Continue the donation in progress</span><span id="resume-info" class="sub"></span></button>
     <button type="button" id="start-btn" class="primary huge">Start Donation</button>
     <p id="home-last" hidden><span id="home-last-text"></span> <button type="button" id="home-last-show" class="link">Show last donation</button></p>
-    <p class="quiet" id="home-list-info"></p>
+    <p class="quiet" id="home-list-info"><span id="home-list-count"></span><span class="sep"> · </span><span id="home-list-date"></span></p>
     <p><button type="button" id="admin-btn" class="link">Price list</button> <button type="button" id="help-btn" class="link">Help</button> <button type="button" id="signout-btn" class="link">Sign out</button></p>
     <p class="quiet" id="home-version"></p>
   </section>
@@ -162,7 +162,7 @@
       <p>Keep a printed copy of this page in the office.</p>
       <h2>Where the price list is kept</h2>
       <p>The price list and every change to it are kept by the web browser on this computer only. They are not on the internet and not in the app file.</p>
-      <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer fails. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the original list, and the Home screen says “the original list” after the price list’s date. To restore the list, sign in, click <b>Price list</b>, and click <b>Load a backup copy</b>.</p>
+      <p>The list can be lost if someone clears the browser’s history or “browsing data”, or if the computer fails. It is also missing if the app is opened in a different browser or under a different Windows sign-in. The app then shows the original list, and “This computer” at the end of this page and in <b>Help</b> says “This is the original list.” To restore the list, sign in, click <b>Price list</b>, and click <b>Load a backup copy</b>.</p>
       <h2>The sign-in</h2>
       <p>Everyone signs in with the same username and password (not printed here). It is the only password in the app: anyone who is signed in can open the price list. Signing in lasts for that window until it is closed or someone clicks <b>Sign out</b>. If the browser offers to save the password, click <b>Never</b>.</p>
       <p>The username and password are part of the app file. They cannot be changed on this computer, and loading a backup copy does not change them. If they are forgotten or need to change, contact the developer.</p>
@@ -214,10 +214,12 @@
         <li>Repeat for every product. The running total stays at the top.</li>
         <li>Click <b>Finish</b> and record the total in the donation log. Click <b>Start Donation</b> for the next donation.</li>
       </ol>
-      <p>To correct a mistake, click <b>Undo</b>, the − or + button, or <b>Remove</b>. The app asks you to confirm a quantity over 25.</p>
+      <p>To correct a mistake, click <b>Undo</b>, the − or + button, or <b>Remove</b>. To remove everything and start over, click <b>Erase all entries</b>. The app asks you to confirm a quantity over 25.</p>
       <p>To correct a finished donation, click <b>← Change this donation</b> on its total screen. From the Home screen, click <b>Show last donation</b> first. Make the correction, click <b>Finish</b>, and correct the total in the donation log. After a product is added to the next donation, the earlier donation can be corrected only in the donation log.</p>
       <p>Closing the window does not lose a donation. Open the app again and click <b>Continue the donation in progress</b>.</p>
       <p>If a product is not on the price list, ask an administrator what to do.</p>
+      <h2>The price list</h2>
+      <p>To see or print every product and its price, click <b>Price list</b> on the Home screen. Administrators change the list there. Their instructions are under <b>Instructions</b> on that screen.</p>
       <h2>Signing in</h2>
       <p>The app asks for the username and password in each new window, again after the browser is closed, and after it is reopened with the browser’s Back arrow. Capitals do not matter in the username; they do in the password. After five incorrect tries in a row, the app asks you to wait 30 seconds. When you leave the computer, click <b>Sign out</b> on the Home screen: every window of the app signs out. A donation in progress is kept. If you forget the username or password, contact the developer.</p>
       <h2>This computer</h2>

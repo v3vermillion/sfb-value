@@ -147,6 +147,11 @@ h1:focus { outline: none; }
 .huge { font-size: 1.8rem; padding: .9rem 2.4rem; }
 #s-home button.huge, #s-home button.big, #s-finish button.huge { display: block; margin: .9rem auto; }
 #resume-btn .sub { display: block; font-size: 1rem; font-weight: 400; }
+/* Home's price-list line: each of its two parts stays whole. Where both do not fit on one line, the date takes the
+   next line and the dot between them goes. */
+#home-list-info > span { display: inline-block; }
+#home-list-info > .sep { white-space: pre; }
+@media (max-width: 620px) { #home-list-info > span { display: block; } #home-list-info > .sep { display: none; } }
 
 label { display: block; font-weight: 600; margin: .5rem 0 .2rem; }
 label.inline { margin: 0; }
