@@ -49,8 +49,22 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
 .signin-card { display: grid; grid-template-columns: minmax(0, 1fr); padding: 1.4rem 2rem 0;
   background: var(--card); border: 1px solid var(--line); border-radius: .8rem;
   box-shadow: 0 1px 2px rgba(22, 33, 27, .06), 0 12px 32px rgba(22, 33, 27, .08); }
-.signin-card > h1 { font-size: 1.6rem; line-height: 1.2; margin: 0; }
-#signin-sub { margin: .15rem 0 0; }
+.signin-card > h1 { font-size: 1.6rem; line-height: 1.2; margin: 0; text-align: center; }
+/* The food bank's logo at the top of the card, on the card's left edge, over the app's name: who, then what. 220 px
+   wide where the window has the room (the PC's does); a shorter window (Edge's 587 px on a 1280 x 720 screen) draws it
+   as tall as the room left once the card's own parts are counted (--rest: the card without the logo, and the room
+   round it), so the card is whole in the window and its own spacing never gives way; a narrow one draws it no wider
+   than the card. Always black on white, also in Windows high contrast. */
+.signin-card { --rest: 26.5rem; }
+#signin-logo { display: block; justify-self: center; width: auto; max-width: 100%; height: clamp(2.3rem, calc(100vh - var(--rest)), 4.2rem);
+  height: clamp(2.3rem, calc(100svh - var(--rest)), 4.2rem); margin: 0 0 .5rem; object-fit: contain; object-position: center top;
+  background: #fff; forced-color-adjust: none; }
+/* The sign-in screen has no green bar: the logo and the card's name say what the bar says, and the bar's room is the
+   logo's. Every other screen has the bar as before (ui.js names the screen on <body>). */
+@media (min-height: 561px) { body[data-screen="signin"] > .top { display: none; } }
+/* A short window (125% and more) has no room for the logo at a size that can be read: there the bar stays, as on the
+   other screens, and names the food bank in words. */
+@media (max-height: 560px) { #signin-logo { display: none; } }
 #signin-form { margin-top: 1.1rem; padding-bottom: 1.4rem; }
 #signin-form label { margin: 0 0 .3rem; }
 .label-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .6rem; margin-top: .8rem; }
@@ -94,11 +108,10 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
 @media (max-height: 600px) {
   body[data-screen="signin"] > main { padding-top: .2rem; padding-bottom: .2rem; }
 }
-/* A short window (a page zoomed to 125% and more, a phone on its side): the card closes up and the line under the
-   name gives way, so that at 125% all of it is still in the window; shorter still, it closes up more, so that at
+/* A short window (a page zoomed to 125% and more, a phone on its side): the card closes up and the logo gives
+   way to the green bar, so that at 125% all of it is still in the window; shorter still, it closes up more, so that at
    150% the button is. */
 @media (max-height: 560px) {
-  #signin-sub { display: none; }
   .signin-card { padding-top: .8rem; }
   #signin-form { margin-top: .7rem; padding-bottom: .7rem; }
   #signin-form label { margin-bottom: .2rem; }
@@ -287,6 +300,7 @@ dialog h2 { margin-bottom: .3rem; }
   body.print-job #print-area { display: block; }
   .bar { position: static; box-shadow: none; }
   #print-area h1 { font-size: 16pt; margin: 0; }
+  #print-area .plogo { float: right; height: 40pt; width: auto; margin: 0 0 4pt 12pt; }
   #print-area h2 { font-size: 13pt; margin: 10pt 0 2pt; }
   #print-area h2 { break-after: avoid; }
   #print-area p { margin: 2pt 0 6pt; }

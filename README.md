@@ -59,7 +59,7 @@ a new version.
     <th>Home</th>
   </tr>
   <tr>
-    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: one white card with the app's name, Sign in to continue, Username, Password and Sign in, and in its foot whom to contact for sign-in assistance and the version"></td>
+    <td><img src="donation/screens/1-sign-in.png" width="420" alt="The sign-in screen: one white card with the food bank's logo over the app's name, Username, Password and Sign in, and in its foot whom to contact for sign-in assistance and the version"></td>
     <td><img src="donation/screens/2-home.png" width="420" alt="Home screen on a new PC: Start Donation, the price list's date and the words the original list, Price list, Help and Sign out"></td>
   </tr>
   <tr>
@@ -88,7 +88,7 @@ a new version.
   </tr>
 </table>
 
-<sub>Version 3.6 on a 1366 × 768 screen in Chrome, with the original price list. Click or tap a screenshot to see it
+<sub>Version 3.7 on a 1366 × 768 screen in Chrome, with the original price list. Click or tap a screenshot to see it
 full size.</sub>
 
 ## Keep the price list safe
@@ -124,7 +124,7 @@ The same app is also at <https://sfb-value.forgetraining.workers.dev>. It needs 
 
 Nothing the app keeps leaves the PC. The password is not in the file or in this repository, which is public: the file
 holds only a salted, repeated SHA-256 of the username and the password together. Once open, the page makes no network
-request: its code has none, and its content security policy (`default-src 'none'`) would block one. Opened from the
+request: its code has none, and its content security policy (`default-src 'none'`) would block one (the only picture, the food bank's logo, is inside the file). Opened from the
 link, the browser fetches the page itself from Cloudflare. The price list and the donations are kept in the browser's
 own storage on that PC. The sign-in keeps others out of the app on a shared PC; it is a lock, not protection against
 someone technical. The repository holds no names of the food bank's staff or volunteers.
@@ -166,7 +166,7 @@ node donation/build.mjs                         # rebuilds the single file; comm
 node donation/build.mjs --check                 # fails when the committed file is not what the sources build
 node donation/build.mjs --check --since origin/main  # also fails when VERSION was not raised (needs the whole git history)
 node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
-node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (253 checks)
+node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (255 checks)
 BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox
 node donation/tests/powercut.mjs                # the browser killed a moment after Add: the product must be there
 BROWSER=firefox node donation/tests/powercut.mjs
