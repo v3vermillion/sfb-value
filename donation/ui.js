@@ -631,14 +631,15 @@
     const going = inProgress();
     $("resume-btn").hidden = !going;
     $("start-btn").className = going ? "secondary big" : "primary huge";
-    if (going) $("resume-info").textContent = items(C.donationCount(don.lines)) + ", " + C.formatMoney(C.donationTotal(don.lines)) + (don.changed ? ", last changed " + when(don.changed) : "")
+    if (going) $("resume-info").textContent = items(C.donationCount(don.lines)) + ", " + C.formatMoney(C.donationTotal(don.lines)) + (don.changed ? ", last updated " + when(don.changed) : "")
       + (don.was ? ". " + finishedAs(don).replace(/\.$/, "") + " and changed afterward." : "");
     const d = lastDone();
     $("home-last").hidden = !(d && d.lines.length);
     if (d && d.lines.length) $("home-last-text").textContent = "Last donation: " + C.formatMoney(C.donationTotal(d.lines)) + (d.finished ? ", finished " + when(d.finished) : "") + ".";
-    // Nothing is saved on this computer: a new one, or one whose browsing data was cleared. The line says so (the
-    // instructions and the README tell an administrator what that means: load the last backup copy).
-    $("home-list-info").textContent = "Price list: " + items(list.items.length) + " · last changed " + longDate(list.changed) + (listStored ? "" : " · the original list");
+    // Two parts, each kept whole: a narrow window puts the date on a line of its own (style.css). Whether this is the
+    // original list (nothing saved on this computer) is said in Help, under "This computer".
+    $("home-list-count").textContent = "Price list: " + items(list.items.length);
+    $("home-list-date").textContent = "last updated " + longDate(list.changed);
     $("home-version").textContent = VERSION ? "Version " + VERSION : "";
   }
   function startFresh() {
@@ -1215,13 +1216,13 @@
     if (!don.lines.length) {
       const fin = finishedAs(don);                               // finished once, opened again and emptied
       const asked = don.started;
-      const end = await ask({ title: "End this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : "Nothing was added to it.", yes: "Yes, end it", no: "No, continue" });
+      const end = await ask({ title: "Complete this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : "No entries have been added.", yes: "Yes, complete", no: "No, continue" });
       if (!don || current !== "donation" || don.started !== asked || don.lines.length) return;   // changed in another window meanwhile: its lines are on the screen
       if (end) {
         don = null; saveDon();
         undo = null; say("");
         show("home");
-        if (fin) { homeNote = "That donation was ended with nothing in it. " + fin + LOG; renderHome(); }
+        if (fin) { homeNote = "That donation was completed with no entries. " + fin + LOG; renderHome(); }
       }
       else focusBox();
       return;
@@ -1302,7 +1303,7 @@
     const job = printJob || { admin: "list", guide: "guide", finish: "donation", donation: "donation" }[current] || "";
     const head = (title, sub) => { area.appendChild(el("img", { class: "plogo", src: $("signin-logo").src, alt: "" })); area.appendChild(el("h1", { text: "Strongsville Emergency Food Bank: " + title })); area.appendChild(el("p", { text: sub })); };
     if (job === "list" && unlocked) {
-      head("Donation price list", items(list.items.length) + " · last changed " + longDate(list.changed) + " · printed " + longDate(today()));
+      head("Donation price list", items(list.items.length) + " · last updated " + longDate(list.changed) + " · printed " + longDate(today()));
       area.appendChild(el("div", { class: "plist" }, C.sortItems(list.items).map((it) => el("div", { class: "prow" }, [el("span", { text: it.name }), el("span", { class: "num", text: C.formatMoney(it.cents) })]))));
     } else if (job === "guide" && unlocked) {
       facts($("guide-computer"));                            // as it is now (another window may have saved a backup copy)
@@ -1345,7 +1346,7 @@
         : failedPart() === "list" ? "not working for the last change to the price list. It will be lost when this window is closed. No donation has failed to save."
         : failedPart() === "undo" ? "not working for the previous list. “Undo” works only until this window is closed."
         : "not working. Nothing is kept when this window is closed."),
-      "Price list: " + items(list.items.length) + ", last changed " + longDate(list.changed) + (listStored ? "." : ". This is the original list. No changes to it are saved on this computer."),
+      "Price list: " + items(list.items.length) + ", last updated " + longDate(list.changed) + (listStored ? "." : ". This is the original list. No changes to it are saved on this computer."),
       "Last backup copy: " + (list.backup ? new Date(list.backup).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) + (list.dirty ? ". The list has changed since then." : ".") : "never."),
       "Opened from: " + (location.protocol === "file:" ? "a file on this computer." : "a web address.") + (VERSION ? " Version " + VERSION + "." : ""),
     ];
@@ -1406,7 +1407,7 @@
       ]));
     }
     if (!found.length) body.appendChild(el("tr", null, [el("td", { colspan: "5", text: list.items.length ? "No item matches." : "The price list is empty." })]));
-    $("admin-info").textContent = items(list.items.length) + " · last changed " + longDate(list.changed) + " · last backup copy: " + (list.backup ? when(list.backup) : "never");
+    $("admin-info").textContent = items(list.items.length) + " · last updated " + longDate(list.changed) + " · last backup copy: " + (list.backup ? when(list.backup) : "never");
     $("admin-backup").hidden = !list.dirty;
     const was = readBefore(), kept = was ? load(KEY.before) || {} : {};
     $("list-undo-row").hidden = !was;
@@ -1567,8 +1568,8 @@
       // the time of day is given when both are known: two copies of one day are otherwise told apart by nothing
       const both = r.listStamp && list.stamp, changed = (stamp, date) => (both ? when(stamp) : longDate(date));
       const text = (older && parts.length ? "This backup copy is older than the current list. Loading it will undo the changes made since.\n" : "")
-        + "Backup copy: " + items(r.items.length) + (r.listDate ? ", last changed " + changed(r.listStamp, r.listDate) : "") + ".\n"
-        + "Current list: " + items(list.items.length) + ", last changed " + changed(list.stamp, list.changed) + ".\n"
+        + "Backup copy: " + items(r.items.length) + (r.listDate ? ", last updated " + changed(r.listStamp, r.listDate) : "") + ".\n"
+        + "Current list: " + items(list.items.length) + ", last updated " + changed(list.stamp, list.changed) + ".\n"
         + (parts.length ? "Differences: " + parts.join("; ") + "." : "The two lists are the same. Loading will change nothing.")
         + (list.dirty && parts.length ? "\nThe current list has changes that are not in a backup copy. A backup copy of it will be saved in the Downloads folder first." : "");
       if (!(await ask({ title: older && parts.length ? "Load this older backup copy?" : "Load this backup copy?", text, yes: "Yes, replace the list", no: "No, keep the list", danger: true }))) return;
@@ -1588,7 +1589,7 @@
       save(KEY.list, list); listStored = true; keptBack(old);
       $("admin-q").value = "";
       renderAdmin();
-      said("Loaded the backup copy: " + items(r.items.length) + ", last changed " + longDate(list.changed) + "." + (safety ? " A backup copy of the previous list is in the Downloads folder." : "") + " If this is the wrong copy, click “Undo” below."
+      said("Loaded the backup copy: " + items(r.items.length) + ", last updated " + longDate(list.changed) + "." + (safety ? " A backup copy of the previous list is in the Downloads folder." : "") + " If this is the wrong copy, click “Undo” below."
         + (notSaved(KEY.list) ? " This browser could not save the loaded list. It is in this window only." : notSaved(KEY.before) ? NO_UNDO : ""), notSaved(KEY.list) || notSaved(KEY.before));
       $("admin-q").focus({ preventScroll: true });           // as after Undo and the original list: the next thing typed looks an item up
     };
@@ -1616,8 +1617,8 @@
     window.scrollTo(0, 0);                                     // the link is under the last row: show the line above and the Undo beside it
     $("admin-q").focus({ preventScroll: true });
   });
-  /** "121 items, last changed today at 3:42 PM" (the time of day when the list has one, otherwise the day). */
-  const listFacts = (l) => items(l.items.length) + ", last changed " + (l.stamp ? when(l.stamp) : longDate(l.changed));
+  /** "121 items, last updated today at 3:42 PM" (the time of day when the list has one, otherwise the day). */
+  const listFacts = (l) => items(l.items.length) + ", last updated " + (l.stamp ? when(l.stamp) : longDate(l.changed));
   $("list-undo").addEventListener("click", async () => {
     if (!unlocked) return;
     reread();
@@ -1779,7 +1780,7 @@
     }
     // A question asked on the donation screen goes with what it was about, answered "No": one about the chosen product
     // ("Is 30 correct?", "Finish without …?", "Leave without …?") when that product is no longer chosen, and any of them
-    // ("Erase all entries?", "End this donation?") when this window is no longer on the donation. The screen says why.
+    // ("Erase all entries?", "Complete this donation?") when this window is no longer on the donation. The screen says why.
     if ($("ask").open && from === "donation" && (current !== "donation" || ((adding || pending) && !picked))) {
       answer(false);
       // The question had the keyboard: it goes where the screen puts it. Twice: with the other window in front, Firefox

@@ -241,7 +241,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await page.keyboard.press("Enter");
     assert.equal(await visible(page, "#s-home"), true);
     assert.equal(await visible(page, "#s-signin"), false);
-    assert.match(await text(page, "#home-list-info"), /^Price list: \d+ items · last changed November 1, 2026 · the original list$/, "nothing is saved on this computer yet, and Home says so quietly");
+    assert.match(await text(page, "#home-list-info"), /^Price list: \d+ items · last updated November 1, 2026$/, "the line gives the list's size and date and nothing more (Help says whether it is the original list)");
     assert.equal(await page.locator("#s-home .notice:visible").count(), 0, "no notice about setup or a password");
     const rec = await signedRecord(page);
     assert.ok(rec && typeof rec.t === "number" && Math.abs(rec.t - (await page.evaluate(() => Date.now()))) < 5000 && rec.g === 0, JSON.stringify(rec));
@@ -420,7 +420,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.equal(await visible(page, "#s-admin"), true, "one click: the price list");
     assert.equal(await focusId(page), "admin-q");
     assert.deepEqual(await page.locator("#s-admin .row.wrap button").allInnerTexts(), ["Add an item", "Print the list", "Save a backup copy", "Load a backup copy", "Instructions"]);
-    assert.match(await text(page, "#admin-info"), /^\d+ items · last changed November 1, 2026 · last backup copy: never$/);
+    assert.match(await text(page, "#admin-info"), /^\d+ items · last updated November 1, 2026 · last backup copy: never$/);
     assert.ok(!/password/i.test(await text(page, "#s-admin")), "no word of a password");
     await page.click("#guide-btn");
     const guide = await text(page, "#guide-text");
@@ -484,7 +484,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     assert.match(d.name, /^SEFB-price-list-backup-\d{4}-\d\d-\d\d-\d{4}\.json$/);
     assert.equal(await visible(page, "#s-home"), true);
     assert.match(await text(page, "#home-note"), /^Saved a backup copy in the Downloads folder\./);
-    assert.match(await text(page, "#home-list-info"), /^Price list: \d+ items · last changed [A-Z][a-z]+ \d+, \d{4}$/, "a list is saved on this computer now: no longer “the original list”");
+    assert.match(await text(page, "#home-list-info"), /^Price list: \d+ items · last updated [A-Z][a-z]+ \d+, \d{4}$/, "the line is the same once a list is saved on this computer");
     await page.click("#admin-btn");
     assert.equal(await visible(page, "#s-admin"), true, "open again, no password");
     await page.click("#home-btn");
@@ -546,7 +546,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     };
     await loadBackup(page, { name: "SEFB-price-list-backup-2026-12-01-1000.json", buffer: Buffer.from(JSON.stringify(copy)) });
     await yes(page);
-    assert.match(await text(page, "#admin-status"), /^Loaded the backup copy: 2 items, last changed December 1, 2026\./);
+    assert.match(await text(page, "#admin-status"), /^Loaded the backup copy: 2 items, last updated December 1, 2026\./);
     assert.equal(await page.evaluate(() => JSON.stringify(window.SFBCore.SIGN_IN)), before, "the sign-in is the file's, as it was");
     const kept = await page.evaluate(() => JSON.stringify(Object.assign({}, localStorage)));
     assert.ok(!kept.includes(forged.hash) && !kept.includes("sfbdi.signin.v1") && !kept.includes("sfbdi.auth.v1"), "nothing of the copy's sign-in data is kept");
@@ -565,14 +565,14 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await typeSignIn(page, TEST_USER, TEST_PW);
     assert.equal(await visible(page, "#s-home"), true);
   });
-  await check("after the browser's data is cleared: sign in, “Price list”, “Load a backup copy” restores the list; until then Home says “the original list”", async () => {
+  await check("after the browser's data is cleared: sign in, “Price list”, “Load a backup copy” restores the list; until then Help says “This is the original list”", async () => {
     await page.click("#admin-btn");
     assert.match(await text(page, "#admin-info"), /^2 items/);
     const d = await download(page, () => page.click("#list-backup"));
     await wipe(page);
     await page.reload();
     if (await visible(page, "#s-signin")) await volunteerSignIn(page);
-    assert.match(await text(page, "#home-list-info"), new RegExp("^Price list: " + LIST.length + " items · last changed November 1, 2026 · the original list$"));
+    assert.match(await text(page, "#home-list-info"), new RegExp("^Price list: " + LIST.length + " items · last updated November 1, 2026$"));
     assert.equal(await page.locator("#s-home .notice:visible").count(), 0, "no notice, and nothing about a password");
     await page.click("#help-btn");
     assert.match(await text(page, "#help-computer"), /This is the original list\. No changes to it are saved on this computer\./);
@@ -584,7 +584,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     await yes(page);
     assert.match(await text(page, "#admin-status"), /^Loaded the backup copy: 2 items/);
     await page.click("#home-btn");
-    assert.equal(await text(page, "#home-list-info"), "Price list: 2 items · last changed December 1, 2026");
+    assert.equal(await text(page, "#home-list-info"), "Price list: 2 items · last updated December 1, 2026");
   });
   await ctx.close();
 }
@@ -860,6 +860,29 @@ await check("a window the browser brings back from its back/forward cache asks f
   await volunteerSignIn(page);
   assert.equal(await visible(page, "#s-home"), true);
   await ctx.close();
+});
+await check("Home's price-list line: one line with a dot between its two parts on a PC screen; in a narrow window the date takes a line of its own, without the dot", async () => {
+  for (const [w, h, rows] of [[1366, 630, 1], [1280, 587, 1], [640, 500, 1], [390, 664, 2]]) {
+    const { ctx, page } = await fresh({ viewport: { width: w, height: h } });
+    assert.equal(await visible(page, "#s-home"), true);
+    const m = await page.evaluate(() => {
+      const box = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return { top: Math.round(b.top), mid: Math.round(b.left + b.width / 2), h: Math.round(b.height) }; };
+      return { count: box("home-list-count"), date: box("home-list-date"), line: box("home-list-info"), sep: getComputedStyle(document.querySelector("#home-list-info .sep")).display, size: getComputedStyle(document.getElementById("home-list-info")).fontSize, centre: box("start-btn").mid };          // the button above it is the screen's centre (the window keeps room for a scroll bar)
+    });
+    const at = w + " x " + h + ": " + JSON.stringify(m);
+    assert.equal(await text(page, "#home-list-info"), rows === 1 ? "Price list: 120 items · last updated November 1, 2026" : "Price list: 120 items\nlast updated November 1, 2026", at);
+    assert.equal(m.size, "20px", at);
+    assert.equal(m.count.h, m.date.h, "each part is one line: " + at);
+    if (rows === 1) { assert.equal(m.count.top, m.date.top, at); assert.notEqual(m.sep, "none", at); }
+    else {
+      assert.equal(m.date.top, m.count.top + m.count.h, "the date is the next line: " + at);
+      assert.equal(m.sep, "none", "no dot left at the end of a line: " + at);
+      assert.ok(Math.abs(m.count.mid - m.centre) <= 1 && Math.abs(m.date.mid - m.centre) <= 1, "both lines are centred: " + at);
+    }
+    assert.ok(Math.abs(m.line.mid - m.centre) <= 1, "the line is centred: " + at);
+    assert.equal(await sideways(page), 0, at);
+    await ctx.close();
+  }
 });
 for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"], [1536, 730, "1536 x 864 (a laptop at 125%)"], [1920, 947, "1920 x 1080"]]) {
   await check("a PC screen, " + what + ": the sign-in, Home and the Price list's buttons fit without scrolling", async () => {
@@ -1423,10 +1446,10 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
 // =====================================================================================================================
 {
   const { ctx, page } = await fresh();
-  await check("opens from a file: no error, no network, 120 items, a version, and no notice (the line says it is the original list)", async () => {
+  await check("opens from a file: no error, no network, 120 items, a version, and no notice (the line gives the list's size and date)", async () => {
     assert.equal(await page.locator("#no-start").count(), 0);
     assert.equal(await visible(page, "#warning"), false);
-    assert.match(await text(page, "#home-list-info"), /^Price list: 120 items · last changed November 1, 2026 · the original list$/);
+    assert.match(await text(page, "#home-list-info"), /^Price list: 120 items · last updated November 1, 2026$/);
     assert.match(await text(page, "#home-version"), /^Version \d+\.\d+$/);
     assert.equal(await page.locator("#s-home .notice:visible").count(), 0);
     assert.equal(await focusId(page), "", "nothing has the focus: a stray Enter does nothing");
@@ -1568,7 +1591,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
   await check("a donation under way survives closing the window", async () => {
     await page.reload();
     assert.equal(await visible(page, "#resume-btn"), true);
-    assert.match(await text(page, "#resume-info"), /^1 item, \$1\.48, last changed today at /);
+    assert.match(await text(page, "#resume-info"), /^1 item, \$1\.48, last updated today at /);
     assert.match(await text(page, "#home-last-text"), /^Last donation: /);
     await shot(page, "05-home-in-progress");
     await page.click("#start-btn");                            // starting over is asked about, and No keeps it
@@ -1984,7 +2007,10 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
   });
   await check("an empty donation: Finish asks, and erasing what was entered asks", async () => {
     await page.click("#finish-btn");
-    assert.equal(await text(page, "#ask-title"), "End this donation?");
+    assert.equal(await text(page, "#ask-title"), "Complete this donation?");
+    assert.equal(await text(page, "#ask-text"), "No entries have been added.");
+    assert.equal(await text(page, "#ask-yes"), "Yes, complete");
+    assert.equal(await text(page, "#ask-no"), "No, continue");
     await no(page);
     await add(page, "jam", 2);
     await page.click("#cancel-btn");
@@ -2144,10 +2170,10 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await stored(page, "sfbdi.list.v1"), null, "the original list is in the file: nothing is saved until it is changed or a backup copy is saved");
     assert.equal(await stored(page, "sfbdi.auth.v1"), null);
   });
-  await check("the list: description, price, store, other names; no Type or Group; when it was last changed and backed up", async () => {
+  await check("the list: description, price, store, other names; no Type or Group; when it was last updated and backed up", async () => {
     assert.deepEqual(await page.locator("#admin-table thead th").allInnerTexts(), ["Description", "Price", "Store", "Other names", "Actions"]);
     assert.equal(await page.locator("#admin-table tbody tr").count(), 120);
-    assert.match(await text(page, "#admin-info"), /^120 items · last changed November 1, 2026 · last backup copy: never$/);
+    assert.match(await text(page, "#admin-info"), /^120 items · last updated November 1, 2026 · last backup copy: never$/);
     assert.equal(await visible(page, "#admin-backup"), false);
     await shot(page, "09-price-list");
   });
@@ -2266,7 +2292,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(JSON.parse(readFileSync(d.path, "utf8")).items.find((x) => x.name === "Yak Milk 1 qt").cents, 500);
     assert.equal(await visible(page, "#s-home"), true);
     assert.match(await text(page, "#home-note"), /^Saved a backup copy in the Downloads folder\./);
-    assert.doesNotMatch(await text(page, "#home-list-info"), /original list/, "this computer has a list of its own now");
+    assert.ok(await stored(page, "sfbdi.list.v1"), "this computer has a list of its own now");
   });
   await check("an item's own 'also found by' words work in the lookup", async () => {
     await page.click("#start-btn");
@@ -2290,9 +2316,9 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await text(p2, "#admin-status"), "That backup copy is damaged and cannot be read. Choose another backup copy.");
     await loadBackup(p2, backup);
     assert.equal(await text(p2, "#ask-title"), "Load this backup copy?");
-    assert.match(await text(p2, "#ask-text"), /^Backup copy: 121 items, last changed \w+ \d+, \d{4}\.\nCurrent list: 120 items, last changed November 1, 2026\.\nDifferences: 1 item only in the backup copy\.$/);
+    assert.match(await text(p2, "#ask-text"), /^Backup copy: 121 items, last updated \w+ \d+, \d{4}\.\nCurrent list: 120 items, last updated November 1, 2026\.\nDifferences: 1 item only in the backup copy\.$/);
     await yes(p2);
-    assert.match(await text(p2, "#admin-status"), /^Loaded the backup copy: 121 items, last changed \w+ \d+, \d{4}\. If this is the wrong copy, click “Undo” below\.$/);
+    assert.match(await text(p2, "#admin-status"), /^Loaded the backup copy: 121 items, last updated \w+ \d+, \d{4}\. If this is the wrong copy, click “Undo” below\.$/);
     const l = await stored(p2, "sfbdi.list.v1");
     assert.equal(l.items.find((x) => x.name === "Yak Milk 1 qt").id, 122, "items keep their numbers");
     assert.equal(l.nextId, 123);
@@ -2316,8 +2342,8 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await visible(p2, "#list-undo"), false, "the Undo of a replaced list ends at the next edit");
     await loadBackup(p2, backup);
     assert.equal(await text(p2, "#ask-title"), "Load this older backup copy?");
-    assert.match(await text(p2, "#ask-text"), /^This backup copy is older than the current list\. Loading it will undo the changes made since\.\nBackup copy: 121 items, last changed today at \d+:\d\d [AP]M\.\nCurrent list: 120 items, last changed today at \d+:\d\d [AP]M\.\n/, "the time of day tells two copies of one day apart");
-    assert.match(await text(p2, "#ask-text"), /\nCurrent list: 120 items, last changed today at \d+:\d\d [AP]M\.\nDifferences: 1 item with a different price; 1 item only in the backup copy\.\nThe current list has changes that are not in a backup copy\. A backup copy of it will be saved in the Downloads folder first\.$/);
+    assert.match(await text(p2, "#ask-text"), /^This backup copy is older than the current list\. Loading it will undo the changes made since\.\nBackup copy: 121 items, last updated today at \d+:\d\d [AP]M\.\nCurrent list: 120 items, last updated today at \d+:\d\d [AP]M\.\n/, "the time of day tells two copies of one day apart");
+    assert.match(await text(p2, "#ask-text"), /\nCurrent list: 120 items, last updated today at \d+:\d\d [AP]M\.\nDifferences: 1 item with a different price; 1 item only in the backup copy\.\nThe current list has changes that are not in a backup copy\. A backup copy of it will be saved in the Downloads folder first\.$/);
     assert.equal(await focusId(p2), "ask-no");
     await shot(p2, "10-load-older-backup");
     await p2.keyboard.press("Enter");                          // No is the default
@@ -2329,7 +2355,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     const kept = JSON.parse(readFileSync(safety.path, "utf8"));
     assert.equal(kept.items.length, 120);
     assert.equal(kept.items.find((x) => x.name === "Bread").cents, 199, "the copy holds the list as it was, Bread at $1.99");
-    assert.match(await text(p2, "#admin-status"), /^Loaded the backup copy: 121 items, last changed .*\. A backup copy of the previous list is in the Downloads folder\. If this is the wrong copy, click “Undo” below\.$/);
+    assert.match(await text(p2, "#admin-status"), /^Loaded the backup copy: 121 items, last updated .*\. A backup copy of the previous list is in the Downloads folder\. If this is the wrong copy, click “Undo” below\.$/);
     assert.equal((await stored(p2, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, cents("Bread"));
     assert.equal(await text(p2, "#list-undo"), "Undo");
     assert.equal(await p2.getAttribute("#list-undo", "aria-label"), "Undo: reinstate the previous list");
@@ -2338,7 +2364,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await openList(p2);
     await p2.click("#list-undo");                               // it replaces every price, so it asks first and says how the lists differ
     assert.equal(await text(p2, "#ask-title"), "Reinstate previous list?");
-    assert.match(await text(p2, "#ask-text"), /^A backup copy was loaded today at \d+:\d\d [AP]M\.\nCurrent list: 121 items, last changed today at \d+:\d\d [AP]M\.\nPrevious list: 120 items, last changed today at \d+:\d\d [AP]M\.\nDifferences: 1 item with a different price; 1 item only on the current list \(it will be removed\)\.\nTo restore the current list afterward, load that backup copy again\.$/);
+    assert.match(await text(p2, "#ask-text"), /^A backup copy was loaded today at \d+:\d\d [AP]M\.\nCurrent list: 121 items, last updated today at \d+:\d\d [AP]M\.\nPrevious list: 120 items, last updated today at \d+:\d\d [AP]M\.\nDifferences: 1 item with a different price; 1 item only on the current list \(it will be removed\)\.\nTo restore the current list afterward, load that backup copy again\.$/);
     assert.equal(await focusId(p2), "ask-no");
     await p2.keyboard.press("Enter");                          // No is the default
     assert.equal((await stored(p2, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, cents("Bread"), "No changes nothing");
@@ -2349,7 +2375,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(l.items.find((x) => x.name === "Bread").cents, 199);
     assert.equal(l.items.length, 120);
     assert.equal(l.dirty, false, "the list that came back is the one in the backup copy saved before the load");
-    assert.match(await text(p2, "#admin-status"), /^Previous list reinstated: 120 items, last changed today at \d+:\d\d [AP]M\. To restore the other list, load that backup copy again\.$/);
+    assert.match(await text(p2, "#admin-status"), /^Previous list reinstated: 120 items, last updated today at \d+:\d\d [AP]M\. To restore the other list, load that backup copy again\.$/);
     assert.equal(await visible(p2, "#list-undo"), false);
     await download(p2, async () => { await p2.click("#list-reset"); await yes(p2); });
     assert.equal((await stored(p2, "sfbdi.list.v1")).items.find((x) => x.name === "Bread").cents, cents("Bread"));
@@ -2388,7 +2414,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.doesNotMatch(await text(p2, "#guide-text"), /forgotten password|locks the price list|not next to the donation computer/);
     const f = await text(p2, "#guide-computer");
     assert.match(f, /Saving on this computer: working\./);
-    assert.match(f, /Price list: 120 items, last changed November 1, 2026\./);
+    assert.match(f, /Price list: 120 items, last updated November 1, 2026\./);
     assert.doesNotMatch(f, /password/i);
     assert.match(await text(p2, "#guide-text"), /If the app says “This browser is not saving anything”/);
     assert.match(await text(p2, "#guide-text"), /ask the person responsible for this computer to free up disk space, or the browser’s own storage if the disk is not full\./);
@@ -2404,7 +2430,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(plogo, "1|true", "the printed list begins with the food bank's logo, the same picture as on the sign-in card");
     assert.equal(n, 120);
     assert.equal(h1, "Strongsville Emergency Food Bank: Donation price list");
-    assert.match(sub, /^120 items · last changed November 1, 2026 · printed \w+ \d+, \d{4}$/);
+    assert.match(sub, /^120 items · last updated November 1, 2026 · printed \w+ \d+, \d{4}$/);
     assert.equal(await p2.locator("#print-area *").count(), 0, "nothing is left behind");
     await p2.evaluate(() => window.dispatchEvent(new Event("beforeprint")));           // Ctrl+P on this screen prints the same
     assert.equal(await p2.locator("#print-area .prow").count(), 120);
@@ -2453,13 +2479,16 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await visible(p2, "#s-admin"), true, "the price list stays open: there is no password to have lost");
     assert.equal(await text(p2, "#admin-status"), "The saved price list is no longer available because the browser’s data was cleared. The original list is shown. To restore the list, click “Load a backup copy”.");
     assert.equal(await p2.getAttribute("#admin-status", "class"), "error");
-    assert.match(await text(p2, "#admin-info"), /^120 items · last changed November 1, 2026 · last backup copy: never$/);
+    assert.match(await text(p2, "#admin-info"), /^120 items · last updated November 1, 2026 · last backup copy: never$/);
     assert.equal(await p2.inputValue("#e-name"), "Typed meanwhile", "what was being typed is still in its box");
     assert.equal(await stored(p2, "sfbdi.list.v1"), null, "nothing was written over the emptied storage");
     await p2.click("#edit-cancel");
     if (await p2.locator("#ask[open]").count()) await p2.click("#ask-yes");
     await p2.click("#home-btn");
-    assert.match(await text(p2, "#home-list-info"), / · the original list$/);
+    assert.equal(await text(p2, "#home-list-info"), "Price list: 120 items · last updated November 1, 2026");
+    await p2.click("#help-btn");
+    assert.match(await text(p2, "#help-computer"), /This is the original list\. No changes to it are saved on this computer\./, "Help says which list this is");
+    await p2.click("#help-back");
   });
   await ctx2.close();
 }
@@ -2538,10 +2567,10 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
   });
   await check("the browser's data cleared: the first screen says the list is the starting one, and the price list opens for the backup copy to be loaded", async () => {
     await a.click("#home-btn");
-    assert.doesNotMatch(await text(a, "#home-list-info"), /original list/);
+    assert.ok(await stored(a, "sfbdi.list.v1"), "this computer has a list of its own");
     await wipe(a);
     await a.reload();
-    assert.equal(await text(a, "#home-list-info"), "Price list: 120 items · last changed November 1, 2026 · the original list");
+    assert.equal(await text(a, "#home-list-info"), "Price list: 120 items · last updated November 1, 2026");
     assert.equal(await a.locator("#s-home .notice:visible").count(), 0, "no notice about setup or a password");
     await a.click("#admin-btn");
     assert.equal(await visible(a, "#s-admin"), true, "nothing to choose first");
@@ -2571,7 +2600,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     }, LIST);
     await a.reload();
     assert.equal(await visible(a, "#warning"), false);
-    assert.match(await text(a, "#home-list-info"), /^Price list: 120 items · last changed December 1, 2026$/);
+    assert.match(await text(a, "#home-list-info"), /^Price list: 120 items · last updated December 1, 2026$/);
     assert.match(await text(a, "#resume-info"), /^2 items, \$19\.98/);
     assert.equal(await a.evaluate(() => localStorage.getItem("sfbdi.auth.v1")), null, "its password record is removed: nothing reads it");
     await a.click("#resume-btn");
@@ -2583,6 +2612,8 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
   await check("Help: the steps, and whether this computer is keeping what is saved", async () => {
     await a.click("#help-btn");
     assert.match(await text(a, "#s-help"), /Click Start Donation\./);
+    assert.match(await text(a, "#s-help"), /To remove everything and start over, click Erase all entries\./);
+    assert.match(await text(a, "#s-help"), /To see or print every product and its price, click Price list on the Home screen\. Administrators change the list there\. Their instructions are under Instructions on that screen\./);
     assert.match(await text(a, "#help-computer"), /Saving on this computer: working\./);
     assert.match(await text(a, "#help-computer"), /Last backup copy: never\./);
     assert.doesNotMatch(await text(a, "#s-help"), /reset-password/i, "no word of the earlier versions' forgotten-password steps");
@@ -2656,7 +2687,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
   const { ctx, page } = await fresh();
   await check("Help on a new computer says the price list is the starting one, without saying nothing is saved", async () => {
     await page.click("#help-btn");
-    assert.match(await text(page, "#help-computer"), /Price list: 120 items, last changed November 1, 2026\. This is the original list\. No changes to it are saved on this computer\./);
+    assert.match(await text(page, "#help-computer"), /Price list: 120 items, last updated November 1, 2026\. This is the original list\. No changes to it are saved on this computer\./);
     await page.click("#help-back2");
   });
   await check("a finished donation opened again and changed says which total the new one replaces", async () => {
@@ -2887,7 +2918,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.click("#home-btn");
     assert.equal(await visible(page, "#resume-btn"), true);
     const now = first + cents("Corn - 15 oz can");
-    assert.match(await text(page, "#resume-info"), new RegExp("^4 items, \\" + money(now) + ", last changed today at \\d+:\\d\\d [AP]M\\. It was finished today at \\d+:\\d\\d [AP]M with a total of \\" + money(first) + " and changed afterward\\.$"));
+    assert.match(await text(page, "#resume-info"), new RegExp("^4 items, \\" + money(now) + ", last updated today at \\d+:\\d\\d [AP]M\\. It was finished today at \\d+:\\d\\d [AP]M with a total of \\" + money(first) + " and changed afterward\\.$"));
     assert.equal(await visible(page, "#home-last"), false, "no other donation is called the last one meanwhile");
     await page.click("#start-btn");
     assert.equal(await text(page, "#ask-title"), "Start a new donation?");
@@ -2906,14 +2937,14 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     while ((await lines(page)).length) await page.click("#lines li:first-child [data-act=remove]");
     await page.click("#home-btn");                             // emptied, but its first total may be in the log: it is not dropped silently
     assert.equal(await visible(page, "#resume-btn"), true);
-    assert.match(await text(page, "#resume-info"), /^0 items, \$0\.00, last changed today at .* and changed afterward\.$/);
+    assert.match(await text(page, "#resume-info"), /^0 items, \$0\.00, last updated today at .* and changed afterward\.$/);
     await page.click("#resume-btn");
     await page.click("#finish-btn");
-    assert.equal(await text(page, "#ask-title"), "End this donation?");
+    assert.equal(await text(page, "#ask-title"), "Complete this donation?");
     assert.match(await text(page, "#ask-text"), new RegExp("^Everything in it was removed\\. " + FIN + "$"));
     await yes(page);
     assert.equal(await visible(page, "#s-home"), true);
-    assert.match(await text(page, "#home-note"), new RegExp("^That donation was ended with nothing in it\\. " + FIN + "$"));
+    assert.match(await text(page, "#home-note"), new RegExp("^That donation was completed with no entries\\. " + FIN + "$"));
     assert.equal(await stored(page, KEYD), null);
     assert.equal(await visible(page, "#resume-btn"), false);
     // the same from "Erase all entries"
@@ -3911,8 +3942,8 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await yes(a);
     assert.deepEqual(await lines(a), []);
     await count(b, 0);
-    await a.click("#finish-btn");                               // “End this donation?”, and the other window adds a product meanwhile
-    assert.equal(await text(a, "#ask-title"), "End this donation?");
+    await a.click("#finish-btn");                               // “Complete this donation?”, and the other window adds a product meanwhile
+    assert.equal(await text(a, "#ask-title"), "Complete this donation?");
     await add(b, "corn", 3);
     await count(a, 1);
     await yes(a);
@@ -4130,7 +4161,7 @@ await check("100%: under a note of two corrections the first two products are wh
     };
     await closes(async () => { await choose(a, "tuna"); await a.click("#finish-btn"); }, "Finish without “Tuna 5 oz can”?");
     await closes(async () => { await choose(a, "tuna"); await a.click("#home-btn"); }, "Leave without “Tuna 5 oz can”?");
-    await closes(async () => { await a.click("#finish-btn"); }, "End this donation?");
+    await closes(async () => { await a.click("#finish-btn"); }, "Complete this donation?");
     // the donation the question is about is finished in the other window: the total says what was not added, and the keyboard is on it
     await add(a, "corn", 1);
     await backSays(b, "← Back to the donation in progress");
