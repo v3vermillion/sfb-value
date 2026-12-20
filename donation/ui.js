@@ -13,6 +13,34 @@
   const RETIRED = ["sfbdi.auth.v1", "sfbdi.signin.v1", "sfbdi.locked"];
   const VERSION = document.body.getAttribute("data-version") || "";
   $("no-start").remove();              // the page's own "could not start" line: the script is running
+  /**
+   * The width of this browser's scrollbar, for style.css (--sbw): the page keeps that room free on its right while it
+   * has no scrollbar, so nothing shifts sideways when one comes, and the green bar is drawn across it. 0 where
+   * scrollbars lie over the page (a phone). Measured again when the window changes: zooming changes it.
+   */
+  function measureScrollbar() {
+    const box = document.createElement("div"), inner = document.createElement("div");
+    box.style.cssText = "position:absolute;top:-200px;left:0;width:100px;height:50px;overflow-y:scroll;visibility:hidden";
+    box.appendChild(inner);
+    document.body.appendChild(box);
+    const w = Math.max(0, box.getBoundingClientRect().width - inner.getBoundingClientRect().width);
+    box.remove();
+    document.documentElement.style.setProperty("--sbw", w + "px");
+  }
+  measureScrollbar();
+  window.addEventListener("resize", measureScrollbar);
+  /**
+   * A question's window ("ask", "edit") whose content goes on under its buttons, in a window too short for all of it:
+   * marked, and drawn so (style.css: a line and a soft shadow over the buttons, and “More below” beside them). Looked at again when it
+   * opens, is scrolled, or changes size.
+   */
+  function markMore(d) { d.classList.toggle("more", d.open && d.scrollHeight - d.scrollTop - d.clientHeight > 2); }
+  for (const id of ["ask", "edit"]) {
+    const d = $(id), again = () => markMore(d);
+    d.addEventListener("scroll", again);
+    window.addEventListener("resize", again);
+    if (window.ResizeObserver) { const seen = new ResizeObserver(again); seen.observe(d); if (d.firstElementChild) seen.observe(d.firstElementChild); }
+  }
 
   function el(tag, props, kids) {
     const n = document.createElement(tag);
@@ -462,6 +490,7 @@
       askDone = resolve;
       $("ask").showModal();
       $("ask").scrollTop = 0;            // at its heading, never where an earlier question was rolled to (a zoomed page)
+      markMore($("ask"));
       $(opts.focus === "yes" ? "ask-yes" : "ask-no").focus({ preventScroll: window.innerHeight <= 180 });   // there (style.css) the question is read first
     });
   }
@@ -1448,6 +1477,7 @@
     $("e-name-error").textContent = ""; $("e-price-error").textContent = "";
     $("edit").showModal();
     $("edit").scrollTop = 0;
+    markMore($("edit"));               // once it is at its heading (it opens where it was rolled to last time)
     $("e-name").focus();
     // at its heading: Firefox rolls the form to the box a moment later (not once the keyboard has moved on to another box)
     requestAnimationFrame(() => { if (document.activeElement === $("e-name")) $("edit").scrollTop = 0; });

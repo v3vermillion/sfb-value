@@ -166,7 +166,7 @@ node donation/build.mjs                         # rebuilds the single file; comm
 node donation/build.mjs --check                 # fails when the committed file is not what the sources build
 node donation/build.mjs --check --since origin/main  # also fails when VERSION was not raised (needs the whole git history)
 node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
-node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (257 checks)
+node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (262 checks)
 BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox
 node donation/tests/powercut.mjs                # the browser killed a moment after Add: the product must be there
 BROWSER=firefox node donation/tests/powercut.mjs

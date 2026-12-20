@@ -4,8 +4,19 @@
 }
 * { box-sizing: border-box; }
 /* Nothing on a screen is smaller than this: 1rem is the smallest text size used anywhere below. */
-/* The page keeps its width whether or not it has a scrollbar: nothing shifts sideways when one comes or goes. */
-html { font-size: 20px; scrollbar-gutter: stable; }
+/* The page keeps its width whether or not it has a scrollbar: nothing shifts sideways when one comes or goes. While it
+   has none, the page keeps the scrollbar's room free on its right (--sbw: this browser's scrollbar, measured by ui.js;
+   100vw - 100% is the width of the scrollbar that is there, 0 without one). The browser's own "scrollbar-gutter: stable"
+   did the same but left that strip to the page's background, so the green bar stopped short of the window's edge: the
+   bar and the warning band are drawn across the strip (a shadow of their own colour: it makes nothing to scroll to).
+   A question's window is centred in the same width. */
+html { font-size: 20px; --sbw: 0px; }
+body { padding-right: calc(var(--sbw) - (100vw - 100%)); }
+.top { box-shadow: calc(var(--sbw) + 1px) 0 0 var(--green-dark); }
+.warning { box-shadow: calc(var(--sbw) + 1px) -2px 0 var(--amber), calc(var(--sbw) + 1px) 0 0 var(--amber-line);   /* the band, and under it its 2 px line */
+  clip-path: inset(0 calc(-1px - var(--sbw)) 0 0); }
+dialog { right: calc(var(--sbw) - (100vw - 100%)); }
+@media print { body { padding-right: 0; } .top, .warning { box-shadow: none; } }
 body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.35; overflow-wrap: break-word; }
 h1 { font-size: 1.9rem; margin: 0 0 .4rem; }
 h2 { font-size: 1.35rem; margin: 0 0 .5rem; }
@@ -61,10 +72,20 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
   background: #fff; forced-color-adjust: none; }
 /* The sign-in screen has no green bar: the logo and the card's name say what the bar says, and the bar's room is the
    logo's. Every other screen has the bar as before (ui.js names the screen on <body>). */
-@media (min-height: 561px) { body[data-screen="signin"] > .top { display: none; } }
-/* A short window (125% and more) has no room for the logo at a size that can be read: there the bar stays, as on the
-   other screens, and names the food bank in words. */
-@media (max-height: 560px) { #signin-logo { display: none; } }
+@media (min-height: 561px), (min-height: 486px) and (min-width: 700px) { body[data-screen="signin"] > .top { display: none; } }
+/* A window too short for the logo over the name (a 1280 x 720 screen, a 1366 x 768 one at 125%) has them side by
+   side, the logo first, the pair in the middle of the card: the logo keeps a size that can be read (76 px tall, 198
+   wide; over the name it had shrunk to 149 px, and at 125% there was none), and the card is whole in the window. It
+   is drawn as tall as the room left (--rest: the card without that row, and the room round it). */
+@media (min-width: 700px) and (min-height: 486px) and (max-height: 613.9px) {
+  .signin-card { grid-template-columns: minmax(0, 1fr) auto minmax(0, auto) minmax(0, 1fr); align-items: center; --rest: 21.4rem; }
+  .signin-card > #signin-logo { grid-column: 2; margin: 0 .8rem 0 0; height: clamp(2.85rem, calc(100vh - var(--rest)), 3.8rem); height: clamp(2.85rem, calc(100svh - var(--rest)), 3.8rem); }
+  .signin-card > h1 { grid-column: 3; text-align: left; }
+  .signin-card > #signin-form, .signin-card > #signin-foot { grid-column: 1 / -1; }
+}
+/* A window shorter still (150% and more), or a short and narrow one, has no room for the logo at a size that can be
+   read: there the bar stays, as on the other screens, and names the food bank in words. */
+@media (max-height: 485.9px), (max-height: 560px) and (max-width: 699.9px) { #signin-logo { display: none; } }
 #signin-form { margin-top: 1.1rem; padding-bottom: 1.4rem; }
 #signin-form label { margin: 0 0 .3rem; }
 .label-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .6rem; margin-top: .8rem; }
@@ -102,15 +123,16 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
   .signin-card { padding: 0; border: 0; background: none; box-shadow: none; }
   #signin-foot { margin: 0; padding: .5rem 0; background: none; border-radius: 0; }
 }
-/* A window up to 600 px tall (Edge leaves 587 px on a 1280 x 720 screen): the room above and below the card gives
+/* A window under 630 px tall (Edge leaves 587 px on a 1280 x 720 screen): the room above and below the card gives
    way (4 px of it stay), never the card's own spacing, so the whole card with both lines of its foot and the room
-   for a reason of two lines is in the window. */
-@media (max-height: 600px) {
+   for a reason of two lines is in the window. (630 px is what the card with the logo over the name needs with its
+   full room; up to 4.1 this began at 600 px, and a window 601 to 629 px tall had 16 px to scroll.) */
+@media (max-height: 629.9px) {
   body[data-screen="signin"] > main { padding-top: .2rem; padding-bottom: .2rem; }
 }
-/* A short window (a page zoomed to 125% and more, a phone on its side): the card closes up and the logo gives
-   way to the green bar, so that at 125% all of it is still in the window; shorter still, it closes up more, so that at
-   150% the button is. */
+/* A short window (a page zoomed to 125% and more, a phone on its side): the card closes up, so that at 125% all
+   of it, with the logo beside the name, is still in the window; shorter still, it closes up more, so that at 150%
+   the button is. */
 @media (max-height: 560px) {
   .signin-card { padding-top: .8rem; }
   #signin-form { margin-top: .7rem; padding-bottom: .7rem; }
@@ -126,6 +148,11 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
 .status { min-height: 1.4em; margin: 0 0 .3rem; }
 /* With nothing to say the line takes no room (it stays on the page, for a screen reader to hear the next thing said). */
 .status.empty { min-height: 0; margin: 0; }
+/* "Added 2 × …" and its "Undo" on one line; a line too long for both breaks inside the words, and "Undo" stays at its
+   end (it was dropping to a line of its own). */
+.col.lookup .status { display: flex; align-items: baseline; gap: .28rem; }   /* .28rem: the space between two words, so that after a sentence of one line “Undo” is where it was */
+.col.lookup .status > .added { min-width: 0; }
+.col.lookup .status > .link { flex: none; }
 #admin-q + .status { margin-top: .45rem; }
 #admin-q + .status.empty { margin-top: 0; }
 .added { color: var(--green-dark); font-weight: 600; }
@@ -284,6 +311,13 @@ dialog .stack { max-width: none; }
 dialog h2 { margin-bottom: .3rem; }
 /* The buttons of a dialog stay in view however short the window is. */
 .foot { position: sticky; bottom: 0; background: #fff; margin: 0; padding: .6rem 0 1.1rem; }
+/* More of the window's content lies under its buttons (a short window: 125% and more): a line over them with a soft
+   shadow above it, and, where there is room beside the buttons, the words for it (ui.js marks the window while more
+   lies below; it scrolls, and the mark goes at its end). */
+dialog.more .foot { box-shadow: 0 -1px 0 var(--line); }
+dialog.more .foot::after { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: .7rem; margin-bottom: 1px; background: linear-gradient(rgba(16, 40, 28, 0), rgba(16, 40, 28, .13)); pointer-events: none; }
+@media (min-width: 560px) { dialog.more .foot::before { content: "More below \2193"; margin-right: auto; align-self: center; color: var(--quiet); } }
+@media print { dialog.more .foot::before, dialog.more .foot::after { content: none; } }
 /* A form: a box the keyboard goes to is not left under the answers, at any size (150% and 175% too). */
 #edit { scroll-padding-bottom: 5.5rem; }
 /* A short or narrow window (a zoomed page): the two answers side by side and the words a little smaller, so the question

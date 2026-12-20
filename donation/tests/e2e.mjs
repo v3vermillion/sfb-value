@@ -870,7 +870,7 @@ await check("no blank band over the box's name before anything is said, the line
   assert.equal((await m(".col.lookup .status")).h, 0, "nothing said yet: the line takes no room");
   assert.ok((await m("#q-label")).top - (await m(".col.lookup")).top <= 28, "the box's name is at the top of its card: " + JSON.stringify([await m("#q-label"), await m(".col.lookup")]));
   assert.ok(Math.abs((await m("#q-label")).top - (await m(".col.tally h2")).top) <= 12, "level with “This donation” beside it");
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".col.lookup .status")).display), "block", "the line is still on the page, for a screen reader to hear what is said next");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".col.lookup .status")).display), "flex", "the line is still on the page, for a screen reader to hear what is said next");
   const label = await text(page, "#q-label"), help = await text(page, "#q-help");
   assert.equal(label, "Start typing the product name");
   assert.ok(!help.toLowerCase().includes("type the product name"), "the line under the box says something the name does not: " + help);
@@ -894,6 +894,159 @@ await check("no blank band over the box's name before anything is said, the line
   await page.fill("#admin-q", "zzzz");
   assert.equal(await sideways(page), 0);
   await ctx.close();
+});
+// The colours of points of the window as it is drawn (a screenshot read back in the page: the page may show pictures it carries itself).
+const drawn = async (page, points) => {
+  const shot = (await page.screenshot()).toString("base64");
+  return page.evaluate(async ([b64, pts]) => {
+    const i = new Image(); i.src = "data:image/png;base64," + b64; await i.decode();
+    const cv = document.createElement("canvas"); cv.width = i.width; cv.height = i.height;
+    const g = cv.getContext("2d"); g.drawImage(i, 0, 0);
+    return pts.map(([x, y]) => Array.from(g.getImageData(x, y, 1, 1).data).slice(0, 3).join(","));
+  }, [shot, points]);
+};
+for (const [w, h] of [[1366, 630], [1280, 587], [1536, 730]]) {
+  await check("the green bar reaches the window's right edge, " + w + " x " + h + ": on a screen that does not scroll it is drawn across the scrollbar's room, on one that scrolls it ends at the scrollbar; nothing shifts sideways when a scrollbar comes or goes", async () => {
+    // with the scrollbars drawn, as Edge and Chrome on Windows draw them (every other run hides them: there the room is 0)
+    const { ctx, page } = await fresh({ viewport: { width: w, height: h }, launch: BROWSER === "chromium" ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {} });
+    const look = () => page.evaluate(() => {
+      const box = (q) => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return { left: +b.left.toFixed(2), right: +b.right.toFixed(2), top: Math.round(b.top), bottom: Math.round(b.bottom) }; };
+      const html = document.documentElement;
+      return { inner: window.innerWidth, client: html.clientWidth, page: +html.getBoundingClientRect().width.toFixed(2), scrolls: html.scrollHeight > window.innerHeight, sbw: parseFloat(getComputedStyle(html).getPropertyValue("--sbw")),
+        bar: box("header.top"), main: box("main"), start: box("#start-btn"), ask: box("#ask[open]"), sideways: Math.round(html.scrollWidth - html.getBoundingClientRect().width) };
+    });
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 0.6, what + ": " + a + " and " + b);
+    // Home does not scroll: the bar's own box ends where a scrollbar would begin, and it is drawn on to the window's edge
+    const still = await look(), at = JSON.stringify(still);
+    assert.equal(still.scrolls, false, at);
+    assert.ok(still.sbw >= (BROWSER === "chromium" ? 8 : 0) && still.sbw < 40, "the scrollbar's width is known: " + at);
+    near(still.bar.right + still.sbw, still.inner, "the bar and the scrollbar's room make the window's width");
+    assert.equal(still.sideways, 0, at);
+    const y = still.bar.top + 2;                                 // above the bar's words
+    const [edge, middle, under] = await drawn(page, [[still.inner - 2, y], [Math.round(still.inner / 2), y], [still.inner - 2, still.bar.bottom + 40]]);
+    assert.equal(edge, middle, "the bar's green at the window's right edge, as in its middle");
+    assert.notEqual(under, edge, "under the bar that room is the page's own background");
+    // a question's window is centred in the page's width, with or without a scrollbar
+    await page.click("#start-btn");
+    await page.click("#finish-btn");
+    const asked = await look();
+    assert.equal(asked.scrolls, false, JSON.stringify(asked));
+    near((asked.ask.left + asked.ask.right) / 2, (asked.inner - asked.sbw) / 2, "the question is centred in the page's width");
+    await page.evaluate(() => { const d = document.createElement("div"); d.id = "tall"; d.style.height = "3000px"; document.querySelector("main").appendChild(d); });
+    const askedLong = await look();
+    assert.equal(askedLong.scrolls, true);
+    near((askedLong.ask.left + askedLong.ask.right) / 2, (asked.ask.left + asked.ask.right) / 2, "and stays there when the page gets a scrollbar");
+    await page.evaluate(() => document.getElementById("tall").remove());
+    await no(page);
+    await page.rest();
+    await page.click("#home-btn");
+    // the same screen made long enough to scroll: the scrollbar takes exactly the room that was kept, and nothing moves
+    await page.evaluate(() => { const d = document.createElement("div"); d.id = "tall"; d.style.height = "3000px"; document.querySelector("main").appendChild(d); });
+    const long = await look(), atLong = JSON.stringify(long);
+    assert.equal(long.scrolls, true, atLong);
+    near(long.inner - long.page, still.sbw, "the scrollbar is as wide as the room kept for it");
+    near(long.bar.right, long.page, "the bar ends at the scrollbar");
+    near(long.bar.right, still.bar.right, "where its box ended before");
+    assert.deepEqual([long.main.left, long.main.right, long.start.left, long.start.right], [still.main.left, still.main.right, still.start.left, still.start.right], "nothing moved sideways: " + at + " " + atLong);
+    assert.equal(long.sideways, 0, atLong);
+    await page.evaluate(() => document.getElementById("tall").remove());
+    // a screen that scrolls by itself
+    await openList(page);
+    const list = await look();
+    assert.equal(list.scrolls, true, JSON.stringify(list));
+    near(list.bar.right, list.page, "the Price list: the bar ends at the scrollbar");
+    near(list.main.right, still.main.right, "and its content is as wide as Home's");
+    assert.equal(list.sideways, 0, JSON.stringify(list));
+    await ctx.close();
+    // the sign-in screen has no bar; its card is in the middle of the same width
+    const out = await fresh({ signedOut: true, viewport: { width: w, height: h } });
+    const card = await out.page.evaluate(() => { const b = document.querySelector(".signin-card").getBoundingClientRect(), html = document.documentElement; return { mid: (b.left + b.right) / 2, inner: window.innerWidth, sbw: parseFloat(getComputedStyle(html).getPropertyValue("--sbw")), bar: getComputedStyle(document.querySelector("header.top")).display, scrolls: html.scrollHeight > window.innerHeight }; });
+    assert.equal(card.bar, "none", JSON.stringify(card));
+    assert.equal(card.scrolls, false, JSON.stringify(card));
+    near(card.mid, (card.inner - card.sbw) / 2, "the sign-in card is centred in the page's width");
+    await out.ctx.close();
+  });
+}
+await check("the PC at 125% (1093 x 504): “Undo” stays on the line that says what was added: directly after a sentence of one line, as at 100%, and at the end of the first line of a sentence of two", async () => {
+  for (const [w, h] of [[1093, 504], [1366, 630], [911, 420]]) {
+    const { ctx, page } = await fresh({ viewport: { width: w, height: h } });
+    await page.click("#start-btn");
+    await add(page, "green beans", 5);
+    const look = () => page.evaluate(() => {
+      const box = (b) => ({ left: b.left, right: b.right, top: b.top, bottom: b.bottom });
+      const g = document.createRange(); g.selectNodeContents(document.getElementById("added"));
+      const line = document.querySelector(".col.lookup .status"), s = getComputedStyle(line);
+      return { said: document.getElementById("added").textContent, lines: new Set(Array.from(g.getClientRects(), (r) => Math.round(r.top))).size, first: box(g.getClientRects()[0]), words: box(g.getBoundingClientRect()),
+        undo: box(document.getElementById("undo-btn").getBoundingClientRect()), end: line.getBoundingClientRect().right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth) };
+    });
+    const right = (at, what) => {
+      assert.ok(at.undo.top < at.first.bottom && at.undo.bottom > at.first.top, "“Undo” is on the sentence's first line, " + what);
+      if (at.lines === 1) assert.ok(at.undo.left - at.words.right >= 3 && at.undo.left - at.words.right <= 9, "a word's space after the sentence, " + what);
+      else assert.ok(Math.abs(at.undo.right - at.end) <= 1 && at.words.right <= at.undo.left - 3, "at the line's end, clear of the sentence, " + what);
+      assert.ok(at.undo.right <= at.end + 0.5, "inside the column, " + what);
+    };
+    const at = await look(), what = w + " x " + h + ": " + JSON.stringify(at);
+    assert.match(at.said, /^Added 5 × Green Beans/, what);
+    right(at, what);
+    if (w === 1366) assert.equal(at.lines, 1, what);
+    // the column made narrower than any sentence: two lines for certain, in any font
+    await page.evaluate(() => { document.querySelector(".col.lookup .status").style.maxWidth = "17rem"; });
+    const narrow = await look(), whatNarrow = w + " x " + h + ", a narrow column: " + JSON.stringify(narrow);
+    assert.ok(narrow.lines >= 2, whatNarrow);
+    right(narrow, whatNarrow);
+    await page.evaluate(() => { document.querySelector(".col.lookup .status").style.maxWidth = ""; });
+    assert.equal(await sideways(page), 0, what);
+    await page.rest();
+    await page.click("#undo-btn");
+    assert.equal(await page.locator("#lines li").count(), 0, "and it still takes the item back, " + w + " x " + h);
+    await ctx.close();
+  }
+});
+await check("the PC at 125%: the item's window says “More below” over its buttons while part of it lies under them, and no longer once it is rolled to its end; in the PC's own window all of it shows and nothing is said", async () => {
+  const look = (page) => page.evaluate(() => {
+    const d = document.getElementById("edit"), foot = d.querySelector(".foot"), help = document.getElementById("e-also-help").getBoundingClientRect(), f = foot.getBoundingClientRect();
+    const said = getComputedStyle(foot, "::before"), shade = getComputedStyle(foot, "::after"), save = d.querySelector("button[type=submit]").getBoundingClientRect();
+    return { more: d.classList.contains("more"), hidden: Math.round(d.scrollHeight - d.scrollTop - d.clientHeight), under: help.bottom > f.top + 1, said: said.content, size: said.fontSize, shade: shade.content, line: getComputedStyle(foot).boxShadow !== "none",
+      save: save.bottom <= window.innerHeight && save.top >= 0, sideways: d.scrollWidth - d.clientWidth };
+  });
+  {
+    const { ctx, page } = await fresh({ viewport: { width: 1093, height: 504 } });
+    await openList(page);
+    for (const open of ["#item-add", "#admin-table tbody tr:first-child .acts button"]) {
+      await page.rest();
+      await page.click(open);
+      await page.waitForSelector("#edit[open]");
+      const top = await look(page), at = open + ": " + JSON.stringify(top);
+      assert.ok(top.hidden > 2 && top.under, "part of the window lies under its buttons, " + at);
+      assert.deepEqual([top.more, top.said, top.size, top.line, top.shade !== "none", top.save, top.sideways], [true, "\"More below ↓\"", "20px", true, true, true, 0], "it says so beside its buttons, over a line and a shadow, " + at);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));     // the app puts the window at its heading once more, a frame after it opens
+      await page.evaluate(() => { const d = document.getElementById("edit"); d.scrollTop = d.scrollHeight; });
+      await page.waitForFunction(() => !document.getElementById("edit").classList.contains("more"));
+      const end = await look(page);
+      assert.deepEqual([end.more, end.hidden <= 2, end.under, end.said, end.shade, end.line, end.save], [false, true, false, "none", "none", false, true], "at its end nothing more is said: " + JSON.stringify(end));
+      await page.evaluate(() => { document.getElementById("edit").scrollTop = 0; });
+      await page.waitForFunction(() => document.getElementById("edit").classList.contains("more"));
+      await page.click("#edit-cancel");
+    }
+    // a narrow window has no room for the words beside the buttons: the line and the shadow alone
+    await page.setViewportSize({ width: 520, height: 420 });
+    await page.rest();
+    await page.click("#item-add");
+    await page.waitForSelector("#edit[open]");
+    await page.waitForFunction(() => document.getElementById("edit").classList.contains("more"));
+    const narrow = await look(page);
+    assert.deepEqual([narrow.said, narrow.shade !== "none", narrow.line, narrow.sideways], ["none", true, true, 0], JSON.stringify(narrow));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await fresh();
+    await openList(page);
+    await page.click("#item-add");
+    await page.waitForSelector("#edit[open]");
+    const whole = await look(page);
+    assert.deepEqual([whole.more, whole.hidden <= 2, whole.under, whole.said, whole.shade], [false, true, false, "none", "none"], "the PC's window: " + JSON.stringify(whole));
+    await ctx.close();
+  }
 });
 await check("Home's price-list line: one line with a dot between its two parts on a PC screen; in a narrow window the date takes a line of its own, without the dot", async () => {
   for (const [w, h, rows] of [[1366, 630, 1], [1280, 587, 1], [640, 500, 1], [390, 664, 2]]) {
@@ -1285,11 +1438,12 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await visible(page, "#s-home"), true);
     assert.equal(await page.evaluate(() => [document.body.getAttribute("data-screen"), getComputedStyle(document.body).display, document.getElementById("signin-caps").textContent].join("|")), "home|block|", "signed in: the line is gone, and only the sign-in screen is laid out in the whole window");
   });
-  await check("the food bank's logo: its own file, every pixel, centred at the top of the card over the centred name; 220 px wide in the PC's window, smaller where the window is shorter, never wider than the card; black on white, not a link", async () => {
+  await check("the food bank's logo: its own file, every pixel; 220 px wide, centred at the top of the card over the centred name, in the PC's window; in a shorter window (1280 x 720, a PC at 125%) nearly as large beside the name, the two centred together; never wider than the card; black on white, not a link", async () => {
     if (await visible(page, "#s-home")) await page.click("#signout-btn");
     const own = readFileSync(new URL("../logo.png", import.meta.url)).toString("base64");
     const mid = (sel) => page.evaluate((q) => { const e = document.querySelector(q), g = document.createRange(); g.selectNodeContents(e); const b = (e.tagName === "IMG" ? e : g).getBoundingClientRect(); return (b.left + b.right) / 2; }, sel);
-    for (const [w, h, wide, why] of [[1366, 630, 220, "the PC"], [1536, 730, 220, "1536 x 864"], [1920, 947, 220, "1920 x 1080"], [1280, 587, 149, "1280 x 720"], [390, 664, 220, "a phone"]]) {
+    const words = (sel) => page.evaluate((q) => { const g = document.createRange(); g.selectNodeContents(document.querySelector(q)); const b = g.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, lines: new Set(Array.from(g.getClientRects(), (r) => Math.round(r.top))).size }; }, sel);
+    for (const [w, h, wide, why, beside] of [[1366, 630, 220, "the PC"], [1536, 730, 220, "1536 x 864"], [1920, 947, 220, "1920 x 1080"], [1280, 614, 220, "614 px tall"], [1280, 613, 199, "613 px tall", true], [1280, 587, 199, "1280 x 720", true], [1093, 504, 199, "the PC at 125%", true], [1093, 486, 152, "486 px tall", true], [390, 664, 220, "a phone"]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.reload();
       const l = await page.evaluate(() => { const e = document.getElementById("signin-logo"), c = getComputedStyle(e); return { src: e.getAttribute("src"), alt: e.alt, done: e.complete, nw: e.naturalWidth, nh: e.naturalHeight, back: c.backgroundColor, forced: c.forcedColorAdjust || "none", link: !!e.closest("a,button") }; });
@@ -1298,8 +1452,20 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
       const logo = await rect("#signin-logo"), card = await rect(".signin-card"), user = await rect("#si-user"), title = await rect(".signin-card > h1");
       assert.ok(Math.abs(logo.width - wide) <= 1.5 && Math.abs(logo.width / logo.height - 350 / 134) < 0.03, why + ": " + Math.round(logo.width) + " x " + Math.round(logo.height) + ", in its own proportions");
       assert.ok(logo.left >= user.left - 0.5 && logo.right <= user.right + 0.5, why + ": inside the card's own edges");
-      assert.ok(Math.abs(await mid("#signin-logo") - (card.left + card.right) / 2) <= 1 && Math.abs(await mid(".signin-card > h1") - (card.left + card.right) / 2) <= 1, why + ": the logo and the name are centred in the card");
-      assert.equal(Math.round(title.top - logo.bottom), 10, why + ": the name is directly under the logo");
+      const name = await words(".signin-card > h1");
+      assert.equal(name.lines, 1, why + ": the name is on one line");
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("header.top")).display), "none", why + ": no green bar over the logo");
+      if (beside) {
+        assert.ok(logo.height >= 57, why + ": the logo is " + Math.round(logo.height) + " px tall, its small words still readable");
+        assert.ok(Math.abs((logo.left + name.right) / 2 - (card.left + card.right) / 2) <= 1, why + ": the logo and the name, side by side, are centred together in the card");
+        assert.equal(Math.round(name.left - logo.right), 16, why + ": the name is directly beside the logo");
+        assert.ok(name.right <= user.right + 0.5, why + ": the name ends inside the card's own edges");
+        assert.ok(Math.abs((logo.top + logo.bottom) / 2 - (name.top + name.bottom) / 2) <= 3, why + ": the name stands at the logo's middle");
+        assert.ok(user.top > logo.bottom && user.top > title.bottom, why + ": the form begins under both");
+      } else {
+        assert.ok(Math.abs(await mid("#signin-logo") - (card.left + card.right) / 2) <= 1 && Math.abs(await mid(".signin-card > h1") - (card.left + card.right) / 2) <= 1, why + ": the logo and the name are centred in the card");
+        assert.equal(Math.round(title.top - logo.bottom), 10, why + ": the name is directly under the logo");
+      }
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".signin-card > h1")).fontSize), w > 620 ? "32px" : "30px", why + ": the name in its own size");
       assert.ok(await scrollsDown() <= 0 && await sideways(page) === 0, why + ": nothing to scroll, down or sideways");
       assert.ok(card.top >= 3.5 && card.bottom <= h - 3.5, why + ": the whole card is in the window (" + Math.round(card.top) + " to " + Math.round(card.bottom) + " of " + h + ")");
@@ -1307,7 +1473,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await page.setViewportSize(SIZE);
     await page.reload();
   });
-  await check("the sign-in screen has no green bar where it has the logo; every other screen has the bar, and the sign-in screen again after “Sign out”; a short window (125% and more) keeps the bar and has no logo", async () => {
+  await check("the sign-in screen has no green bar where it has the logo; every other screen has the bar, and the sign-in screen again after “Sign out”; the PC at 125% has the logo too; a shorter window (150% and more) keeps the bar and has no logo", async () => {
     if (await visible(page, "#s-home")) await page.click("#signout-btn");
     const bar = () => page.evaluate(() => { const t = document.querySelector(".top"); return getComputedStyle(t).display !== "none" && t.getBoundingClientRect().height > 0; });
     assert.deepEqual([await bar(), await visible(page, "#signin-logo")], [false, true], "sign-in: the logo, no bar");
@@ -1329,19 +1495,22 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await bar(), true, "signed in again: the bar again");
     await page.waitForTimeout(900);
     await page.click("#signout-btn");
-    for (const [w, h, why] of [[1093, 504, "125%"], [911, 420, "150%"], [683, 315, "200%"], [342, 158, "400%"]]) {
+    for (const [w, h, why, logo] of [[1093, 504, "125%", true], [1242, 573, "110%", true], [1093, 486, "125% in a window 18 px shorter", true], [1093, 485, "a window just shorter than that"], [911, 420, "150%"], [683, 315, "200%"], [342, 158, "400%"], [600, 550, "a short and narrow window"]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.reload();
-      assert.deepEqual([await bar(), await visible(page, "#signin-logo")], [true, false], why + ": the bar names the food bank, and there is no logo");
+      if (logo) assert.deepEqual([await bar(), await visible(page, "#signin-logo")], [false, true], why + ": the logo names the food bank, and there is no bar");
+      else assert.deepEqual([await bar(), await visible(page, "#signin-logo")], [true, false], why + ": the bar names the food bank, and there is no logo");
       assert.equal(await sideways(page), 0, why);
     }
     await page.setViewportSize(SIZE);
     await page.reload();
   });
-  await check("1366 x 630 and 1280 x 587 (Edge's window on 1366 x 768 and 1280 x 720 screens): the whole card, with both lines of its foot, is in the window without scrolling, and its own spacing is the same in both", async () => {
+  await check("1366 x 630, 1280 x 587 and 1093 x 504 (Edge's window on 1366 x 768 and 1280 x 720 screens, and on the first at 125%), and every height from 640 down to 486 px: the whole card, with the logo and both lines of its foot, is in the window without scrolling, and the form's own spacing is the same in all of them over 560 px tall (under that the card closes up)", async () => {
     if (await visible(page, "#s-home")) await page.click("#signout-btn");
-    const inside = [];
-    for (const [w, h] of [[1366, 630], [1280, 587]]) {
+    const inside = [], closed = [];
+    const sizes = [[1366, 630], [1280, 587], [1093, 504]];
+    for (let h = 640; h >= 486; h -= 7) sizes.push([1280, h]);
+    for (const [w, h] of sizes) {
       await page.setViewportSize({ width: w, height: h });
       await page.reload();
       const what = w + " x " + h, bar = await rect(".top"), card = await rect(".signin-card"), version = await rect("#signin-version"), forgot = await rect("#signin-forgot");
@@ -1352,11 +1521,13 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
       assert.match(await text(page, "#signin-version"), /^Version \d+\.\d+$/, what);
       assert.equal(await visible(page, "#signin-logo"), true, what + ": the logo is there");
       for (const sel of ["#si-user", "#si-pw", "#signin-submit"]) assert.equal(await inWindow(page, sel), true, what + ": " + sel);
-      // the card's own measures: only the room round it gives way in the shorter window
-      const logoTall = (await rect("#signin-logo")).height;     // the logo alone is drawn smaller in the shorter window
-      inside.push(JSON.stringify([card.height - logoTall, (await rect("#si-user")).top - card.top - logoTall, (await rect("#signin-submit")).top - card.top - logoTall, (await rect("#signin-foot")).height].map(Math.round)));
+      // the form's own measures: only the logo's place and the room round the card give way in a shorter window
+      const user = await rect("#si-user"), submit = await rect("#signin-submit");
+      (h > 560 ? inside : closed).push(JSON.stringify([user.width, user.height, submit.top - user.top, card.bottom - submit.top, (await rect("#signin-foot")).height].map(Math.round)));
     }
-    assert.equal(inside[0], inside[1], "the card is the same inside at both sizes, the logo's own height apart");
+    assert.ok(inside.length >= 10 && closed.length >= 10);
+    assert.equal(new Set(inside).size, 1, "the form is the same at every size over 560 px: " + Array.from(new Set(inside)).join(" "));
+    assert.equal(new Set(closed).size, 1, "and the same, closed up, at every size from 560 px down: " + Array.from(new Set(closed)).join(" "));
     await page.setViewportSize(SIZE);
     await page.reload();
   });
@@ -3993,7 +4164,8 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
 {
   // The browser draws its scrollbars here, as Edge and Chrome on Windows do (every other run hides them).
   const { ctx, page } = await fresh({ launch: BROWSER === "chromium" ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {} });
-  const frame = () => page.evaluate(() => ({ wide: document.documentElement.getBoundingClientRect().width, tall: Math.max(0, document.documentElement.scrollHeight - window.innerHeight), finish: document.getElementById("finish-btn").getBoundingClientRect().left, y: window.scrollY }));
+  // "wide" is where the page's content ends (the page keeps the scrollbar's room itself: style.css)
+  const frame = () => page.evaluate(() => ({ wide: document.querySelector("main").getBoundingClientRect().right, tall: Math.max(0, document.documentElement.scrollHeight - window.innerHeight), finish: document.getElementById("finish-btn").getBoundingClientRect().left, y: window.scrollY }));
   await check("100% with the scrollbars drawn: the page is no longer than the window while names are typed, and nothing shifts sideways", async () => {
     await page.click("#start-btn");
     const first = await frame();
