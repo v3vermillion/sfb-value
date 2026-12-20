@@ -1438,12 +1438,11 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await visible(page, "#s-home"), true);
     assert.equal(await page.evaluate(() => [document.body.getAttribute("data-screen"), getComputedStyle(document.body).display, document.getElementById("signin-caps").textContent].join("|")), "home|block|", "signed in: the line is gone, and only the sign-in screen is laid out in the whole window");
   });
-  await check("the food bank's logo: its own file, every pixel; 220 px wide, centred at the top of the card over the centred name, in the PC's window; in a shorter window (1280 x 720, a PC at 125%) nearly as large beside the name, the two centred together; never wider than the card; black on white, not a link", async () => {
+  await check("the food bank's logo: its own file, every pixel, centred at the top of the card over the centred name; 220 px wide in the PC's window, smaller where the window is shorter, never wider than the card; black on white, not a link", async () => {
     if (await visible(page, "#s-home")) await page.click("#signout-btn");
     const own = readFileSync(new URL("../logo.png", import.meta.url)).toString("base64");
     const mid = (sel) => page.evaluate((q) => { const e = document.querySelector(q), g = document.createRange(); g.selectNodeContents(e); const b = (e.tagName === "IMG" ? e : g).getBoundingClientRect(); return (b.left + b.right) / 2; }, sel);
-    const words = (sel) => page.evaluate((q) => { const g = document.createRange(); g.selectNodeContents(document.querySelector(q)); const b = g.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, lines: new Set(Array.from(g.getClientRects(), (r) => Math.round(r.top))).size }; }, sel);
-    for (const [w, h, wide, why, beside] of [[1366, 630, 220, "the PC"], [1536, 730, 220, "1536 x 864"], [1920, 947, 220, "1920 x 1080"], [1280, 614, 220, "614 px tall"], [1280, 613, 199, "613 px tall", true], [1280, 587, 199, "1280 x 720", true], [1093, 504, 199, "the PC at 125%", true], [1093, 486, 152, "486 px tall", true], [390, 664, 220, "a phone"]]) {
+    for (const [w, h, wide, why] of [[1366, 630, 220, "the PC"], [1536, 730, 220, "1536 x 864"], [1920, 947, 220, "1920 x 1080"], [1280, 587, 149, "1280 x 720"], [390, 664, 220, "a phone"]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.reload();
       const l = await page.evaluate(() => { const e = document.getElementById("signin-logo"), c = getComputedStyle(e); return { src: e.getAttribute("src"), alt: e.alt, done: e.complete, nw: e.naturalWidth, nh: e.naturalHeight, back: c.backgroundColor, forced: c.forcedColorAdjust || "none", link: !!e.closest("a,button") }; });
@@ -1452,20 +1451,8 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
       const logo = await rect("#signin-logo"), card = await rect(".signin-card"), user = await rect("#si-user"), title = await rect(".signin-card > h1");
       assert.ok(Math.abs(logo.width - wide) <= 1.5 && Math.abs(logo.width / logo.height - 350 / 134) < 0.03, why + ": " + Math.round(logo.width) + " x " + Math.round(logo.height) + ", in its own proportions");
       assert.ok(logo.left >= user.left - 0.5 && logo.right <= user.right + 0.5, why + ": inside the card's own edges");
-      const name = await words(".signin-card > h1");
-      assert.equal(name.lines, 1, why + ": the name is on one line");
-      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("header.top")).display), "none", why + ": no green bar over the logo");
-      if (beside) {
-        assert.ok(logo.height >= 57, why + ": the logo is " + Math.round(logo.height) + " px tall, its small words still readable");
-        assert.ok(Math.abs((logo.left + name.right) / 2 - (card.left + card.right) / 2) <= 1, why + ": the logo and the name, side by side, are centred together in the card");
-        assert.equal(Math.round(name.left - logo.right), 16, why + ": the name is directly beside the logo");
-        assert.ok(name.right <= user.right + 0.5, why + ": the name ends inside the card's own edges");
-        assert.ok(Math.abs((logo.top + logo.bottom) / 2 - (name.top + name.bottom) / 2) <= 3, why + ": the name stands at the logo's middle");
-        assert.ok(user.top > logo.bottom && user.top > title.bottom, why + ": the form begins under both");
-      } else {
-        assert.ok(Math.abs(await mid("#signin-logo") - (card.left + card.right) / 2) <= 1 && Math.abs(await mid(".signin-card > h1") - (card.left + card.right) / 2) <= 1, why + ": the logo and the name are centred in the card");
-        assert.equal(Math.round(title.top - logo.bottom), 10, why + ": the name is directly under the logo");
-      }
+      assert.ok(Math.abs(await mid("#signin-logo") - (card.left + card.right) / 2) <= 1 && Math.abs(await mid(".signin-card > h1") - (card.left + card.right) / 2) <= 1, why + ": the logo and the name are centred in the card");
+      assert.equal(Math.round(title.top - logo.bottom), 10, why + ": the name is directly under the logo");
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".signin-card > h1")).fontSize), w > 620 ? "32px" : "30px", why + ": the name in its own size");
       assert.ok(await scrollsDown() <= 0 && await sideways(page) === 0, why + ": nothing to scroll, down or sideways");
       assert.ok(card.top >= 3.5 && card.bottom <= h - 3.5, why + ": the whole card is in the window (" + Math.round(card.top) + " to " + Math.round(card.bottom) + " of " + h + ")");
@@ -1473,7 +1460,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await page.setViewportSize(SIZE);
     await page.reload();
   });
-  await check("the sign-in screen has no green bar where it has the logo; every other screen has the bar, and the sign-in screen again after “Sign out”; the PC at 125% has the logo too; a shorter window (150% and more) keeps the bar and has no logo", async () => {
+  await check("the sign-in screen has no green bar where it has the logo; every other screen has the bar, and the sign-in screen again after “Sign out”; a short window (125% and more) keeps the bar and has no logo", async () => {
     if (await visible(page, "#s-home")) await page.click("#signout-btn");
     const bar = () => page.evaluate(() => { const t = document.querySelector(".top"); return getComputedStyle(t).display !== "none" && t.getBoundingClientRect().height > 0; });
     assert.deepEqual([await bar(), await visible(page, "#signin-logo")], [false, true], "sign-in: the logo, no bar");
@@ -1495,22 +1482,19 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await bar(), true, "signed in again: the bar again");
     await page.waitForTimeout(900);
     await page.click("#signout-btn");
-    for (const [w, h, why, logo] of [[1093, 504, "125%", true], [1242, 573, "110%", true], [1093, 486, "125% in a window 18 px shorter", true], [1093, 485, "a window just shorter than that"], [911, 420, "150%"], [683, 315, "200%"], [342, 158, "400%"], [600, 550, "a short and narrow window"]]) {
+    for (const [w, h, why] of [[1093, 504, "125%"], [911, 420, "150%"], [683, 315, "200%"], [342, 158, "400%"]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.reload();
-      if (logo) assert.deepEqual([await bar(), await visible(page, "#signin-logo")], [false, true], why + ": the logo names the food bank, and there is no bar");
-      else assert.deepEqual([await bar(), await visible(page, "#signin-logo")], [true, false], why + ": the bar names the food bank, and there is no logo");
+      assert.deepEqual([await bar(), await visible(page, "#signin-logo")], [true, false], why + ": the bar names the food bank, and there is no logo");
       assert.equal(await sideways(page), 0, why);
     }
     await page.setViewportSize(SIZE);
     await page.reload();
   });
-  await check("1366 x 630, 1280 x 587 and 1093 x 504 (Edge's window on 1366 x 768 and 1280 x 720 screens, and on the first at 125%), and every height from 640 down to 486 px: the whole card, with the logo and both lines of its foot, is in the window without scrolling, and the form's own spacing is the same in all of them over 560 px tall (under that the card closes up)", async () => {
+  await check("1366 x 630 and 1280 x 587 (Edge's window on 1366 x 768 and 1280 x 720 screens), and the heights between: the whole card, with both lines of its foot, is in the window without scrolling, and its own spacing is the same in both", async () => {
     if (await visible(page, "#s-home")) await page.click("#signout-btn");
-    const inside = [], closed = [];
-    const sizes = [[1366, 630], [1280, 587], [1093, 504]];
-    for (let h = 640; h >= 486; h -= 7) sizes.push([1280, h]);
-    for (const [w, h] of sizes) {
+    const inside = [];
+    for (const [w, h] of [[1366, 630], [1280, 587]]) {
       await page.setViewportSize({ width: w, height: h });
       await page.reload();
       const what = w + " x " + h, bar = await rect(".top"), card = await rect(".signin-card"), version = await rect("#signin-version"), forgot = await rect("#signin-forgot");
@@ -1521,13 +1505,20 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
       assert.match(await text(page, "#signin-version"), /^Version \d+\.\d+$/, what);
       assert.equal(await visible(page, "#signin-logo"), true, what + ": the logo is there");
       for (const sel of ["#si-user", "#si-pw", "#signin-submit"]) assert.equal(await inWindow(page, sel), true, what + ": " + sel);
-      // the form's own measures: only the logo's place and the room round the card give way in a shorter window
-      const user = await rect("#si-user"), submit = await rect("#signin-submit");
-      (h > 560 ? inside : closed).push(JSON.stringify([user.width, user.height, submit.top - user.top, card.bottom - submit.top, (await rect("#signin-foot")).height].map(Math.round)));
+      // the card's own measures: only the room round it gives way in the shorter window
+      const logoTall = (await rect("#signin-logo")).height;     // the logo alone is drawn smaller in the shorter window
+      inside.push(JSON.stringify([card.height - logoTall, (await rect("#si-user")).top - card.top - logoTall, (await rect("#signin-submit")).top - card.top - logoTall, (await rect("#signin-foot")).height].map(Math.round)));
     }
-    assert.ok(inside.length >= 10 && closed.length >= 10);
-    assert.equal(new Set(inside).size, 1, "the form is the same at every size over 560 px: " + Array.from(new Set(inside)).join(" "));
-    assert.equal(new Set(closed).size, 1, "and the same, closed up, at every size from 560 px down: " + Array.from(new Set(closed)).join(" "));
+    assert.equal(inside[0], inside[1], "the card is the same inside at both sizes, the logo's own height apart");
+    // between the two: a window 601 to 629 px tall used to have 16 px to scroll
+    for (const h of [629, 622, 615, 608, 601, 600]) {
+      await page.setViewportSize({ width: 1280, height: h });
+      await page.reload();
+      const card = await rect(".signin-card");
+      assert.equal(await page.evaluate(() => [document.documentElement.scrollHeight - window.innerHeight, window.scrollY].join(" ")), "0 0", h + " px tall: nothing to scroll");
+      assert.ok(card.top >= 3.5 && card.bottom <= h - 3.5, h + " px tall: the card at " + card.top + " to " + card.bottom);
+      assert.equal(await visible(page, "#signin-logo"), true, h + " px tall: the logo is there");
+    }
     await page.setViewportSize(SIZE);
     await page.reload();
   });
