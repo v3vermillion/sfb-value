@@ -866,7 +866,9 @@
     if (data.items.length > 5000) return { error: "That backup copy has too many items to load." };
     const r = readItems(data.items, true);
     if (!r || !r.items) return { error: "That backup copy is damaged" + (r && r.bad ? " at “" + String(r.bad).slice(0, 40) + "”." : ".") + " Choose another backup copy." };
-    const noWords = r.items.length > 0 && r.items.every((it) => it.also === undefined);   // made before "Other names" existed
+    // A copy of an emptied list would replace every item with nothing: refused, like a file that cannot be read.
+    if (!r.items.length) return { error: "That backup copy has no items in it, so it was not loaded. The price list was not changed. Choose another backup copy." };
+    const noWords = r.items.every((it) => it.also === undefined);   // made before "Other names" existed
     for (const it of r.items) if (it.also === undefined) it.also = "";
     return { items: r.items, noWords, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "", listStamp: isTime(data.listStamp) ? data.listStamp : "",
       savedAt: isTime(data.savedAt) && !isNaN(Date.parse(data.savedAt)) ? data.savedAt : "", nextId: nextId(r.items, data.nextId) };
@@ -974,12 +976,12 @@
   function makeSignIn(user, password, salt) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(normUser(user) + "\n" + password, salt, PW_ROUNDS) }; }
   function checkSignIn(user, password, rec) { return checkHash(normUser(user) + "\n" + String(password == null ? "" : password), rec); }
   /**
-   * The food bank's sign-in: the owner's username and password of 2026-12-16 (version 3.4; the username is one word).
+   * The food bank's sign-in: the owner's username of 2026-12-16 (version 3.4; one word) and password of 2026-12-20 (version 3.9).
    * The repository is public, so only this is in it: the hash can be tried offline (docs/DECISIONS.md, 2026-12-14).
    * It is fixed in the file. Nothing on the computer changes it: not the browser's storage, not a backup copy
    * (docs/DECISIONS.md, 2026-12-16, "one sign-in"). A new one is a new version of the file (makeSignIn, new salt).
    */
-  const SIGN_IN = { salt: "54fa7b8c6ed1036d60e2ac367dec91e0", rounds: PW_ROUNDS, hash: "02a84751a14d62273a097fd01950e40b917b93ff39a6ea72d26e864a889a30c8" };
+  const SIGN_IN = { salt: "ae052c58e9578e2d6057d1317317d46f", rounds: PW_ROUNDS, hash: "e104a26d75638fc0340cfa9f5bbc036a583b57ac6e2ed633a61c1a6d08d9aaed" };
 
   return {
     CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,

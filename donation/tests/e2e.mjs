@@ -861,6 +861,289 @@ await check("a window the browser brings back from its back/forward cache asks f
   assert.equal(await visible(page, "#s-home"), true);
   await ctx.close();
 });
+await check("no blank band over the box's name before anything is said, the line under the empty box does not repeat the name, and “Added …” takes its line when it comes; the Price list: “Find” over its box, no blank band under it, a row's words and its buttons' words on one line", async () => {
+  const { ctx, page } = await fresh();
+  const m = (sel) => page.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), h: Math.round(b.height) }; }, sel);
+  // where the words of an element stand (the bottom of their first line)
+  const words = (sel) => page.evaluate((q) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(q)); return Math.round(r.getClientRects()[0].bottom); }, sel);
+  await page.click("#start-btn");
+  assert.equal((await m(".col.lookup .status")).h, 0, "nothing said yet: the line takes no room");
+  assert.ok((await m("#q-label")).top - (await m(".col.lookup")).top <= 28, "the box's name is at the top of its card: " + JSON.stringify([await m("#q-label"), await m(".col.lookup")]));
+  assert.ok(Math.abs((await m("#q-label")).top - (await m(".col.tally h2")).top) <= 12, "level with “This donation” beside it");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".col.lookup .status")).display), "flex", "the line is still on the page, for a screen reader to hear what is said next");
+  const label = await text(page, "#q-label"), help = await text(page, "#q-help");
+  assert.equal(label, "Start typing the product name");
+  assert.ok(!help.toLowerCase().includes("type the product name"), "the line under the box says something the name does not: " + help);
+  await add(page, "jam", 2);
+  assert.match(await text(page, "#added"), /^Added 2 × /);
+  assert.ok((await m(".col.lookup .status")).h >= 27, "“Added …” has its line");
+  assert.ok((await m("#q-label")).top >= (await m(".col.lookup .status")).bottom, "over the box's name");
+  await page.waitForTimeout(900);
+  await page.click("#undo-btn");
+  assert.notEqual(await text(page, "#added"), "", "what Undo did is said");
+  assert.ok((await m(".col.lookup .status")).h >= 27, "on that line");
+  await page.waitForTimeout(900);
+  await page.click("#home-btn");
+  await openList(page);
+  const find = await m("label[for=admin-q]"), box = await m("#admin-q"), table = await m("#admin-table thead");
+  assert.ok(find.bottom <= box.top && find.left === box.left, "“Find” is over its box, on its left edge, as every other name of a box: " + JSON.stringify([find, box]));
+  assert.equal((await m("#s-admin .status")).h, 0, "nothing said: no line");
+  assert.ok(table.top - box.bottom <= 24, "the list begins under the box: " + (table.top - box.bottom) + " px");
+  assert.ok(Math.abs((await words("#admin-table tbody tr:first-child td:first-child")) - (await words("#admin-table tbody tr:first-child .acts button"))) <= 1, "a row's description and “Change” stand on one line");
+  assert.ok(Math.abs((await words("#admin-table tbody tr:nth-child(2) td.num")) - (await words("#admin-table tbody tr:nth-child(2) .acts button"))) <= 1, "its price too");
+  await page.fill("#admin-q", "zzzz");
+  assert.equal(await sideways(page), 0);
+  await ctx.close();
+});
+// The colours of points of the window as it is drawn (a screenshot read back in the page: the page may show pictures it carries itself).
+const drawn = async (page, points) => {
+  const shot = (await page.screenshot()).toString("base64");
+  return page.evaluate(async ([b64, pts]) => {
+    const i = new Image(); i.src = "data:image/png;base64," + b64; await i.decode();
+    const cv = document.createElement("canvas"); cv.width = i.width; cv.height = i.height;
+    const g = cv.getContext("2d"); g.drawImage(i, 0, 0);
+    return pts.map(([x, y]) => Array.from(g.getImageData(x, y, 1, 1).data).slice(0, 3).join(","));
+  }, [shot, points]);
+};
+for (const [w, h] of [[1366, 630], [1280, 587], [1536, 730]]) {
+  await check("the green bar reaches the window's right edge, " + w + " x " + h + ": on a screen that does not scroll it is drawn across the scrollbar's room, on one that scrolls it ends at the scrollbar; nothing shifts sideways when a scrollbar comes or goes", async () => {
+    // with the scrollbars drawn, as Edge and Chrome on Windows draw them (every other run hides them: there the room is 0)
+    const { ctx, page } = await fresh({ viewport: { width: w, height: h }, launch: BROWSER === "chromium" ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {} });
+    const look = () => page.evaluate(() => {
+      const box = (q) => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return { left: +b.left.toFixed(2), right: +b.right.toFixed(2), top: Math.round(b.top), bottom: Math.round(b.bottom) }; };
+      const html = document.documentElement;
+      return { inner: window.innerWidth, client: html.clientWidth, page: +html.getBoundingClientRect().width.toFixed(2), scrolls: html.scrollHeight > window.innerHeight, sbw: parseFloat(getComputedStyle(html).getPropertyValue("--sbw")),
+        bar: box("header.top"), main: box("main"), start: box("#start-btn"), ask: box("#ask[open]"), sideways: Math.round(html.scrollWidth - html.getBoundingClientRect().width) };
+    });
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 0.6, what + ": " + a + " and " + b);
+    // Home does not scroll: the bar's own box ends where a scrollbar would begin, and it is drawn on to the window's edge
+    const still = await look(), at = JSON.stringify(still);
+    assert.equal(still.scrolls, false, at);
+    assert.ok(still.sbw >= (BROWSER === "chromium" ? 8 : 0) && still.sbw < 40, "the scrollbar's width is known: " + at);
+    near(still.bar.right + still.sbw, still.inner, "the bar and the scrollbar's room make the window's width");
+    assert.equal(still.sideways, 0, at);
+    const y = still.bar.top + 2;                                 // above the bar's words
+    const [edge, middle, under] = await drawn(page, [[still.inner - 2, y], [Math.round(still.inner / 2), y], [still.inner - 2, still.bar.bottom + 40]]);
+    assert.equal(edge, middle, "the bar's green at the window's right edge, as in its middle");
+    assert.notEqual(under, edge, "under the bar that room is the page's own background");
+    // a question's window is centred in the page's width, with or without a scrollbar
+    await page.click("#start-btn");
+    await page.click("#finish-btn");
+    const asked = await look();
+    assert.equal(asked.scrolls, false, JSON.stringify(asked));
+    near((asked.ask.left + asked.ask.right) / 2, (asked.inner - asked.sbw) / 2, "the question is centred in the page's width");
+    await page.evaluate(() => { const d = document.createElement("div"); d.id = "tall"; d.style.height = "3000px"; document.querySelector("main").appendChild(d); });
+    const askedLong = await look();
+    assert.equal(askedLong.scrolls, true);
+    near((askedLong.ask.left + askedLong.ask.right) / 2, (asked.ask.left + asked.ask.right) / 2, "and stays there when the page gets a scrollbar");
+    await page.evaluate(() => document.getElementById("tall").remove());
+    await no(page);
+    await page.rest();
+    await page.click("#home-btn");
+    // the same screen made long enough to scroll: the scrollbar takes exactly the room that was kept, and nothing moves
+    await page.evaluate(() => { const d = document.createElement("div"); d.id = "tall"; d.style.height = "3000px"; document.querySelector("main").appendChild(d); });
+    const long = await look(), atLong = JSON.stringify(long);
+    assert.equal(long.scrolls, true, atLong);
+    near(long.inner - long.page, still.sbw, "the scrollbar is as wide as the room kept for it");
+    near(long.bar.right, long.page, "the bar ends at the scrollbar");
+    near(long.bar.right, still.bar.right, "where its box ended before");
+    assert.deepEqual([long.main.left, long.main.right, long.start.left, long.start.right], [still.main.left, still.main.right, still.start.left, still.start.right], "nothing moved sideways: " + at + " " + atLong);
+    assert.equal(long.sideways, 0, atLong);
+    await page.evaluate(() => document.getElementById("tall").remove());
+    // a screen that scrolls by itself
+    await openList(page);
+    const list = await look();
+    assert.equal(list.scrolls, true, JSON.stringify(list));
+    near(list.bar.right, list.page, "the Price list: the bar ends at the scrollbar");
+    near(list.main.right, still.main.right, "and its content is as wide as Home's");
+    assert.equal(list.sideways, 0, JSON.stringify(list));
+    await ctx.close();
+    // the sign-in screen has no bar; its card is in the middle of the same width
+    const out = await fresh({ signedOut: true, viewport: { width: w, height: h } });
+    const card = await out.page.evaluate(() => { const b = document.querySelector(".signin-card").getBoundingClientRect(), html = document.documentElement; return { mid: (b.left + b.right) / 2, inner: window.innerWidth, sbw: parseFloat(getComputedStyle(html).getPropertyValue("--sbw")), bar: getComputedStyle(document.querySelector("header.top")).display, scrolls: html.scrollHeight > window.innerHeight }; });
+    assert.equal(card.bar, "none", JSON.stringify(card));
+    assert.equal(card.scrolls, false, JSON.stringify(card));
+    near(card.mid, (card.inner - card.sbw) / 2, "the sign-in card is centred in the page's width");
+    await out.ctx.close();
+  });
+}
+await check("the PC at 125% (1093 x 504): “Undo” stays on the line that says what was added: directly after a sentence of one line, as at 100%, and at the end of the first line of a sentence of two", async () => {
+  for (const [w, h] of [[1093, 504], [1366, 630], [911, 420]]) {
+    const { ctx, page } = await fresh({ viewport: { width: w, height: h } });
+    await page.click("#start-btn");
+    await add(page, "green beans", 5);
+    const look = () => page.evaluate(() => {
+      const box = (b) => ({ left: b.left, right: b.right, top: b.top, bottom: b.bottom });
+      const g = document.createRange(); g.selectNodeContents(document.getElementById("added"));
+      const line = document.querySelector(".col.lookup .status"), s = getComputedStyle(line);
+      return { said: document.getElementById("added").textContent, lines: new Set(Array.from(g.getClientRects(), (r) => Math.round(r.top))).size, first: box(g.getClientRects()[0]), words: box(g.getBoundingClientRect()),
+        undo: box(document.getElementById("undo-btn").getBoundingClientRect()), end: line.getBoundingClientRect().right - parseFloat(s.paddingRight) - parseFloat(s.borderRightWidth) };
+    });
+    const right = (at, what) => {
+      assert.ok(at.undo.top < at.first.bottom && at.undo.bottom > at.first.top, "“Undo” is on the sentence's first line, " + what);
+      if (at.lines === 1) assert.ok(at.undo.left - at.words.right >= 3 && at.undo.left - at.words.right <= 9, "a word's space after the sentence, " + what);
+      else assert.ok(Math.abs(at.undo.right - at.end) <= 1 && at.words.right <= at.undo.left - 3, "at the line's end, clear of the sentence, " + what);
+      assert.ok(at.undo.right <= at.end + 0.5, "inside the column, " + what);
+    };
+    const at = await look(), what = w + " x " + h + ": " + JSON.stringify(at);
+    assert.match(at.said, /^Added 5 × Green Beans/, what);
+    right(at, what);
+    if (w === 1366) assert.equal(at.lines, 1, what);
+    // the column made narrower than any sentence: two lines for certain, in any font
+    await page.evaluate(() => { document.querySelector(".col.lookup .status").style.maxWidth = "17rem"; });
+    const narrow = await look(), whatNarrow = w + " x " + h + ", a narrow column: " + JSON.stringify(narrow);
+    assert.ok(narrow.lines >= 2, whatNarrow);
+    right(narrow, whatNarrow);
+    await page.evaluate(() => { document.querySelector(".col.lookup .status").style.maxWidth = ""; });
+    assert.equal(await sideways(page), 0, what);
+    await page.rest();
+    await page.click("#undo-btn");
+    assert.equal(await page.locator("#lines li").count(), 0, "and it still takes the item back, " + w + " x " + h);
+    await ctx.close();
+  }
+});
+await check("the PC at 125%: the item's window says “More below” over its buttons while part of it lies under them, and no longer once it is rolled to its end; in the PC's own window all of it shows and nothing is said", async () => {
+  const look = (page) => page.evaluate(() => {
+    const d = document.getElementById("edit"), foot = d.querySelector(".foot"), help = document.getElementById("e-also-help").getBoundingClientRect(), f = foot.getBoundingClientRect();
+    const said = getComputedStyle(foot, "::before"), shade = getComputedStyle(foot, "::after"), save = d.querySelector("button[type=submit]").getBoundingClientRect();
+    return { more: d.classList.contains("more"), hidden: Math.round(d.scrollHeight - d.scrollTop - d.clientHeight), under: help.bottom > f.top + 1, said: said.content, size: said.fontSize, shade: shade.content, line: getComputedStyle(foot).boxShadow !== "none",
+      save: save.bottom <= window.innerHeight && save.top >= 0, sideways: d.scrollWidth - d.clientWidth };
+  });
+  {
+    const { ctx, page } = await fresh({ viewport: { width: 1093, height: 504 } });
+    await openList(page);
+    for (const open of ["#item-add", "#admin-table tbody tr:first-child .acts button"]) {
+      await page.rest();
+      await page.click(open);
+      await page.waitForSelector("#edit[open]");
+      const top = await look(page), at = open + ": " + JSON.stringify(top);
+      assert.ok(top.hidden > 2 && top.under, "part of the window lies under its buttons, " + at);
+      assert.deepEqual([top.more, top.said, top.size, top.line, top.shade !== "none", top.save, top.sideways], [true, "\"More below ↓\"", "20px", true, true, true, 0], "it says so beside its buttons, over a line and a shadow, " + at);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));     // the app puts the window at its heading once more, a frame after it opens
+      await page.evaluate(() => { const d = document.getElementById("edit"); d.scrollTop = d.scrollHeight; });
+      await page.waitForFunction(() => !document.getElementById("edit").classList.contains("more"));
+      const end = await look(page);
+      assert.deepEqual([end.more, end.hidden <= 2, end.under, end.said, end.shade, end.line, end.save], [false, true, false, "none", "none", false, true], "at its end nothing more is said: " + JSON.stringify(end));
+      await page.evaluate(() => { document.getElementById("edit").scrollTop = 0; });
+      await page.waitForFunction(() => document.getElementById("edit").classList.contains("more"));
+      await page.click("#edit-cancel");
+    }
+    // a narrow window has no room for the words beside the buttons: the line and the shadow alone
+    await page.setViewportSize({ width: 520, height: 420 });
+    await page.rest();
+    await page.click("#item-add");
+    await page.waitForSelector("#edit[open]");
+    await page.waitForFunction(() => document.getElementById("edit").classList.contains("more"));
+    const narrow = await look(page);
+    assert.deepEqual([narrow.said, narrow.shade !== "none", narrow.line, narrow.sideways], ["none", true, true, 0], JSON.stringify(narrow));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await fresh();
+    await openList(page);
+    await page.click("#item-add");
+    await page.waitForSelector("#edit[open]");
+    const whole = await look(page);
+    assert.deepEqual([whole.more, whole.hidden <= 2, whole.under, whole.said, whole.shade], [false, true, false, "none", "none"], "the PC's window: " + JSON.stringify(whole));
+    await ctx.close();
+  }
+});
+// ---- a third review (2026-12-20): what could empty the list, and what was not said ----
+await check("Load a backup copy: a copy with no items in it is refused and the list stays; what was said about one file is gone when the question about the next one opens", async () => {
+  const { ctx, page } = await fresh();
+  await openList(page);
+  const copy = (name, items) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ app: "sfb-donation-inventory", version: 2, savedAt: new Date().toISOString(), listDate: "2026-12-01", listStamp: "", nextId: 500, items })) });
+  await page.setInputFiles("#restore-file", copy("empty.json", []));
+  await page.waitForFunction(() => document.getElementById("admin-status").textContent !== "");
+  assert.equal(await text(page, "#admin-status"), "That backup copy has no items in it, so it was not loaded. The price list was not changed. Choose another backup copy.");
+  assert.equal(await page.getAttribute("#admin-status", "class"), "error");
+  assert.equal(await visible(page, "#ask"), false, "nothing is asked: there is nothing to say yes to");
+  assert.match(await text(page, "#admin-info"), /^120 items · /);
+  assert.equal(await page.locator("#admin-table tbody tr").count(), 120);
+  assert.equal(await stored(page, "sfbdi.list.v1"), null, "nothing was written");
+  // the next file, chosen straight away (the file box, not the button that clears the line first)
+  await loadBackup(page, copy("one.json", [{ id: 1, name: "Rice", cents: 350, store: "", also: "" }]));
+  assert.equal(await text(page, "#ask-title"), "Load this backup copy?");
+  assert.equal(await text(page, "#admin-status"), "", "the line about the empty copy is not left under this question");
+  await no(page);
+  assert.match(await text(page, "#admin-info"), /^120 items · /);
+  await page.rest();
+  await page.setInputFiles("#restore-file", { name: "notes.json", mimeType: "application/json", buffer: Buffer.from("{\"hello\":1}") });
+  await page.waitForFunction(() => /not a backup copy/.test(document.getElementById("admin-status").textContent));
+  await loadBackup(page, copy("one.json", [{ id: 1, name: "Rice", cents: 350, store: "", also: "" }]));
+  assert.equal(await text(page, "#admin-status"), "", "nor the line about a file that was not a backup copy");
+  await no(page);
+  await ctx.close();
+});
+await check("a donation saved on the computer that cannot be read: it is not shown, and that is said at the top of the window until a donation is next saved", async () => {
+  const LOST = "The donation saved on this computer could not be read, so it is not shown. If it was not finished, enter its items again. Tell an administrator.";
+  for (const broken of ["{\"lines\":[{\"name\":\"Green", "{\"lines\":[{\"name\":\"Rice\",\"cents\":-5,\"qty\":1}],\"started\":\"2026-12-20T10:00:00.000Z\"}", "\"gone\""]) {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "green beans", 5);
+    assert.equal(await visible(page, "#warning"), false);
+    await page.evaluate((t) => localStorage.setItem("sfbdi.donation.v2", t), broken);
+    await page.reload();
+    await page.waitForSelector("#s-home:visible");
+    assert.equal(await visible(page, "#warning"), true, broken);
+    assert.equal(await text(page, "#warning"), LOST, broken);
+    assert.equal(await visible(page, "#resume-btn"), false, "no donation in progress is offered");
+    assert.equal(await sideways(page), 0);
+    await page.rest();
+    await page.click("#start-btn");
+    assert.equal(await visible(page, "#s-donation"), true);
+    assert.deepEqual(await lines(page), [], "a new donation, with nothing in it");
+    await add(page, "rice", 2);
+    assert.equal((await lines(page)).length, 1);
+    assert.equal(await visible(page, "#warning"), false, "a donation was saved: the line about the unreadable one is gone");
+    await page.reload();
+    await page.waitForSelector("#s-home:visible");
+    assert.equal(await visible(page, "#warning"), false, "and it does not come back");
+    assert.equal(await visible(page, "#resume-btn"), true);
+    await ctx.close();
+  }
+  // a donation that can be read, and none at all, say nothing
+  const { ctx, page } = await fresh();
+  assert.equal(await visible(page, "#warning"), false);
+  await ctx.close();
+});
+await check("at 9,999 of one product “+” is dimmed and says why when it is clicked; “Finish” on a donation whose entries were all removed says so, and on one nothing was added to says that; the donation screen has a heading for a screen reader", async () => {
+  const { ctx, page } = await fresh();
+  await page.evaluate(() => localStorage.setItem("sfbdi.donation.v2", JSON.stringify({ lines: [{ key: 1, id: 0, name: "Rice", cents: 100, qty: 9998 }], started: new Date(Date.now() - 60000).toISOString(), changed: new Date().toISOString(), finished: null, listDate: "2026-11-01" })));
+  await page.reload();
+  await page.click("#resume-btn");
+  assert.deepEqual(await page.evaluate(() => Array.from(document.querySelectorAll("#s-donation h1, #s-donation h2"), (h) => h.tagName + " " + h.textContent)), ["H1 Donation", "H2 Add a product", "H2 This donation"]);
+  const plus = "#lines button[data-act=plus]";
+  await page.click(plus);
+  assert.deepEqual(await lines(page), ["Rice x9,999"]);
+  assert.equal(await page.getAttribute(plus, "aria-disabled"), "true", "at the limit + is dimmed");
+  assert.equal(await text(page, "#added"), "Rice: now 9,999.");
+  await page.rest();
+  const at = await page.locator(plus).boundingBox();           // a person can click a dimmed button (the script's own click waits for it to be enabled)
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  assert.deepEqual(await lines(page), ["Rice x9,999"], "nothing is added");
+  assert.equal(await text(page, "#added"), "Rice: 9,999 is the limit of one product in a donation.", "and the line says why");
+  assert.equal(await total(page), "$9,999.00");
+  await page.focus(plus);
+  await page.keyboard.press("Enter");
+  assert.equal(await text(page, "#added"), "Rice: 9,999 is the limit of one product in a donation.");
+  assert.deepEqual(await lines(page), ["Rice x9,999"]);
+  // every entry removed, then Finish
+  await page.click("#lines button[data-act=remove]");
+  assert.deepEqual(await lines(page), []);
+  await page.click("#finish-btn");
+  assert.equal(await text(page, "#ask-title"), "Complete this donation?");
+  assert.equal(await text(page, "#ask-text"), "All entries have been removed.");
+  await no(page);
+  await ctx.close();
+  // nothing ever added
+  const next = await fresh();
+  await next.page.click("#start-btn");
+  await next.page.click("#finish-btn");
+  assert.equal(await text(next.page, "#ask-text"), "No entries have been added.");
+  await no(next.page);
+  await next.ctx.close();
+});
 await check("Home's price-list line: one line with a dot between its two parts on a PC screen; in a narrow window the date takes a line of its own, without the dot", async () => {
   for (const [w, h, rows] of [[1366, 630, 1], [1280, 587, 1], [640, 500, 1], [390, 664, 2]]) {
     const { ctx, page } = await fresh({ viewport: { width: w, height: h } });
@@ -962,7 +1245,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     const listed = () => page.evaluate(() => document.querySelectorAll("#results .result").length);
     assert.equal(await listed(), 0, "an empty box: no list");
     assert.equal(await visible(page, "#results"), false);
-    assert.equal(await text(page, "#q-help"), "Type the product name.");
+    assert.equal(await text(page, "#q-help"), "Type what the product is (“green beans”), not only its brand.");
     await page.keyboard.press("ArrowDown");
     assert.equal(await page.evaluate(() => document.querySelectorAll("#results .active").length), 0, "↓ in an empty box highlights nothing");
     await page.keyboard.type("p");
@@ -976,7 +1259,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await add(page, "corn", 2);
     assert.equal(await page.inputValue("#q"), "");
     assert.equal(await listed(), 0, "after a product is added: no list");
-    assert.equal(await text(page, "#q-help"), "Type the product name.");
+    assert.equal(await text(page, "#q-help"), "Type what the product is (“green beans”), not only its brand.");
   });
   await check("products are in a list of products only: no empty list, and the reasons and corrections are never in one", async () => {
     const shape = () => page.evaluate(() => ({
@@ -1304,7 +1587,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await page.setViewportSize(SIZE);
     await page.reload();
   });
-  await check("1366 x 630 and 1280 x 587 (Edge's window on 1366 x 768 and 1280 x 720 screens): the whole card, with both lines of its foot, is in the window without scrolling, and its own spacing is the same in both", async () => {
+  await check("1366 x 630 and 1280 x 587 (Edge's window on 1366 x 768 and 1280 x 720 screens), and the heights between: the whole card, with both lines of its foot, is in the window without scrolling, and its own spacing is the same in both", async () => {
     if (await visible(page, "#s-home")) await page.click("#signout-btn");
     const inside = [];
     for (const [w, h] of [[1366, 630], [1280, 587]]) {
@@ -1323,6 +1606,15 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
       inside.push(JSON.stringify([card.height - logoTall, (await rect("#si-user")).top - card.top - logoTall, (await rect("#signin-submit")).top - card.top - logoTall, (await rect("#signin-foot")).height].map(Math.round)));
     }
     assert.equal(inside[0], inside[1], "the card is the same inside at both sizes, the logo's own height apart");
+    // between the two: a window 601 to 629 px tall used to have 16 px to scroll
+    for (const h of [629, 622, 615, 608, 601, 600]) {
+      await page.setViewportSize({ width: 1280, height: h });
+      await page.reload();
+      const card = await rect(".signin-card");
+      assert.equal(await page.evaluate(() => [document.documentElement.scrollHeight - window.innerHeight, window.scrollY].join(" ")), "0 0", h + " px tall: nothing to scroll");
+      assert.ok(card.top >= 3.5 && card.bottom <= h - 3.5, h + " px tall: the card at " + card.top + " to " + card.bottom);
+      assert.equal(await visible(page, "#signin-logo"), true, h + " px tall: the logo is there");
+    }
     await page.setViewportSize(SIZE);
     await page.reload();
   });
@@ -1540,7 +1832,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await text(page, "#finish-total"), money(sum));
     assert.equal(await text(page, "#finish-count"), "54 items");
     assert.equal(await text(page, "#finish-record"), "Record this total in the donation log.");
-    assert.match(await text(page, "#finish-list"), /^Finished today at .* · price list dated November 1, 2026$/);
+    assert.match(await text(page, "#finish-list"), /^Finished today at .* · price list last updated November 1, 2026$/);
     assert.equal(await inWindow(page, "#again-btn"), true, "Start Donation is in view without scrolling");
     await shot(page, "04-finish");
     await page.click("#again-btn");
@@ -2464,7 +2756,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await p2.click("#finish-print");
     const out = await p2.evaluate(() => window.printed);
     assert.match(out, /Strongsville Emergency Food Bank: Donation/);
-    assert.match(out, /Finished .* · price list dated November 1, 2026/);
+    assert.match(out, /Finished .* · price list last updated November 1, 2026/);
     assert.match(out, /Donation total\s*3\s*\$3\.81$/);
     assert.equal(await p2.locator("#print-area *").count(), 0);
   });
@@ -3318,14 +3610,14 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     assert.ok((await stored(page, KEYD)).finished);
     await page.click("#again-btn");
   });
-  await check("typed and nothing to choose: the line under the box does not say “Type the product name.”", async () => {
+  await check("typed and nothing to choose: the line under the box does not say what to type", async () => {
     await page.fill("#q", "diapers");
     assert.match(await text(page, "#results"), /“diapers” is not on the price list\./);
     assert.equal((await text(page, "#q-help")).trim(), "");
     await page.fill("#q", "zzzz");
     assert.equal((await text(page, "#q-help")).trim(), "");
     await page.fill("#q", "");
-    assert.equal(await text(page, "#q-help"), "Type the product name.", "an empty box: no list, and the line says what to do");
+    assert.equal(await text(page, "#q-help"), "Type what the product is (“green beans”), not only its brand.", "an empty box: no list, and the line says what to do");
     assert.equal(await page.locator("#results .result").count(), 0);
   });
   await check("Enter pressed once too often on − stops at 1 and never raises the quantity; a double-click on Remove leaves the keyboard in the product box", async () => {
@@ -3959,7 +4251,8 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
 {
   // The browser draws its scrollbars here, as Edge and Chrome on Windows do (every other run hides them).
   const { ctx, page } = await fresh({ launch: BROWSER === "chromium" ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {} });
-  const frame = () => page.evaluate(() => ({ wide: document.documentElement.getBoundingClientRect().width, tall: Math.max(0, document.documentElement.scrollHeight - window.innerHeight), finish: document.getElementById("finish-btn").getBoundingClientRect().left, y: window.scrollY }));
+  // "wide" is where the page's content ends (the page keeps the scrollbar's room itself: style.css)
+  const frame = () => page.evaluate(() => ({ wide: document.querySelector("main").getBoundingClientRect().right, tall: Math.max(0, document.documentElement.scrollHeight - window.innerHeight), finish: document.getElementById("finish-btn").getBoundingClientRect().left, y: window.scrollY }));
   await check("100% with the scrollbars drawn: the page is no longer than the window while names are typed, and nothing shifts sideways", async () => {
     await page.click("#start-btn");
     const first = await frame();
@@ -4035,8 +4328,8 @@ await check("300%: the ↓ key keeps the product box in the window, and every hi
   assert.equal(await page.evaluate(() => Math.round(window.scrollY)), at);
   await ctx.close();
 });
-await check("a finished donation opened again in a window 30 px shorter: the ↓ key reaches the last product, whole, and the page stays", async () => {
-  const { ctx, page } = await fresh({ viewport: { width: 1280, height: 600 } });
+await check("a finished donation opened again in a window 70 px shorter: the ↓ key reaches the last product, whole, and the page stays", async () => {
+  const { ctx, page } = await fresh({ viewport: { width: 1280, height: 560 } });   // short enough for the list to pass the window's edge (the card begins higher since 4.1)
   await page.click("#start-btn");
   for (const name of ["corn", "tuna", "rice"]) await add(page, name, 1);
   await page.click("#finish-btn");
@@ -4297,10 +4590,13 @@ for (const [w, h, zoom, button, words, first, later] of [[781, 360, "175%", "#it
     const { ctx, page } = await fresh({ viewport: { width: w, height: h } });
     await openList(page);
     await page.locator(button).scrollIntoViewIfNeeded();
-    const b = await page.locator(button).boundingBox();
+    let b = await page.locator(button).boundingBox();
     await page.click(button);
     const o = await page.locator(later).boundingBox();           // a later box of the window that opens, where the button was
     await page.keyboard.press("Escape");
+    await page.rest();
+    await page.evaluate((dy) => window.scrollBy(0, -dy), Math.round(o.y + 2 - b.y));   // the page as someone may have scrolled it: the button where that box opens
+    b = await page.locator(button).boundingBox();
     const x = Math.max(b.x, o.x) + 6, y = Math.max(b.y, o.y) + 6;
     assert.ok(x < Math.min(b.x + b.width, o.x + o.width) && y < Math.min(b.y + b.height, o.y + o.height), "the button lies over that box: " + JSON.stringify([b, o]));
     await page.rest();

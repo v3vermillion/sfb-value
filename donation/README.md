@@ -4,7 +4,7 @@ Built to the food bank's specification of 12/04/26 ("Donation Inventory APP") an
 look up the standard price of each donated product and keep a running total for the donation log.
 One file, `SEFB-Donation-Inventory.html`. It runs on the food bank's one PC by double-clicking it: no install, no internet.
 The same file is also served at https://sfb-value.forgetraining.workers.dev ("What to know" says what that changes).
-The sign-in screen and the Home screen show its version (for example `Version 3.8`). Each update raises it (3.9, 3.10
+The sign-in screen and the Home screen show its version (for example `Version 4.1`). Each update raises it (4.2, 4.3
 and on); the checks refuse an update that changes the file without raising it, so a version always names one file.
 
 ## Setting up the PC (once)
@@ -126,6 +126,6 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts and the reviews found, and the sign-in (256 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
+  shifts and the reviews found, and the sign-in (265 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; the `donation` workflow runs it in both)

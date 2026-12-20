@@ -12,8 +12,19 @@
 }
 * { box-sizing: border-box; }
 /* Nothing on a screen is smaller than this: 1rem is the smallest text size used anywhere below. */
-/* The page keeps its width whether or not it has a scrollbar: nothing shifts sideways when one comes or goes. */
-html { font-size: 20px; scrollbar-gutter: stable; }
+/* The page keeps its width whether or not it has a scrollbar: nothing shifts sideways when one comes or goes. While it
+   has none, the page keeps the scrollbar's room free on its right (--sbw: this browser's scrollbar, measured by ui.js;
+   100vw - 100% is the width of the scrollbar that is there, 0 without one). The browser's own "scrollbar-gutter: stable"
+   did the same but left that strip to the page's background, so the green bar stopped short of the window's edge: the
+   bar and the warning band are drawn across the strip (a shadow of their own colour: it makes nothing to scroll to).
+   A question's window is centred in the same width. */
+html { font-size: 20px; --sbw: 0px; }
+body { padding-right: calc(var(--sbw) - (100vw - 100%)); }
+.top { box-shadow: calc(var(--sbw) + 1px) 0 0 var(--green-dark); }
+.warning { box-shadow: calc(var(--sbw) + 1px) -2px 0 var(--amber), calc(var(--sbw) + 1px) 0 0 var(--amber-line);   /* the band, and under it its 2 px line */
+  clip-path: inset(0 calc(-1px - var(--sbw)) 0 0); }
+dialog { right: calc(var(--sbw) - (100vw - 100%)); }
+@media print { body { padding-right: 0; } .top, .warning { box-shadow: none; } }
 body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.35; overflow-wrap: break-word; }
 h1 { font-size: 1.9rem; margin: 0 0 .4rem; }
 h2 { font-size: 1.35rem; margin: 0 0 .5rem; }
@@ -110,10 +121,11 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
   .signin-card { padding: 0; border: 0; background: none; box-shadow: none; }
   #signin-foot { margin: 0; padding: .5rem 0; background: none; border-radius: 0; }
 }
-/* A window up to 600 px tall (Edge leaves 587 px on a 1280 x 720 screen): the room above and below the card gives
+/* A window under 630 px tall (Edge leaves 587 px on a 1280 x 720 screen): the room above and below the card gives
    way (4 px of it stay), never the card's own spacing, so the whole card with both lines of its foot and the room
-   for a reason of two lines is in the window. */
-@media (max-height: 600px) {
+   for a reason of two lines is in the window. (630 px is what the card with the logo over the name needs with its
+   full room; before 4.1 this began at 600 px, and a window 601 to 629 px tall had 16 px to scroll.) */
+@media (max-height: 629.9px) {
   body[data-screen="signin"] > main { padding-top: .2rem; padding-bottom: .2rem; }
 }
 /* A short window (a page zoomed to 125% and more, a phone on its side): the card closes up and the logo gives
@@ -132,6 +144,15 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
   #signin-form { margin-top: .5rem; }
 }
 .status { min-height: 1.4em; margin: 0 0 .3rem; }
+/* With nothing to say the line takes no room (it stays on the page, for a screen reader to hear the next thing said). */
+.status.empty { min-height: 0; margin: 0; }
+/* "Added 2 × …" and its "Undo" on one line; a line too long for both breaks inside the words, and "Undo" stays at its
+   end (it was dropping to a line of its own). */
+.col.lookup .status { display: flex; align-items: baseline; gap: .28rem; }   /* .28rem: the space between two words, so that after a sentence of one line “Undo” is where it was */
+.col.lookup .status > .added { min-width: 0; }
+.col.lookup .status > .link { flex: none; }
+#admin-q + .status { margin-top: .45rem; }
+#admin-q + .status.empty { margin-top: 0; }
 .added { color: var(--green-dark); font-weight: 600; }
 .text { max-width: 60rem; }
 .text h2 { margin-top: 1.1rem; }
@@ -268,7 +289,7 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 .table { width: 100%; border-collapse: collapse; margin: .7rem 0; }
 .table.narrow { margin: 1rem auto; text-align: left; }
 .table th { text-align: left; color: var(--quiet); border-bottom: 2px solid var(--line); padding: .35rem .4rem; }
-.table td { padding: .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table td { padding: .4rem; border-bottom: 1px solid var(--line); vertical-align: baseline; }   /* a row's words and its buttons' words stand on one line */
 .table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .table .also { color: var(--quiet); overflow-wrap: anywhere; }
 .table .acts { text-align: right; white-space: nowrap; }
@@ -288,6 +309,13 @@ dialog .stack { max-width: none; }
 dialog h2 { margin-bottom: .3rem; }
 /* The buttons of a dialog stay in view however short the window is. */
 .foot { position: sticky; bottom: 0; background: #fff; margin: 0; padding: .6rem 0 1.1rem; }
+/* More of the window's content lies under its buttons (a short window: 125% and more): a line over them with a soft
+   shadow above it, and, where there is room beside the buttons, the words for it (ui.js marks the window while more
+   lies below; it scrolls, and the mark goes at its end). */
+dialog.more .foot { box-shadow: 0 -1px 0 var(--line); }
+dialog.more .foot::after { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: .7rem; margin-bottom: 1px; background: linear-gradient(rgba(16, 40, 28, 0), rgba(16, 40, 28, .13)); pointer-events: none; }
+@media (min-width: 560px) { dialog.more .foot::before { content: "More below \2193"; margin-right: auto; align-self: center; color: var(--quiet); } }
+@media print { dialog.more .foot::before, dialog.more .foot::after { content: none; } }
 /* A form: a box the keyboard goes to is not left under the answers, at any size (150% and 175% too). */
 #edit { scroll-padding-bottom: 5.5rem; }
 /* A short or narrow window (a zoomed page): the two answers side by side and the words a little smaller, so the question
@@ -354,7 +382,7 @@ dialog h2 { margin-bottom: .3rem; }
 @media (max-width: 540px) { #finish-lines { width: calc(100% + 1rem); margin-left: 0; margin-right: -1rem; } }
 </style>
 </head>
-<body data-version="3.8">
+<body data-version="4.1">
 <header class="top no-print">
   <div class="brand">Strongsville Emergency Food Bank <span>Donation Inventory</span></div>
   <button type="button" id="home-btn" class="link" hidden>Home</button>
@@ -403,6 +431,7 @@ dialog h2 { margin-bottom: .3rem; }
 
   <!-- Donation -->
   <section id="s-donation" class="screen" hidden>
+    <h1 class="sr">Donation</h1>
     <div id="total-bar" class="bar">
       <span class="total-label">Running total</span>
       <span id="running-total" class="total-amount" aria-live="polite">$0.00</span>
@@ -413,7 +442,7 @@ dialog h2 { margin-bottom: .3rem; }
     <div class="cols">
       <div class="col lookup">
         <h2 class="sr">Add a product</h2>
-        <p class="status"><span id="added" class="added" role="status" aria-live="polite"></span> <button type="button" id="undo-btn" class="link" hidden>Undo</button></p>
+        <p class="status empty"><span id="added" class="added" role="status" aria-live="polite"></span> <button type="button" id="undo-btn" class="link" hidden>Undo</button></p>
         <div id="find">
           <label for="q" id="q-label">Start typing the product name</label>
           <div class="row">
@@ -484,11 +513,9 @@ dialog h2 { margin-bottom: .3rem; }
       <button type="button" id="guide-btn" class="secondary">Instructions</button>
       <input type="file" id="restore-file" accept=".json,application/json" hidden>
     </div>
-    <div class="row">
-      <label for="admin-q" class="inline">Find</label>
-      <input id="admin-q" type="text" autocomplete="off" spellcheck="false" maxlength="60">
-    </div>
-    <p class="status"><span id="admin-status" class="added" role="status" aria-live="polite"></span></p>
+    <label for="admin-q">Find</label>
+    <input id="admin-q" type="text" autocomplete="off" spellcheck="false" maxlength="60">
+    <p class="status empty"><span id="admin-status" class="added" role="status" aria-live="polite"></span></p>
     <p id="list-undo-row" class="quiet" hidden><span id="list-undo-text"></span> <button type="button" id="list-undo" class="link" aria-label="Undo: reinstate the previous list">Undo</button></p>
     <table id="admin-table" class="table">
       <thead><tr><th scope="col">Description</th><th scope="col" class="num">Price</th><th scope="col">Store</th><th scope="col">Other names</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
@@ -1488,7 +1515,9 @@ dialog h2 { margin-bottom: .3rem; }
     if (data.items.length > 5000) return { error: "That backup copy has too many items to load." };
     const r = readItems(data.items, true);
     if (!r || !r.items) return { error: "That backup copy is damaged" + (r && r.bad ? " at “" + String(r.bad).slice(0, 40) + "”." : ".") + " Choose another backup copy." };
-    const noWords = r.items.length > 0 && r.items.every((it) => it.also === undefined);   // made before "Other names" existed
+    // A copy of an emptied list would replace every item with nothing: refused, like a file that cannot be read.
+    if (!r.items.length) return { error: "That backup copy has no items in it, so it was not loaded. The price list was not changed. Choose another backup copy." };
+    const noWords = r.items.every((it) => it.also === undefined);   // made before "Other names" existed
     for (const it of r.items) if (it.also === undefined) it.also = "";
     return { items: r.items, noWords, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "", listStamp: isTime(data.listStamp) ? data.listStamp : "",
       savedAt: isTime(data.savedAt) && !isNaN(Date.parse(data.savedAt)) ? data.savedAt : "", nextId: nextId(r.items, data.nextId) };
@@ -1596,12 +1625,12 @@ dialog h2 { margin-bottom: .3rem; }
   function makeSignIn(user, password, salt) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(normUser(user) + "\n" + password, salt, PW_ROUNDS) }; }
   function checkSignIn(user, password, rec) { return checkHash(normUser(user) + "\n" + String(password == null ? "" : password), rec); }
   /**
-   * The food bank's sign-in: the owner's username and password of 2026-12-16 (version 3.4; the username is one word).
+   * The food bank's sign-in: the owner's username of 2026-12-16 (version 3.4; one word) and password of 2026-12-20 (version 3.9).
    * The repository is public, so only this is in it: the hash can be tried offline (docs/DECISIONS.md, 2026-12-14).
    * It is fixed in the file. Nothing on the computer changes it: not the browser's storage, not a backup copy
    * (docs/DECISIONS.md, 2026-12-16, "one sign-in"). A new one is a new version of the file (makeSignIn, new salt).
    */
-  const SIGN_IN = { salt: "54fa7b8c6ed1036d60e2ac367dec91e0", rounds: PW_ROUNDS, hash: "02a84751a14d62273a097fd01950e40b917b93ff39a6ea72d26e864a889a30c8" };
+  const SIGN_IN = { salt: "ae052c58e9578e2d6057d1317317d46f", rounds: PW_ROUNDS, hash: "e104a26d75638fc0340cfa9f5bbc036a583b57ac6e2ed633a61c1a6d08d9aaed" };
 
   return {
     CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,
@@ -1627,6 +1656,34 @@ dialog h2 { margin-bottom: .3rem; }
   const RETIRED = ["sfbdi.auth.v1", "sfbdi.signin.v1", "sfbdi.locked"];
   const VERSION = document.body.getAttribute("data-version") || "";
   $("no-start").remove();              // the page's own "could not start" line: the script is running
+  /**
+   * The width of this browser's scrollbar, for style.css (--sbw): the page keeps that room free on its right while it
+   * has no scrollbar, so nothing shifts sideways when one comes, and the green bar is drawn across it. 0 where
+   * scrollbars lie over the page (a phone). Measured again when the window changes: zooming changes it.
+   */
+  function measureScrollbar() {
+    const box = document.createElement("div"), inner = document.createElement("div");
+    box.style.cssText = "position:absolute;top:-200px;left:0;width:100px;height:50px;overflow-y:scroll;visibility:hidden";
+    box.appendChild(inner);
+    document.body.appendChild(box);
+    const w = Math.max(0, box.getBoundingClientRect().width - inner.getBoundingClientRect().width);
+    box.remove();
+    document.documentElement.style.setProperty("--sbw", w + "px");
+  }
+  measureScrollbar();
+  window.addEventListener("resize", measureScrollbar);
+  /**
+   * A question's window ("ask", "edit") whose content goes on under its buttons, in a window too short for all of it:
+   * marked, and drawn so (style.css: a line and a soft shadow over the buttons, and “More below” beside them). Looked at again when it
+   * opens, is scrolled, or changes size.
+   */
+  function markMore(d) { d.classList.toggle("more", d.open && d.scrollHeight - d.scrollTop - d.clientHeight > 2); }
+  for (const id of ["ask", "edit"]) {
+    const d = $(id), again = () => markMore(d);
+    d.addEventListener("scroll", again);
+    window.addEventListener("resize", again);
+    if (window.ResizeObserver) { const seen = new ResizeObserver(again); seen.observe(d); if (d.firstElementChild) seen.observe(d.firstElementChild); }
+  }
 
   function el(tag, props, kids) {
     const n = document.createElement(tag);
@@ -1747,6 +1804,7 @@ dialog h2 { margin-bottom: .3rem; }
       }
     }
     if (key === KEY.list) unwarn("damaged");        // a list was written: the message about the unreadable one no longer holds
+    if (key === KEY.donation) unwarn("lostdon");    // so was a donation
     remember();
   }
   /** The finished copy on the disk under the donation is this window's last donation, which it could not write as the last one: the only copy of it there. */
@@ -1760,6 +1818,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (key === KEY.donation && (othersDon("") || ownLastCopy())) { delete memory[key]; unsaved.delete(key); storageWorked(key, false); remember(); return; }
     try { localStorage.removeItem(key); unsaved.delete(key); delete memory[key]; storageWorked(key, false); mirror(key, null); }
     catch (e) { delete memory[key]; unsaved.add(key); storageFailed(key); }
+    if (key === KEY.donation) unwarn("lostdon");
     remember();
   }
   const KEPT = [KEY.list, KEY.donation, KEY.donationV1, KEY.last, KEY.before];
@@ -1868,9 +1927,14 @@ dialog h2 { margin-bottom: .3rem; }
     unwarn("damaged");
     return l;
   }
+  const LOST_DONATION = "The donation saved on this computer could not be read, so it is not shown. If it was not finished, enter its items again. Tell an administrator.";
   function readDonNow() {
     if (!unsaved.has(KEY.donation)) donClock = clockOf(KEY.donation);   // what is on the disk now, read by this window (othersDon)
     const d = C.readDonation(load(KEY.donation));
+    // One that is there and cannot be read is not shown, and that is said (as for the price list): the volunteer
+    // would otherwise find an empty donation and not know that entries are gone. It is said until a donation is next
+    // saved or erased here.
+    if (!d && rawGet(KEY.donation) != null) warn("lostdon", LOST_DONATION); else unwarn("lostdon");
     if (d) return d;
     if (rawGet(KEY.donationV1) == null) return null;
     const old = C.readDonation(load(KEY.donationV1));          // a donation left by the first version of the app
@@ -2076,6 +2140,7 @@ dialog h2 { margin-bottom: .3rem; }
       askDone = resolve;
       $("ask").showModal();
       $("ask").scrollTop = 0;            // at its heading, never where an earlier question was rolled to (a zoomed page)
+      markMore($("ask"));
       $(opts.focus === "yes" ? "ask-yes" : "ask-no").focus({ preventScroll: window.innerHeight <= 180 });   // there (style.css) the question is read first
     });
   }
@@ -2366,6 +2431,7 @@ dialog h2 { margin-bottom: .3rem; }
     shortened = false;
   }
   const PICK_HELP = "Click the product, or press ↓ to highlight it, then Enter.";
+  const EMPTY_HELP = "Type what the product is (“green beans”), not only its brand.";   // under the empty box: what to type (the box's own name already says to type)
   let helpText = "", helpFix = false;   // what the line under the box says, and whether a correction is offered
   /** The line under the box. A short window (200% in a small window, 300%): the line would push the correction out of
    *  the window, and the correction says "Press Enter or click" itself; after Enter (the line grows) it is said. Decided
@@ -2389,7 +2455,7 @@ dialog h2 { margin-bottom: .3rem; }
     // An empty box lists nothing: the products are listed from the first letter typed, and go when the box is emptied
     // (the owner, 2026-12-14). Nobody looks for a product by reading the whole list, and on a zoomed page it stood
     // between the box and the donation and took the mouse wheel.
-    if (!said) { active = -1; helpText = "Type the product name."; helpFix = false; $("q-help").classList.remove("nudge"); setHelp(); markActive(); return; }
+    if (!said) { active = -1; helpText = EMPTY_HELP; helpFix = false; $("q-help").classList.remove("nudge"); setHelp(); markActive(); return; }
     const r = C.search(list.items, typed);
     const sure = r.starts.length + r.others.length;
     if (r.digits) note("That looks like a quantity. Choose the product first, then type the quantity.", true);
@@ -2422,7 +2488,7 @@ dialog h2 { margin-bottom: .3rem; }
     const single = Boolean(said) && !r.digits && !noAuto && r.starts.length === 1 && shown.length === 1;
     if (active >= shown.length) active = -1;
     if (active < 0 && single) active = 0;
-    helpText = !shown.length ? (said ? "" : "Type the product name.")      // typed, and nothing to choose: the list says why
+    helpText = !shown.length ? (said ? "" : EMPTY_HELP)      // typed, and nothing to choose: the list says why
       : active === 0 && single ? "Press Enter or click to choose this product."
       : PICK_HELP;
     helpFix = !sure && r.fixes.length > 0;
@@ -2600,6 +2666,7 @@ dialog h2 { margin-bottom: .3rem; }
   function say(text) {
     $("added").textContent = text || "";
     $("undo-btn").hidden = !undo;
+    $("added").parentNode.classList.toggle("empty", !text && !undo);   // nothing to say: the line takes no room (style.css)
   }
   /** Every change to the donation goes through here: it is saved, shown, and can be taken back once. */
   function setLines(lines, text) {
@@ -2779,6 +2846,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (act === "remove") setLines(C.removeLine(don.lines, key), "Removed " + num(l.qty) + " × " + l.name + ".");
     else if (act === "plus" && l.qty < C.MAX_QTY) setLines(C.setLineQty(don.lines, key, l.qty + 1), l.name + ": now " + num(l.qty + 1) + ".");
     else if (act === "minus" && l.qty > 1) setLines(C.setLineQty(don.lines, key, l.qty - 1), l.name + ": now " + num(l.qty - 1) + ".");
+    else if (act === "plus") { say(l.name + ": " + num(C.MAX_QTY) + " is the limit of one product in a donation."); return; }   // the dimmed + says why
     else return;
     showHave();
     if (e.detail === 0) {              // pressed with the keyboard: stay on the same button
@@ -2830,7 +2898,7 @@ dialog h2 { margin-bottom: .3rem; }
     if (!don.lines.length) {
       const fin = finishedAs(don);                               // finished once, opened again and emptied
       const asked = don.started;
-      const end = await ask({ title: "Complete this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : "No entries have been added.", yes: "Yes, complete", no: "No, continue" });
+      const end = await ask({ title: "Complete this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : don.changed !== don.started ? "All entries have been removed." : "No entries have been added.", yes: "Yes, complete", no: "No, continue" });
       if (!don || current !== "donation" || don.started !== asked || don.lines.length) return;   // changed in another window meanwhile: its lines are on the screen
       if (end) {
         don = null; saveDon();
@@ -2885,7 +2953,7 @@ dialog h2 { margin-bottom: .3rem; }
     const body = $("finish-lines").tBodies[0];
     body.textContent = "";
     for (const l of d.lines) body.appendChild(el("tr", null, [el("td", { text: l.name }), el("td", { class: "num", text: num(l.qty) }), el("td", { class: "num", text: C.formatMoney(l.cents) }), el("td", { class: "num", text: C.formatMoney(C.lineTotal(l)) })]));
-    $("finish-list").textContent = [d.finished ? "Finished " + when(d.finished) : "", d.listDate ? "price list dated " + longDate(d.listDate) : ""].filter(Boolean).join(" · ");
+    $("finish-list").textContent = [d.finished ? "Finished " + when(d.finished) : "", d.listDate ? "price list last updated " + longDate(d.listDate) : ""].filter(Boolean).join(" · ");
   }
   $("finish-back").addEventListener("click", () => {
     reread();                                                  // what another window did in the meantime comes first
@@ -2926,7 +2994,7 @@ dialog h2 { margin-bottom: .3rem; }
     } else if (job === "donation") {
       const d = current === "finish" && viewLast ? last : don;
       if (d && d.lines.length) {
-        head(d.finished ? "Donation" : "Donation in progress", [d.finished ? "Finished " + new Date(d.finished).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) : "Not finished · printed " + new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }), d.listDate ? "price list dated " + longDate(d.listDate) : ""].filter(Boolean).join(" · "));
+        head(d.finished ? "Donation" : "Donation in progress", [d.finished ? "Finished " + new Date(d.finished).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) : "Not finished · printed " + new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }), d.listDate ? "price list last updated " + longDate(d.listDate) : ""].filter(Boolean).join(" · "));
         const cell = (tag, text, num) => el(tag, num ? { class: "num", text } : { text });
         area.appendChild(el("table", null, [
           el("thead", null, [el("tr", null, [cell("th", "Product"), cell("th", "Quantity", 1), cell("th", "Each", 1), cell("th", "Total", 1)])]),
@@ -3032,7 +3100,7 @@ dialog h2 { margin-bottom: .3rem; }
     for (const v of Array.from(new Set(list.items.map((it) => it.store).filter(Boolean))).sort()) dl.appendChild(el("option", { value: v }));
   }
   /** The line above the list. bad: something could not be done. */
-  function said(text, bad) { const box = $("admin-status"); box.textContent = text; box.className = bad ? "error" : "added"; }
+  function said(text, bad) { const box = $("admin-status"); box.textContent = text; box.className = bad ? "error" : "added"; box.parentNode.classList.toggle("empty", !text); }
   /** The browser could not write that value just now (the red warning at the top says so): the line here never says "Saved". */
   const NO_UNDO = " This browser could not save the previous list, so “Undo” works only until this window is closed.";
   const notSaved = (key) => unsaved.has(key);
@@ -3060,6 +3128,7 @@ dialog h2 { margin-bottom: .3rem; }
     $("e-name-error").textContent = ""; $("e-price-error").textContent = "";
     $("edit").showModal();
     $("edit").scrollTop = 0;
+    markMore($("edit"));               // once it is at its heading (it opens where it was rolled to last time)
     $("e-name").focus();
     // at its heading: Firefox rolls the form to the box a moment later (not once the keyboard has moved on to another box)
     requestAnimationFrame(() => { if (document.activeElement === $("e-name")) $("edit").scrollTop = 0; });
@@ -3160,6 +3229,7 @@ dialog h2 { margin-bottom: .3rem; }
   $("restore-file").addEventListener("change", () => {
     const f = $("restore-file").files[0];
     if (!f || !unlocked) return;
+    said("");                             // what was said about a file chosen before is not left under the question about this one
     if (f.size > 2000000) { said("That file is too large to be a backup copy.", true); return; }
     const reader = new FileReader();
     reader.onload = async () => {

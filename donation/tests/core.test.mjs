@@ -237,6 +237,10 @@ test("backup: what is saved loads back the same, ids and search words included; 
   assert.equal(C.parseBackup(v1).savedAt, "", "an earlier copy has none");
   assert.equal(C.parseBackup(C.makeBackup(items, listDate, 125).replace(/"savedAt":\s*"[^"]*"/, '"savedAt":"not a time"')).savedAt, "");
   assert.equal(C.parseBackup("hello").error, "That file is not a backup copy from this app. Choose another file.");
+  // a copy of an emptied list would replace every item with nothing
+  const none = C.parseBackup(C.makeBackup([], listDate, 125));
+  assert.equal(none.error, "That backup copy has no items in it, so it was not loaded. The price list was not changed. Choose another backup copy.");
+  assert.equal(none.items, undefined, "nothing to load is handed on");
   // a copy cut short (a failed download, a full USB drive) is called damaged: it is a backup copy, and it cannot be used
   assert.equal(C.parseBackup(C.makeBackup(items, listDate, 125).slice(0, 700)).error, "That backup copy is damaged and cannot be read. Choose another backup copy.");
   assert.ok(C.parseBackup("hello").error);
@@ -304,6 +308,9 @@ test("the username of version 3.4 is one word: SEFBValue signs in, the earlier S
   // the file's own sign-in is a new one: not the record of versions 3.1 to 3.3, whose username had the space
   assert.notEqual(C.SIGN_IN.hash, "faeeea1501f62d6f6b80f24513edaee8f0d31fd3060517ccd8d148e94564167d", "core.js still holds the sign-in of version 3.3");
   assert.notEqual(C.SIGN_IN.salt, "b64ae0902195d4f9be385b42c177e816", "a new sign-in has a new salt");
+  // nor the record of versions 3.4 to 3.8: the owner chose a new password for 3.9 (the username stayed)
+  assert.notEqual(C.SIGN_IN.hash, "02a84751a14d62273a097fd01950e40b917b93ff39a6ea72d26e864a889a30c8", "core.js still holds the sign-in of version 3.8");
+  assert.notEqual(C.SIGN_IN.salt, "54fa7b8c6ed1036d60e2ac367dec91e0", "a new sign-in has a new salt");
 });
 
 test("one sign-in, and no other password: nothing in the app makes, keeps or reads one", () => {

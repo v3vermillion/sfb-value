@@ -13,6 +13,34 @@
   const RETIRED = ["sfbdi.auth.v1", "sfbdi.signin.v1", "sfbdi.locked"];
   const VERSION = document.body.getAttribute("data-version") || "";
   $("no-start").remove();              // the page's own "could not start" line: the script is running
+  /**
+   * The width of this browser's scrollbar, for style.css (--sbw): the page keeps that room free on its right while it
+   * has no scrollbar, so nothing shifts sideways when one comes, and the green bar is drawn across it. 0 where
+   * scrollbars lie over the page (a phone). Measured again when the window changes: zooming changes it.
+   */
+  function measureScrollbar() {
+    const box = document.createElement("div"), inner = document.createElement("div");
+    box.style.cssText = "position:absolute;top:-200px;left:0;width:100px;height:50px;overflow-y:scroll;visibility:hidden";
+    box.appendChild(inner);
+    document.body.appendChild(box);
+    const w = Math.max(0, box.getBoundingClientRect().width - inner.getBoundingClientRect().width);
+    box.remove();
+    document.documentElement.style.setProperty("--sbw", w + "px");
+  }
+  measureScrollbar();
+  window.addEventListener("resize", measureScrollbar);
+  /**
+   * A question's window ("ask", "edit") whose content goes on under its buttons, in a window too short for all of it:
+   * marked, and drawn so (style.css: a line and a soft shadow over the buttons, and “More below” beside them). Looked at again when it
+   * opens, is scrolled, or changes size.
+   */
+  function markMore(d) { d.classList.toggle("more", d.open && d.scrollHeight - d.scrollTop - d.clientHeight > 2); }
+  for (const id of ["ask", "edit"]) {
+    const d = $(id), again = () => markMore(d);
+    d.addEventListener("scroll", again);
+    window.addEventListener("resize", again);
+    if (window.ResizeObserver) { const seen = new ResizeObserver(again); seen.observe(d); if (d.firstElementChild) seen.observe(d.firstElementChild); }
+  }
 
   function el(tag, props, kids) {
     const n = document.createElement(tag);
@@ -133,6 +161,7 @@
       }
     }
     if (key === KEY.list) unwarn("damaged");        // a list was written: the message about the unreadable one no longer holds
+    if (key === KEY.donation) unwarn("lostdon");    // so was a donation
     remember();
   }
   /** The finished copy on the disk under the donation is this window's last donation, which it could not write as the last one: the only copy of it there. */
@@ -146,6 +175,7 @@
     if (key === KEY.donation && (othersDon("") || ownLastCopy())) { delete memory[key]; unsaved.delete(key); storageWorked(key, false); remember(); return; }
     try { localStorage.removeItem(key); unsaved.delete(key); delete memory[key]; storageWorked(key, false); mirror(key, null); }
     catch (e) { delete memory[key]; unsaved.add(key); storageFailed(key); }
+    if (key === KEY.donation) unwarn("lostdon");
     remember();
   }
   const KEPT = [KEY.list, KEY.donation, KEY.donationV1, KEY.last, KEY.before];
@@ -254,9 +284,14 @@
     unwarn("damaged");
     return l;
   }
+  const LOST_DONATION = "The donation saved on this computer could not be read, so it is not shown. If it was not finished, enter its items again. Tell an administrator.";
   function readDonNow() {
     if (!unsaved.has(KEY.donation)) donClock = clockOf(KEY.donation);   // what is on the disk now, read by this window (othersDon)
     const d = C.readDonation(load(KEY.donation));
+    // One that is there and cannot be read is not shown, and that is said (as for the price list): the volunteer
+    // would otherwise find an empty donation and not know that entries are gone. It is said until a donation is next
+    // saved or erased here.
+    if (!d && rawGet(KEY.donation) != null) warn("lostdon", LOST_DONATION); else unwarn("lostdon");
     if (d) return d;
     if (rawGet(KEY.donationV1) == null) return null;
     const old = C.readDonation(load(KEY.donationV1));          // a donation left by the first version of the app
@@ -462,6 +497,7 @@
       askDone = resolve;
       $("ask").showModal();
       $("ask").scrollTop = 0;            // at its heading, never where an earlier question was rolled to (a zoomed page)
+      markMore($("ask"));
       $(opts.focus === "yes" ? "ask-yes" : "ask-no").focus({ preventScroll: window.innerHeight <= 180 });   // there (style.css) the question is read first
     });
   }
@@ -752,6 +788,7 @@
     shortened = false;
   }
   const PICK_HELP = "Click the product, or press ↓ to highlight it, then Enter.";
+  const EMPTY_HELP = "Type what the product is (“green beans”), not only its brand.";   // under the empty box: what to type (the box's own name already says to type)
   let helpText = "", helpFix = false;   // what the line under the box says, and whether a correction is offered
   /** The line under the box. A short window (200% in a small window, 300%): the line would push the correction out of
    *  the window, and the correction says "Press Enter or click" itself; after Enter (the line grows) it is said. Decided
@@ -775,7 +812,7 @@
     // An empty box lists nothing: the products are listed from the first letter typed, and go when the box is emptied
     // (the owner, 2026-12-14). Nobody looks for a product by reading the whole list, and on a zoomed page it stood
     // between the box and the donation and took the mouse wheel.
-    if (!said) { active = -1; helpText = "Type the product name."; helpFix = false; $("q-help").classList.remove("nudge"); setHelp(); markActive(); return; }
+    if (!said) { active = -1; helpText = EMPTY_HELP; helpFix = false; $("q-help").classList.remove("nudge"); setHelp(); markActive(); return; }
     const r = C.search(list.items, typed);
     const sure = r.starts.length + r.others.length;
     if (r.digits) note("That looks like a quantity. Choose the product first, then type the quantity.", true);
@@ -808,7 +845,7 @@
     const single = Boolean(said) && !r.digits && !noAuto && r.starts.length === 1 && shown.length === 1;
     if (active >= shown.length) active = -1;
     if (active < 0 && single) active = 0;
-    helpText = !shown.length ? (said ? "" : "Type the product name.")      // typed, and nothing to choose: the list says why
+    helpText = !shown.length ? (said ? "" : EMPTY_HELP)      // typed, and nothing to choose: the list says why
       : active === 0 && single ? "Press Enter or click to choose this product."
       : PICK_HELP;
     helpFix = !sure && r.fixes.length > 0;
@@ -986,6 +1023,7 @@
   function say(text) {
     $("added").textContent = text || "";
     $("undo-btn").hidden = !undo;
+    $("added").parentNode.classList.toggle("empty", !text && !undo);   // nothing to say: the line takes no room (style.css)
   }
   /** Every change to the donation goes through here: it is saved, shown, and can be taken back once. */
   function setLines(lines, text) {
@@ -1165,6 +1203,7 @@
     if (act === "remove") setLines(C.removeLine(don.lines, key), "Removed " + num(l.qty) + " × " + l.name + ".");
     else if (act === "plus" && l.qty < C.MAX_QTY) setLines(C.setLineQty(don.lines, key, l.qty + 1), l.name + ": now " + num(l.qty + 1) + ".");
     else if (act === "minus" && l.qty > 1) setLines(C.setLineQty(don.lines, key, l.qty - 1), l.name + ": now " + num(l.qty - 1) + ".");
+    else if (act === "plus") { say(l.name + ": " + num(C.MAX_QTY) + " is the limit of one product in a donation."); return; }   // the dimmed + says why
     else return;
     showHave();
     if (e.detail === 0) {              // pressed with the keyboard: stay on the same button
@@ -1216,7 +1255,7 @@
     if (!don.lines.length) {
       const fin = finishedAs(don);                               // finished once, opened again and emptied
       const asked = don.started;
-      const end = await ask({ title: "Complete this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : "No entries have been added.", yes: "Yes, complete", no: "No, continue" });
+      const end = await ask({ title: "Complete this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : don.changed !== don.started ? "All entries have been removed." : "No entries have been added.", yes: "Yes, complete", no: "No, continue" });
       if (!don || current !== "donation" || don.started !== asked || don.lines.length) return;   // changed in another window meanwhile: its lines are on the screen
       if (end) {
         don = null; saveDon();
@@ -1271,7 +1310,7 @@
     const body = $("finish-lines").tBodies[0];
     body.textContent = "";
     for (const l of d.lines) body.appendChild(el("tr", null, [el("td", { text: l.name }), el("td", { class: "num", text: num(l.qty) }), el("td", { class: "num", text: C.formatMoney(l.cents) }), el("td", { class: "num", text: C.formatMoney(C.lineTotal(l)) })]));
-    $("finish-list").textContent = [d.finished ? "Finished " + when(d.finished) : "", d.listDate ? "price list dated " + longDate(d.listDate) : ""].filter(Boolean).join(" · ");
+    $("finish-list").textContent = [d.finished ? "Finished " + when(d.finished) : "", d.listDate ? "price list last updated " + longDate(d.listDate) : ""].filter(Boolean).join(" · ");
   }
   $("finish-back").addEventListener("click", () => {
     reread();                                                  // what another window did in the meantime comes first
@@ -1312,7 +1351,7 @@
     } else if (job === "donation") {
       const d = current === "finish" && viewLast ? last : don;
       if (d && d.lines.length) {
-        head(d.finished ? "Donation" : "Donation in progress", [d.finished ? "Finished " + new Date(d.finished).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) : "Not finished · printed " + new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }), d.listDate ? "price list dated " + longDate(d.listDate) : ""].filter(Boolean).join(" · "));
+        head(d.finished ? "Donation" : "Donation in progress", [d.finished ? "Finished " + new Date(d.finished).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) : "Not finished · printed " + new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }), d.listDate ? "price list last updated " + longDate(d.listDate) : ""].filter(Boolean).join(" · "));
         const cell = (tag, text, num) => el(tag, num ? { class: "num", text } : { text });
         area.appendChild(el("table", null, [
           el("thead", null, [el("tr", null, [cell("th", "Product"), cell("th", "Quantity", 1), cell("th", "Each", 1), cell("th", "Total", 1)])]),
@@ -1418,7 +1457,7 @@
     for (const v of Array.from(new Set(list.items.map((it) => it.store).filter(Boolean))).sort()) dl.appendChild(el("option", { value: v }));
   }
   /** The line above the list. bad: something could not be done. */
-  function said(text, bad) { const box = $("admin-status"); box.textContent = text; box.className = bad ? "error" : "added"; }
+  function said(text, bad) { const box = $("admin-status"); box.textContent = text; box.className = bad ? "error" : "added"; box.parentNode.classList.toggle("empty", !text); }
   /** The browser could not write that value just now (the red warning at the top says so): the line here never says "Saved". */
   const NO_UNDO = " This browser could not save the previous list, so “Undo” works only until this window is closed.";
   const notSaved = (key) => unsaved.has(key);
@@ -1446,6 +1485,7 @@
     $("e-name-error").textContent = ""; $("e-price-error").textContent = "";
     $("edit").showModal();
     $("edit").scrollTop = 0;
+    markMore($("edit"));               // once it is at its heading (it opens where it was rolled to last time)
     $("e-name").focus();
     // at its heading: Firefox rolls the form to the box a moment later (not once the keyboard has moved on to another box)
     requestAnimationFrame(() => { if (document.activeElement === $("e-name")) $("edit").scrollTop = 0; });
@@ -1546,6 +1586,7 @@
   $("restore-file").addEventListener("change", () => {
     const f = $("restore-file").files[0];
     if (!f || !unlocked) return;
+    said("");                             // what was said about a file chosen before is not left under the question about this one
     if (f.size > 2000000) { said("That file is too large to be a backup copy.", true); return; }
     const reader = new FileReader();
     reader.onload = async () => {
