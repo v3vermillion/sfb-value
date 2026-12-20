@@ -861,6 +861,40 @@ await check("a window the browser brings back from its back/forward cache asks f
   assert.equal(await visible(page, "#s-home"), true);
   await ctx.close();
 });
+await check("no blank band over the box's name before anything is said, the line under the empty box does not repeat the name, and “Added …” takes its line when it comes; the Price list: “Find” over its box, no blank band under it, a row's words and its buttons' words on one line", async () => {
+  const { ctx, page } = await fresh();
+  const m = (sel) => page.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), h: Math.round(b.height) }; }, sel);
+  // where the words of an element stand (the bottom of their first line)
+  const words = (sel) => page.evaluate((q) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(q)); return Math.round(r.getClientRects()[0].bottom); }, sel);
+  await page.click("#start-btn");
+  assert.equal((await m(".col.lookup .status")).h, 0, "nothing said yet: the line takes no room");
+  assert.ok((await m("#q-label")).top - (await m(".col.lookup")).top <= 28, "the box's name is at the top of its card: " + JSON.stringify([await m("#q-label"), await m(".col.lookup")]));
+  assert.ok(Math.abs((await m("#q-label")).top - (await m(".col.tally h2")).top) <= 12, "level with “This donation” beside it");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".col.lookup .status")).display), "block", "the line is still on the page, for a screen reader to hear what is said next");
+  const label = await text(page, "#q-label"), help = await text(page, "#q-help");
+  assert.equal(label, "Start typing the product name");
+  assert.ok(!help.toLowerCase().includes("type the product name"), "the line under the box says something the name does not: " + help);
+  await add(page, "jam", 2);
+  assert.match(await text(page, "#added"), /^Added 2 × /);
+  assert.ok((await m(".col.lookup .status")).h >= 27, "“Added …” has its line");
+  assert.ok((await m("#q-label")).top >= (await m(".col.lookup .status")).bottom, "over the box's name");
+  await page.waitForTimeout(900);
+  await page.click("#undo-btn");
+  assert.notEqual(await text(page, "#added"), "", "what Undo did is said");
+  assert.ok((await m(".col.lookup .status")).h >= 27, "on that line");
+  await page.waitForTimeout(900);
+  await page.click("#home-btn");
+  await openList(page);
+  const find = await m("label[for=admin-q]"), box = await m("#admin-q"), table = await m("#admin-table thead");
+  assert.ok(find.bottom <= box.top && find.left === box.left, "“Find” is over its box, on its left edge, as every other name of a box: " + JSON.stringify([find, box]));
+  assert.equal((await m("#s-admin .status")).h, 0, "nothing said: no line");
+  assert.ok(table.top - box.bottom <= 24, "the list begins under the box: " + (table.top - box.bottom) + " px");
+  assert.ok(Math.abs((await words("#admin-table tbody tr:first-child td:first-child")) - (await words("#admin-table tbody tr:first-child .acts button"))) <= 1, "a row's description and “Change” stand on one line");
+  assert.ok(Math.abs((await words("#admin-table tbody tr:nth-child(2) td.num")) - (await words("#admin-table tbody tr:nth-child(2) .acts button"))) <= 1, "its price too");
+  await page.fill("#admin-q", "zzzz");
+  assert.equal(await sideways(page), 0);
+  await ctx.close();
+});
 await check("Home's price-list line: one line with a dot between its two parts on a PC screen; in a narrow window the date takes a line of its own, without the dot", async () => {
   for (const [w, h, rows] of [[1366, 630, 1], [1280, 587, 1], [640, 500, 1], [390, 664, 2]]) {
     const { ctx, page } = await fresh({ viewport: { width: w, height: h } });
@@ -962,7 +996,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     const listed = () => page.evaluate(() => document.querySelectorAll("#results .result").length);
     assert.equal(await listed(), 0, "an empty box: no list");
     assert.equal(await visible(page, "#results"), false);
-    assert.equal(await text(page, "#q-help"), "Type the product name.");
+    assert.equal(await text(page, "#q-help"), "Type what the product is (“green beans”), not only its brand.");
     await page.keyboard.press("ArrowDown");
     assert.equal(await page.evaluate(() => document.querySelectorAll("#results .active").length), 0, "↓ in an empty box highlights nothing");
     await page.keyboard.type("p");
@@ -976,7 +1010,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await add(page, "corn", 2);
     assert.equal(await page.inputValue("#q"), "");
     assert.equal(await listed(), 0, "after a product is added: no list");
-    assert.equal(await text(page, "#q-help"), "Type the product name.");
+    assert.equal(await text(page, "#q-help"), "Type what the product is (“green beans”), not only its brand.");
   });
   await check("products are in a list of products only: no empty list, and the reasons and corrections are never in one", async () => {
     const shape = () => page.evaluate(() => ({
@@ -1540,7 +1574,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     assert.equal(await text(page, "#finish-total"), money(sum));
     assert.equal(await text(page, "#finish-count"), "54 items");
     assert.equal(await text(page, "#finish-record"), "Record this total in the donation log.");
-    assert.match(await text(page, "#finish-list"), /^Finished today at .* · price list dated November 1, 2026$/);
+    assert.match(await text(page, "#finish-list"), /^Finished today at .* · price list last updated November 1, 2026$/);
     assert.equal(await inWindow(page, "#again-btn"), true, "Start Donation is in view without scrolling");
     await shot(page, "04-finish");
     await page.click("#again-btn");
@@ -2464,7 +2498,7 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await p2.click("#finish-print");
     const out = await p2.evaluate(() => window.printed);
     assert.match(out, /Strongsville Emergency Food Bank: Donation/);
-    assert.match(out, /Finished .* · price list dated November 1, 2026/);
+    assert.match(out, /Finished .* · price list last updated November 1, 2026/);
     assert.match(out, /Donation total\s*3\s*\$3\.81$/);
     assert.equal(await p2.locator("#print-area *").count(), 0);
   });
@@ -3318,14 +3352,14 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     assert.ok((await stored(page, KEYD)).finished);
     await page.click("#again-btn");
   });
-  await check("typed and nothing to choose: the line under the box does not say “Type the product name.”", async () => {
+  await check("typed and nothing to choose: the line under the box does not say what to type", async () => {
     await page.fill("#q", "diapers");
     assert.match(await text(page, "#results"), /“diapers” is not on the price list\./);
     assert.equal((await text(page, "#q-help")).trim(), "");
     await page.fill("#q", "zzzz");
     assert.equal((await text(page, "#q-help")).trim(), "");
     await page.fill("#q", "");
-    assert.equal(await text(page, "#q-help"), "Type the product name.", "an empty box: no list, and the line says what to do");
+    assert.equal(await text(page, "#q-help"), "Type what the product is (“green beans”), not only its brand.", "an empty box: no list, and the line says what to do");
     assert.equal(await page.locator("#results .result").count(), 0);
   });
   await check("Enter pressed once too often on − stops at 1 and never raises the quantity; a double-click on Remove leaves the keyboard in the product box", async () => {
@@ -4035,8 +4069,8 @@ await check("300%: the ↓ key keeps the product box in the window, and every hi
   assert.equal(await page.evaluate(() => Math.round(window.scrollY)), at);
   await ctx.close();
 });
-await check("a finished donation opened again in a window 30 px shorter: the ↓ key reaches the last product, whole, and the page stays", async () => {
-  const { ctx, page } = await fresh({ viewport: { width: 1280, height: 600 } });
+await check("a finished donation opened again in a window 70 px shorter: the ↓ key reaches the last product, whole, and the page stays", async () => {
+  const { ctx, page } = await fresh({ viewport: { width: 1280, height: 560 } });   // short enough for the list to pass the window's edge (the card begins higher since 4.1)
   await page.click("#start-btn");
   for (const name of ["corn", "tuna", "rice"]) await add(page, name, 1);
   await page.click("#finish-btn");
@@ -4297,10 +4331,13 @@ for (const [w, h, zoom, button, words, first, later] of [[781, 360, "175%", "#it
     const { ctx, page } = await fresh({ viewport: { width: w, height: h } });
     await openList(page);
     await page.locator(button).scrollIntoViewIfNeeded();
-    const b = await page.locator(button).boundingBox();
+    let b = await page.locator(button).boundingBox();
     await page.click(button);
     const o = await page.locator(later).boundingBox();           // a later box of the window that opens, where the button was
     await page.keyboard.press("Escape");
+    await page.rest();
+    await page.evaluate((dy) => window.scrollBy(0, -dy), Math.round(o.y + 2 - b.y));   // the page as someone may have scrolled it: the button where that box opens
+    b = await page.locator(button).boundingBox();
     const x = Math.max(b.x, o.x) + 6, y = Math.max(b.y, o.y) + 6;
     assert.ok(x < Math.min(b.x + b.width, o.x + o.width) && y < Math.min(b.y + b.height, o.y + o.height), "the button lies over that box: " + JSON.stringify([b, o]));
     await page.rest();

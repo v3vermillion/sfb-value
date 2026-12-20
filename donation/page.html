@@ -67,7 +67,7 @@
     <div class="cols">
       <div class="col lookup">
         <h2 class="sr">Add a product</h2>
-        <p class="status"><span id="added" class="added" role="status" aria-live="polite"></span> <button type="button" id="undo-btn" class="link" hidden>Undo</button></p>
+        <p class="status empty"><span id="added" class="added" role="status" aria-live="polite"></span> <button type="button" id="undo-btn" class="link" hidden>Undo</button></p>
         <div id="find">
           <label for="q" id="q-label">Start typing the product name</label>
           <div class="row">
@@ -138,11 +138,9 @@
       <button type="button" id="guide-btn" class="secondary">Instructions</button>
       <input type="file" id="restore-file" accept=".json,application/json" hidden>
     </div>
-    <div class="row">
-      <label for="admin-q" class="inline">Find</label>
-      <input id="admin-q" type="text" autocomplete="off" spellcheck="false" maxlength="60">
-    </div>
-    <p class="status"><span id="admin-status" class="added" role="status" aria-live="polite"></span></p>
+    <label for="admin-q">Find</label>
+    <input id="admin-q" type="text" autocomplete="off" spellcheck="false" maxlength="60">
+    <p class="status empty"><span id="admin-status" class="added" role="status" aria-live="polite"></span></p>
     <p id="list-undo-row" class="quiet" hidden><span id="list-undo-text"></span> <button type="button" id="list-undo" class="link" aria-label="Undo: reinstate the previous list">Undo</button></p>
     <table id="admin-table" class="table">
       <thead><tr><th scope="col">Description</th><th scope="col" class="num">Price</th><th scope="col">Store</th><th scope="col">Other names</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>

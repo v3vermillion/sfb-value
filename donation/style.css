@@ -124,6 +124,10 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
   #signin-form { margin-top: .5rem; }
 }
 .status { min-height: 1.4em; margin: 0 0 .3rem; }
+/* With nothing to say the line takes no room (it stays on the page, for a screen reader to hear the next thing said). */
+.status.empty { min-height: 0; margin: 0; }
+#admin-q + .status { margin-top: .45rem; }
+#admin-q + .status.empty { margin-top: 0; }
 .added { color: var(--green-dark); font-weight: 600; }
 .text { max-width: 60rem; }
 .text h2 { margin-top: 1.1rem; }
@@ -260,7 +264,7 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 .table { width: 100%; border-collapse: collapse; margin: .7rem 0; }
 .table.narrow { margin: 1rem auto; text-align: left; }
 .table th { text-align: left; color: var(--quiet); border-bottom: 2px solid var(--line); padding: .35rem .4rem; }
-.table td { padding: .4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table td { padding: .4rem; border-bottom: 1px solid var(--line); vertical-align: baseline; }   /* a row's words and its buttons' words stand on one line */
 .table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .table .also { color: var(--quiet); overflow-wrap: anywhere; }
 .table .acts { text-align: right; white-space: nowrap; }

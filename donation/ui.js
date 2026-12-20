@@ -752,6 +752,7 @@
     shortened = false;
   }
   const PICK_HELP = "Click the product, or press ↓ to highlight it, then Enter.";
+  const EMPTY_HELP = "Type what the product is (“green beans”), not only its brand.";   // under the empty box: what to type (the box's own name already says to type)
   let helpText = "", helpFix = false;   // what the line under the box says, and whether a correction is offered
   /** The line under the box. A short window (200% in a small window, 300%): the line would push the correction out of
    *  the window, and the correction says "Press Enter or click" itself; after Enter (the line grows) it is said. Decided
@@ -775,7 +776,7 @@
     // An empty box lists nothing: the products are listed from the first letter typed, and go when the box is emptied
     // (the owner, 2026-12-14). Nobody looks for a product by reading the whole list, and on a zoomed page it stood
     // between the box and the donation and took the mouse wheel.
-    if (!said) { active = -1; helpText = "Type the product name."; helpFix = false; $("q-help").classList.remove("nudge"); setHelp(); markActive(); return; }
+    if (!said) { active = -1; helpText = EMPTY_HELP; helpFix = false; $("q-help").classList.remove("nudge"); setHelp(); markActive(); return; }
     const r = C.search(list.items, typed);
     const sure = r.starts.length + r.others.length;
     if (r.digits) note("That looks like a quantity. Choose the product first, then type the quantity.", true);
@@ -808,7 +809,7 @@
     const single = Boolean(said) && !r.digits && !noAuto && r.starts.length === 1 && shown.length === 1;
     if (active >= shown.length) active = -1;
     if (active < 0 && single) active = 0;
-    helpText = !shown.length ? (said ? "" : "Type the product name.")      // typed, and nothing to choose: the list says why
+    helpText = !shown.length ? (said ? "" : EMPTY_HELP)      // typed, and nothing to choose: the list says why
       : active === 0 && single ? "Press Enter or click to choose this product."
       : PICK_HELP;
     helpFix = !sure && r.fixes.length > 0;
@@ -986,6 +987,7 @@
   function say(text) {
     $("added").textContent = text || "";
     $("undo-btn").hidden = !undo;
+    $("added").parentNode.classList.toggle("empty", !text && !undo);   // nothing to say: the line takes no room (style.css)
   }
   /** Every change to the donation goes through here: it is saved, shown, and can be taken back once. */
   function setLines(lines, text) {
@@ -1271,7 +1273,7 @@
     const body = $("finish-lines").tBodies[0];
     body.textContent = "";
     for (const l of d.lines) body.appendChild(el("tr", null, [el("td", { text: l.name }), el("td", { class: "num", text: num(l.qty) }), el("td", { class: "num", text: C.formatMoney(l.cents) }), el("td", { class: "num", text: C.formatMoney(C.lineTotal(l)) })]));
-    $("finish-list").textContent = [d.finished ? "Finished " + when(d.finished) : "", d.listDate ? "price list dated " + longDate(d.listDate) : ""].filter(Boolean).join(" · ");
+    $("finish-list").textContent = [d.finished ? "Finished " + when(d.finished) : "", d.listDate ? "price list last updated " + longDate(d.listDate) : ""].filter(Boolean).join(" · ");
   }
   $("finish-back").addEventListener("click", () => {
     reread();                                                  // what another window did in the meantime comes first
@@ -1312,7 +1314,7 @@
     } else if (job === "donation") {
       const d = current === "finish" && viewLast ? last : don;
       if (d && d.lines.length) {
-        head(d.finished ? "Donation" : "Donation in progress", [d.finished ? "Finished " + new Date(d.finished).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) : "Not finished · printed " + new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }), d.listDate ? "price list dated " + longDate(d.listDate) : ""].filter(Boolean).join(" · "));
+        head(d.finished ? "Donation" : "Donation in progress", [d.finished ? "Finished " + new Date(d.finished).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) : "Not finished · printed " + new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }), d.listDate ? "price list last updated " + longDate(d.listDate) : ""].filter(Boolean).join(" · "));
         const cell = (tag, text, num) => el(tag, num ? { class: "num", text } : { text });
         area.appendChild(el("table", null, [
           el("thead", null, [el("tr", null, [cell("th", "Product"), cell("th", "Quantity", 1), cell("th", "Each", 1), cell("th", "Total", 1)])]),
@@ -1418,7 +1420,7 @@
     for (const v of Array.from(new Set(list.items.map((it) => it.store).filter(Boolean))).sort()) dl.appendChild(el("option", { value: v }));
   }
   /** The line above the list. bad: something could not be done. */
-  function said(text, bad) { const box = $("admin-status"); box.textContent = text; box.className = bad ? "error" : "added"; }
+  function said(text, bad) { const box = $("admin-status"); box.textContent = text; box.className = bad ? "error" : "added"; box.parentNode.classList.toggle("empty", !text); }
   /** The browser could not write that value just now (the red warning at the top says so): the line here never says "Saved". */
   const NO_UNDO = " This browser could not save the previous list, so “Undo” works only until this window is closed.";
   const notSaved = (key) => unsaved.has(key);

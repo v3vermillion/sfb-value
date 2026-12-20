@@ -14,7 +14,7 @@ const OUT = "SEFB-Donation-Inventory.html";
 // 3.2, 3.3 and on (4.1 for a new release). The donation workflow checks it with --since: a pull request against the
 // main it would merge into, and main against the commit it replaced, each with main's history (a failure on main
 // stops the deploy).
-const VERSION = "3.9";
+const VERSION = "4.1";
 
 const sources = ["page.html", "style.css", "items.json", "core.js", "ui.js"].map(read);
 // The food bank's logo: its own file (the header of strongsvillefoodbank.org), byte for byte, carried inside the page.
