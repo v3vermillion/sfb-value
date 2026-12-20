@@ -974,12 +974,12 @@
   function makeSignIn(user, password, salt) { return { salt, rounds: PW_ROUNDS, hash: hashPassword(normUser(user) + "\n" + password, salt, PW_ROUNDS) }; }
   function checkSignIn(user, password, rec) { return checkHash(normUser(user) + "\n" + String(password == null ? "" : password), rec); }
   /**
-   * The food bank's sign-in: the owner's username and password of 2026-12-16 (version 3.4; the username is one word).
+   * The food bank's sign-in: the owner's username of 2026-12-16 (version 3.4; one word) and password of 2026-12-20 (version 3.9).
    * The repository is public, so only this is in it: the hash can be tried offline (docs/DECISIONS.md, 2026-12-14).
    * It is fixed in the file. Nothing on the computer changes it: not the browser's storage, not a backup copy
    * (docs/DECISIONS.md, 2026-12-16, "one sign-in"). A new one is a new version of the file (makeSignIn, new salt).
    */
-  const SIGN_IN = { salt: "54fa7b8c6ed1036d60e2ac367dec91e0", rounds: PW_ROUNDS, hash: "02a84751a14d62273a097fd01950e40b917b93ff39a6ea72d26e864a889a30c8" };
+  const SIGN_IN = { salt: "ae052c58e9578e2d6057d1317317d46f", rounds: PW_ROUNDS, hash: "e104a26d75638fc0340cfa9f5bbc036a583b57ac6e2ed633a61c1a6d08d9aaed" };
 
   return {
     CONFIRM_OVER, MAX_QTY, PRICE_ASK_OVER, norm, loose, sortItems, words, stem, edits, near, search, searchAll,

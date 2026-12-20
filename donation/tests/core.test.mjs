@@ -304,6 +304,9 @@ test("the username of version 3.4 is one word: SEFBValue signs in, the earlier S
   // the file's own sign-in is a new one: not the record of versions 3.1 to 3.3, whose username had the space
   assert.notEqual(C.SIGN_IN.hash, "faeeea1501f62d6f6b80f24513edaee8f0d31fd3060517ccd8d148e94564167d", "core.js still holds the sign-in of version 3.3");
   assert.notEqual(C.SIGN_IN.salt, "b64ae0902195d4f9be385b42c177e816", "a new sign-in has a new salt");
+  // nor the record of versions 3.4 to 3.8: the owner chose a new password for 3.9 (the username stayed)
+  assert.notEqual(C.SIGN_IN.hash, "02a84751a14d62273a097fd01950e40b917b93ff39a6ea72d26e864a889a30c8", "core.js still holds the sign-in of version 3.8");
+  assert.notEqual(C.SIGN_IN.salt, "54fa7b8c6ed1036d60e2ac367dec91e0", "a new sign-in has a new salt");
 });
 
 test("one sign-in, and no other password: nothing in the app makes, keeps or reads one", () => {
