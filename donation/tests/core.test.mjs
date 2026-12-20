@@ -237,6 +237,10 @@ test("backup: what is saved loads back the same, ids and search words included; 
   assert.equal(C.parseBackup(v1).savedAt, "", "an earlier copy has none");
   assert.equal(C.parseBackup(C.makeBackup(items, listDate, 125).replace(/"savedAt":\s*"[^"]*"/, '"savedAt":"not a time"')).savedAt, "");
   assert.equal(C.parseBackup("hello").error, "That file is not a backup copy from this app. Choose another file.");
+  // a copy of an emptied list would replace every item with nothing
+  const none = C.parseBackup(C.makeBackup([], listDate, 125));
+  assert.equal(none.error, "That backup copy has no items in it, so it was not loaded. The price list was not changed. Choose another backup copy.");
+  assert.equal(none.items, undefined, "nothing to load is handed on");
   // a copy cut short (a failed download, a full USB drive) is called damaged: it is a backup copy, and it cannot be used
   assert.equal(C.parseBackup(C.makeBackup(items, listDate, 125).slice(0, 700)).error, "That backup copy is damaged and cannot be read. Choose another backup copy.");
   assert.ok(C.parseBackup("hello").error);

@@ -866,7 +866,9 @@
     if (data.items.length > 5000) return { error: "That backup copy has too many items to load." };
     const r = readItems(data.items, true);
     if (!r || !r.items) return { error: "That backup copy is damaged" + (r && r.bad ? " at “" + String(r.bad).slice(0, 40) + "”." : ".") + " Choose another backup copy." };
-    const noWords = r.items.length > 0 && r.items.every((it) => it.also === undefined);   // made before "Other names" existed
+    // A copy of an emptied list would replace every item with nothing: refused, like a file that cannot be read.
+    if (!r.items.length) return { error: "That backup copy has no items in it, so it was not loaded. The price list was not changed. Choose another backup copy." };
+    const noWords = r.items.every((it) => it.also === undefined);   // made before "Other names" existed
     for (const it of r.items) if (it.also === undefined) it.also = "";
     return { items: r.items, noWords, listDate: typeof data.listDate === "string" ? data.listDate.slice(0, 10) : "", listStamp: isTime(data.listStamp) ? data.listStamp : "",
       savedAt: isTime(data.savedAt) && !isNaN(Date.parse(data.savedAt)) ? data.savedAt : "", nextId: nextId(r.items, data.nextId) };

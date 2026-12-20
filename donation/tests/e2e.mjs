@@ -1048,6 +1048,102 @@ await check("the PC at 125%: the item's window says “More below” over its bu
     await ctx.close();
   }
 });
+// ---- a third review (2026-12-20): what could empty the list, and what was not said ----
+await check("Load a backup copy: a copy with no items in it is refused and the list stays; what was said about one file is gone when the question about the next one opens", async () => {
+  const { ctx, page } = await fresh();
+  await openList(page);
+  const copy = (name, items) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ app: "sfb-donation-inventory", version: 2, savedAt: new Date().toISOString(), listDate: "2026-12-01", listStamp: "", nextId: 500, items })) });
+  await page.setInputFiles("#restore-file", copy("empty.json", []));
+  await page.waitForFunction(() => document.getElementById("admin-status").textContent !== "");
+  assert.equal(await text(page, "#admin-status"), "That backup copy has no items in it, so it was not loaded. The price list was not changed. Choose another backup copy.");
+  assert.equal(await page.getAttribute("#admin-status", "class"), "error");
+  assert.equal(await visible(page, "#ask"), false, "nothing is asked: there is nothing to say yes to");
+  assert.match(await text(page, "#admin-info"), /^120 items · /);
+  assert.equal(await page.locator("#admin-table tbody tr").count(), 120);
+  assert.equal(await stored(page, "sfbdi.list.v1"), null, "nothing was written");
+  // the next file, chosen straight away (the file box, not the button that clears the line first)
+  await loadBackup(page, copy("one.json", [{ id: 1, name: "Rice", cents: 350, store: "", also: "" }]));
+  assert.equal(await text(page, "#ask-title"), "Load this backup copy?");
+  assert.equal(await text(page, "#admin-status"), "", "the line about the empty copy is not left under this question");
+  await no(page);
+  assert.match(await text(page, "#admin-info"), /^120 items · /);
+  await page.rest();
+  await page.setInputFiles("#restore-file", { name: "notes.json", mimeType: "application/json", buffer: Buffer.from("{\"hello\":1}") });
+  await page.waitForFunction(() => /not a backup copy/.test(document.getElementById("admin-status").textContent));
+  await loadBackup(page, copy("one.json", [{ id: 1, name: "Rice", cents: 350, store: "", also: "" }]));
+  assert.equal(await text(page, "#admin-status"), "", "nor the line about a file that was not a backup copy");
+  await no(page);
+  await ctx.close();
+});
+await check("a donation saved on the computer that cannot be read: it is not shown, and that is said at the top of the window until a donation is next saved", async () => {
+  const LOST = "The donation saved on this computer could not be read, so it is not shown. If it was not finished, enter its items again. Tell an administrator.";
+  for (const broken of ["{\"lines\":[{\"name\":\"Green", "{\"lines\":[{\"name\":\"Rice\",\"cents\":-5,\"qty\":1}],\"started\":\"2026-12-20T10:00:00.000Z\"}", "\"gone\""]) {
+    const { ctx, page } = await fresh();
+    await page.click("#start-btn");
+    await add(page, "green beans", 5);
+    assert.equal(await visible(page, "#warning"), false);
+    await page.evaluate((t) => localStorage.setItem("sfbdi.donation.v2", t), broken);
+    await page.reload();
+    await page.waitForSelector("#s-home:visible");
+    assert.equal(await visible(page, "#warning"), true, broken);
+    assert.equal(await text(page, "#warning"), LOST, broken);
+    assert.equal(await visible(page, "#resume-btn"), false, "no donation in progress is offered");
+    assert.equal(await sideways(page), 0);
+    await page.rest();
+    await page.click("#start-btn");
+    assert.equal(await visible(page, "#s-donation"), true);
+    assert.deepEqual(await lines(page), [], "a new donation, with nothing in it");
+    await add(page, "rice", 2);
+    assert.equal((await lines(page)).length, 1);
+    assert.equal(await visible(page, "#warning"), false, "a donation was saved: the line about the unreadable one is gone");
+    await page.reload();
+    await page.waitForSelector("#s-home:visible");
+    assert.equal(await visible(page, "#warning"), false, "and it does not come back");
+    assert.equal(await visible(page, "#resume-btn"), true);
+    await ctx.close();
+  }
+  // a donation that can be read, and none at all, say nothing
+  const { ctx, page } = await fresh();
+  assert.equal(await visible(page, "#warning"), false);
+  await ctx.close();
+});
+await check("at 9,999 of one product “+” is dimmed and says why when it is clicked; “Finish” on a donation whose entries were all removed says so, and on one nothing was added to says that; the donation screen has a heading for a screen reader", async () => {
+  const { ctx, page } = await fresh();
+  await page.evaluate(() => localStorage.setItem("sfbdi.donation.v2", JSON.stringify({ lines: [{ key: 1, id: 0, name: "Rice", cents: 100, qty: 9998 }], started: new Date(Date.now() - 60000).toISOString(), changed: new Date().toISOString(), finished: null, listDate: "2026-11-01" })));
+  await page.reload();
+  await page.click("#resume-btn");
+  assert.deepEqual(await page.evaluate(() => Array.from(document.querySelectorAll("#s-donation h1, #s-donation h2"), (h) => h.tagName + " " + h.textContent)), ["H1 Donation", "H2 Add a product", "H2 This donation"]);
+  const plus = "#lines button[data-act=plus]";
+  await page.click(plus);
+  assert.deepEqual(await lines(page), ["Rice x9,999"]);
+  assert.equal(await page.getAttribute(plus, "aria-disabled"), "true", "at the limit + is dimmed");
+  assert.equal(await text(page, "#added"), "Rice: now 9,999.");
+  await page.rest();
+  const at = await page.locator(plus).boundingBox();           // a person can click a dimmed button (the script's own click waits for it to be enabled)
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  assert.deepEqual(await lines(page), ["Rice x9,999"], "nothing is added");
+  assert.equal(await text(page, "#added"), "Rice: 9,999 is the limit of one product in a donation.", "and the line says why");
+  assert.equal(await total(page), "$9,999.00");
+  await page.focus(plus);
+  await page.keyboard.press("Enter");
+  assert.equal(await text(page, "#added"), "Rice: 9,999 is the limit of one product in a donation.");
+  assert.deepEqual(await lines(page), ["Rice x9,999"]);
+  // every entry removed, then Finish
+  await page.click("#lines button[data-act=remove]");
+  assert.deepEqual(await lines(page), []);
+  await page.click("#finish-btn");
+  assert.equal(await text(page, "#ask-title"), "Complete this donation?");
+  assert.equal(await text(page, "#ask-text"), "All entries have been removed.");
+  await no(page);
+  await ctx.close();
+  // nothing ever added
+  const next = await fresh();
+  await next.page.click("#start-btn");
+  await next.page.click("#finish-btn");
+  assert.equal(await text(next.page, "#ask-text"), "No entries have been added.");
+  await no(next.page);
+  await next.ctx.close();
+});
 await check("Home's price-list line: one line with a dot between its two parts on a PC screen; in a narrow window the date takes a line of its own, without the dot", async () => {
   for (const [w, h, rows] of [[1366, 630, 1], [1280, 587, 1], [640, 500, 1], [390, 664, 2]]) {
     const { ctx, page } = await fresh({ viewport: { width: w, height: h } });

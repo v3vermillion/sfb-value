@@ -161,6 +161,7 @@
       }
     }
     if (key === KEY.list) unwarn("damaged");        // a list was written: the message about the unreadable one no longer holds
+    if (key === KEY.donation) unwarn("lostdon");    // so was a donation
     remember();
   }
   /** The finished copy on the disk under the donation is this window's last donation, which it could not write as the last one: the only copy of it there. */
@@ -174,6 +175,7 @@
     if (key === KEY.donation && (othersDon("") || ownLastCopy())) { delete memory[key]; unsaved.delete(key); storageWorked(key, false); remember(); return; }
     try { localStorage.removeItem(key); unsaved.delete(key); delete memory[key]; storageWorked(key, false); mirror(key, null); }
     catch (e) { delete memory[key]; unsaved.add(key); storageFailed(key); }
+    if (key === KEY.donation) unwarn("lostdon");
     remember();
   }
   const KEPT = [KEY.list, KEY.donation, KEY.donationV1, KEY.last, KEY.before];
@@ -282,9 +284,14 @@
     unwarn("damaged");
     return l;
   }
+  const LOST_DONATION = "The donation saved on this computer could not be read, so it is not shown. If it was not finished, enter its items again. Tell an administrator.";
   function readDonNow() {
     if (!unsaved.has(KEY.donation)) donClock = clockOf(KEY.donation);   // what is on the disk now, read by this window (othersDon)
     const d = C.readDonation(load(KEY.donation));
+    // One that is there and cannot be read is not shown, and that is said (as for the price list): the volunteer
+    // would otherwise find an empty donation and not know that entries are gone. It is said until a donation is next
+    // saved or erased here.
+    if (!d && rawGet(KEY.donation) != null) warn("lostdon", LOST_DONATION); else unwarn("lostdon");
     if (d) return d;
     if (rawGet(KEY.donationV1) == null) return null;
     const old = C.readDonation(load(KEY.donationV1));          // a donation left by the first version of the app
@@ -1196,6 +1203,7 @@
     if (act === "remove") setLines(C.removeLine(don.lines, key), "Removed " + num(l.qty) + " × " + l.name + ".");
     else if (act === "plus" && l.qty < C.MAX_QTY) setLines(C.setLineQty(don.lines, key, l.qty + 1), l.name + ": now " + num(l.qty + 1) + ".");
     else if (act === "minus" && l.qty > 1) setLines(C.setLineQty(don.lines, key, l.qty - 1), l.name + ": now " + num(l.qty - 1) + ".");
+    else if (act === "plus") { say(l.name + ": " + num(C.MAX_QTY) + " is the limit of one product in a donation."); return; }   // the dimmed + says why
     else return;
     showHave();
     if (e.detail === 0) {              // pressed with the keyboard: stay on the same button
@@ -1247,7 +1255,7 @@
     if (!don.lines.length) {
       const fin = finishedAs(don);                               // finished once, opened again and emptied
       const asked = don.started;
-      const end = await ask({ title: "Complete this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : "No entries have been added.", yes: "Yes, complete", no: "No, continue" });
+      const end = await ask({ title: "Complete this donation?", text: fin ? "Everything in it was removed. " + fin + LOG : don.changed !== don.started ? "All entries have been removed." : "No entries have been added.", yes: "Yes, complete", no: "No, continue" });
       if (!don || current !== "donation" || don.started !== asked || don.lines.length) return;   // changed in another window meanwhile: its lines are on the screen
       if (end) {
         don = null; saveDon();
@@ -1578,6 +1586,7 @@
   $("restore-file").addEventListener("change", () => {
     const f = $("restore-file").files[0];
     if (!f || !unlocked) return;
+    said("");                             // what was said about a file chosen before is not left under the question about this one
     if (f.size > 2000000) { said("That file is too large to be a backup copy.", true); return; }
     const reader = new FileReader();
     reader.onload = async () => {
