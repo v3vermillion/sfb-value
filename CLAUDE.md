@@ -36,14 +36,16 @@ Work on the barcode app belongs in sfb-barcode.
   build puts it inside the page), README screenshots `screens/`.
 - `node donation/build.mjs` after any source change, and commit the rebuilt `SEFB-Donation-Inventory.html` with it
   (`--check` verifies the committed file is current).
-- The version the app shows is `VERSION` in `build.mjs` (4.1 on 2026-12-20). Raise it once for each update that reaches
-  main (4.2, 4.3 and on). A version names one file, ever: the `donation` workflow (`build.mjs --check --since`, with
+- The version the app shows is `VERSION` in `build.mjs` (4.2 on 2026-12-21). Raise it once for each update that reaches
+  main (4.3, 4.4 and on). A version names one file, ever: the `donation` workflow (`build.mjs --check --since`, with
   main's whole history) refuses a changed file whose version is not above every version main has had, and a version
   another file already had; a revert to a file main had before keeps its version. It checks a pull request against the
   main it merges into, and main against the commit it replaced (that stops the deploy). Locally `--since` needs a clone
   with its whole history (not a shallow one).
 - Tests: `node --test donation/tests/*.test.mjs` (unit); `node donation/tests/e2e.mjs` and
-  `node donation/tests/powercut.mjs` (browser checks, need Playwright; `BROWSER=firefox` for Firefox). Run all of them
+  `node donation/tests/powercut.mjs` (browser checks, need Playwright; `BROWSER=firefox` for Firefox);
+  `node donation/tests/print.mjs` (what the print window puts on paper; needs Playwright and `pdfjs-dist`;
+  `PRINT_CHANNEL=msedge` for Edge). Run all of them
   before a commit; the `donation` workflow runs them again on every pull request.
 - The link: donation/deploy/ holds `wrangler.toml` (the `sfb-value` Worker, static assets only), `sw.js` and `_headers`.
   `sw.js` retires the barcode app's offline copy on phones that had it from this address and is never cached; every
@@ -54,11 +56,11 @@ Work on the barcode app belongs in sfb-barcode.
 ## Commands
 - `node donation/build.mjs` (`--check`; `--check --since origin/main` for the version, in a clone with its whole history)
 - `node --test donation/tests/*.test.mjs`
-- `node donation/tests/e2e.mjs`, `node donation/tests/powercut.mjs` (`BROWSER=firefox` for Firefox)
+- `node donation/tests/e2e.mjs`, `node donation/tests/powercut.mjs` (`BROWSER=firefox` for Firefox), `node donation/tests/print.mjs`
 - `cd donation/deploy && mkdir -p dist && cp ../SEFB-Donation-Inventory.html dist/index.html && cp sw.js _headers dist/ && npx wrangler@4.168.0 deploy --dry-run`
 
 ## Layout
 - donation/ — sources, `build.mjs`, the built `SEFB-Donation-Inventory.html`, `tests/`, `screens/`, `deploy/`, README.md
-- .github/workflows/donation.yml — checks (unit, `--check`, the version raised), browser checks (Chromium and Firefox), dry run on pull
+- .github/workflows/donation.yml — checks (unit, `--check`, the version raised), browser checks (Chromium and Firefox; the print window in Chromium and in Edge on Windows), dry run on pull
   requests, deploy and live comparison on main
 - docs/DECISIONS.md — every decision of the Donation Inventory (the barcode app's are in sfb-barcode)

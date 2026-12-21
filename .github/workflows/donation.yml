@@ -2,7 +2,8 @@ name: donation
 
 # The Donation Inventory's checks, and its deploy to https://sfb-value.forgetraining.workers.dev.
 # - Every pull request, and every change to donation/ on main: the unit tests, the check that the committed single file
-#   is what its sources build, and the browser checks (e2e and power cut) in Chromium and Firefox.
+#   is what its sources build, and the browser checks (e2e and power cut) in Chromium and Firefox; the print window's
+#   check (print.mjs) in Chromium and, on a Windows machine, in Microsoft Edge.
 # - Pull requests: also a dry run of the deploy (nothing is uploaded).
 # - A change to donation/ reaching main (or "Run workflow" on main): once every check passes, the built file is
 #   deployed as index.html with deploy/sw.js (it retires the barcode app's old offline copy on phones that had it from
@@ -83,8 +84,8 @@ jobs:
         browser: [chromium, firefox]
     steps:
       - uses: actions/checkout@v5
-      - name: Install Playwright (the browsers are in the image)
-        run: npm install --no-save --no-audit --no-fund playwright@1.65.1
+      - name: Install Playwright (the browsers are in the image) and the PDF reader of print.mjs
+        run: npm install --no-save --no-audit --no-fund playwright@1.65.1 pdfjs-dist@6.5.438
       - name: Every screen and rule (e2e)
         env:
           BROWSER: ${{ matrix.browser }}
@@ -94,6 +95,27 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
         run: node donation/tests/powercut.mjs
+      # The browser's own print window, in a browser with a window (print.mjs starts itself under xvfb-run).
+      - name: Paper has the app's pages only, with their margins (the print window)
+        if: ${{ !cancelled() && matrix.browser == 'chromium' }}
+        run: node donation/tests/print.mjs
+
+  edge:
+    # Microsoft Edge itself on Windows, the food bank's browser: what its print window puts on paper. Not one of the
+    # checks the deploy waits for (the Chromium run of the same file is): it tells what Edge does.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install Playwright (Edge is on the machine) and the PDF reader of print.mjs
+        run: npm install --no-save --no-audit --no-fund playwright@1.65.1 pdfjs-dist@6.5.438
+      - name: Paper has the app's pages only, with their margins (Edge's print window)
+        env:
+          PRINT_CHANNEL: msedge
+        run: node donation/tests/print.mjs
 
   deploy:
     needs: [checks, browsers]
