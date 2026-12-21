@@ -71,7 +71,7 @@ async function printed(print) {
   downloads.length = 0;
   Promise.resolve(print()).catch(() => {});           // print() holds the page until the print window has closed
   let pdf = "", size = -1;
-  for (let i = 0; i < 120 && !pdf; i++) {
+  for (let i = 0; i < 400 && !pdf; i++) {                // the first print window of a new browser can take a minute to come
     await sleep(500);
     if (downloads.length) { pdf = await downloads[0].path(); break; }           // Edge: the PDF comes as a download
     const f = readdirSync(out).find((n) => /\.pdf$/i.test(n));                  // Chromium: a file in the folder named above
