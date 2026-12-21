@@ -65,7 +65,7 @@ console.log(NAME + " " + ctx.browser().version());
  * Windows: a browser that asks where to save the PDF (a "Save As" window of Windows' own, which the page's tools do not
  * reach) is given the file's name by keyboard. `tell`: the windows on the screen are listed in the run's record.
  */
-function saveAs(to, tell) {
+function saveAs(to, tell, press) {
   const keys = to.replace(/[+^%~(){}[\]]/g, "{$&}") + "{ENTER}";
   const script = `
 Add-Type @"
@@ -87,8 +87,30 @@ if ($dialog) {
   Add-Type -AssemblyName System.Windows.Forms
   [System.Windows.Forms.SendKeys]::SendWait($env:KEYS)
   Write-Output ("typed the file's name into: " + $dialog)
+} elseif ($env:PRESS -eq "1") {
+  $edge = $all | Where-Object { $_ -match "\\|Chrome_WidgetWin_1\\|" } | Select-Object -First 1
+  if ($edge) {
+    [Win]::SetForegroundWindow([IntPtr][long]($edge.Split("|")[0])) | Out-Null
+    Start-Sleep -Milliseconds 400
+    Add-Type -AssemblyName System.Windows.Forms
+    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+    Write-Output ("pressed Enter in: " + $edge)
+  }
+}
+if ($env:TELL -eq "1") {
+  Get-ChildItem -Path $env:USERPROFILE -Recurse -Filter *.pdf -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-10) } | ForEach-Object { Write-Output ("a new PDF: " + $_.FullName) }
+  Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+  $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $bmp = New-Object System.Drawing.Bitmap $b.Width,$b.Height
+  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Left,$b.Top,0,0,$bmp.Size)
+  $small = New-Object System.Drawing.Bitmap $bmp, ([int]($b.Width*0.6)), ([int]($b.Height*0.6))
+  $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" }
+  $q = New-Object System.Drawing.Imaging.EncoderParameters 1
+  $q.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality, [long]35)
+  $m = New-Object System.IO.MemoryStream; $small.Save($m, $codec, $q)
+  Write-Output ("SCREENJPEG " + [Convert]::ToBase64String($m.ToArray()))
 }`;
-  const r = spawnSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8", env: { ...process.env, KEYS: keys, TELL: tell ? "1" : "0" } });
+  const r = spawnSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8", env: { ...process.env, KEYS: keys, TELL: tell ? "1" : "0", PRESS: press ? "1" : "0" }, maxBuffer: 1 << 26 });
   const said = ((r.stdout || "") + (r.status === 0 ? "" : (r.stderr || r.error || ""))).trim();
   if (said) console.log(said.split(/\r?\n/).map((l) => "     (" + l.trim() + ")").join("\n"));
 }
@@ -110,7 +132,7 @@ async function printed(print) {
   for (let i = 0; i < 120; i++) {
     await sleep(500);
     const f = readdirSync(out).find((n) => /\.pdf$/i.test(n));
-    if (!f && process.platform === "win32" && i >= 10 && i % 6 === 4) saveAs(path.join(out, "printed.pdf"), i === 10);
+    if (!f && process.platform === "win32" && i >= 10 && i % 6 === 4) saveAs(path.join(out, "printed.pdf"), i === 10 && process.env.PRINT_DEBUG, i >= 16);
     if (!f) continue;
     const s = statSync(path.join(out, f)).size;
     if (s > 0 && s === size) { pdf = path.join(out, f); break; }                // written out: the same size twice
