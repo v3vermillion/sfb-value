@@ -129,8 +129,7 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
   body[data-screen="signin"] > main { padding-top: .2rem; padding-bottom: .2rem; }
 }
 /* A short window (a page zoomed to 125% and more, a phone on its side): the card closes up and the logo gives
-   way to the green bar, so that at 125% all of it is still in the window; shorter still, it closes up more, so that at
-   150% the button is. */
+   way to the green bar, so that at 125% in Chromium (504 px) all of it is still in the window. */
 @media (max-height: 560px) {
   .signin-card { padding-top: .8rem; }
   #signin-form { margin-top: .7rem; padding-bottom: .7rem; }
@@ -139,9 +138,17 @@ body[data-screen="signin"] > main::after { content: ""; flex: 2 1 0; }
   .caps { margin-bottom: .2rem; }
   #signin-foot { padding-top: .3rem; padding-bottom: .3rem; }
 }
-@media (max-height: 440px) {
-  .signin-card { padding-top: .6rem; }
-  #signin-form { margin-top: .5rem; }
+/* A window under 499 px tall (the card above needs 499 px with the bar and 4 px over and under it): real Edge on a
+   1366 x 768 screen at Windows' 125% leaves 483 px, its own bars being taller than Chromium's. The room round the
+   card is already given (4 px stay), so the card's spacing closes up once more, 36 px in all: no part of it is
+   smaller, the reason keeps its two lines, and the whole card with both lines of its foot is in a window 463 px
+   tall or taller. Shorter still (150% and more) the page scrolls, and the button is in the window as before. */
+@media (max-height: 498.9px) {
+  .signin-card { padding-top: .4rem; }
+  #signin-form { margin-top: .3rem; padding-bottom: .4rem; }
+  .label-row { margin-top: .3rem; }
+  #signin-foot { padding-top: .2rem; padding-bottom: .2rem; }
+  #signin-version { margin-top: 0; }
 }
 .status { min-height: 1.4em; margin: 0 0 .3rem; }
 /* With nothing to say the line takes no room (it stays on the page, for a screen reader to hear the next thing said). */
@@ -334,6 +341,16 @@ dialog.more .foot::after { content: ""; position: absolute; left: 0; right: 0; b
 @media (max-height: 180px) { dialog .foot { position: static; } }
 
 #print-area { display: none; }
+/* Paper: half an inch of margin on every side of every page, and nothing of the browser's own in it. Edge and Chrome
+   print the date and the page's title over each page and the file's location (file:///C:/Users/...) and the page
+   number under it ("Headers and footers" in the print window, ticked by default). They leave an edge alone when the
+   page has something of its own for that margin, so each of the six places is given, empty. Checked in the browser's
+   own print window by tests/print.mjs. A browser without these (Firefox, Chrome and Edge before 131) prints as before. */
+@page {
+  margin: .5in;
+  @top-left { content: ""; } @top-center { content: ""; } @top-right { content: ""; }
+  @bottom-left { content: ""; } @bottom-center { content: ""; } @bottom-right { content: ""; }
+}
 @media print {
   html { font-size: 12pt; }
   body { background: #fff; }
@@ -382,7 +399,7 @@ dialog.more .foot::after { content: ""; position: absolute; left: 0; right: 0; b
 @media (max-width: 540px) { #finish-lines { width: calc(100% + 1rem); margin-left: 0; margin-right: -1rem; } }
 </style>
 </head>
-<body data-version="4.1">
+<body data-version="4.2">
 <header class="top no-print">
   <div class="brand">Strongsville Emergency Food Bank <span>Donation Inventory</span></div>
   <button type="button" id="home-btn" class="link" hidden>Home</button>

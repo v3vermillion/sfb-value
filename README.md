@@ -148,7 +148,8 @@ The `donation` workflow runs on every pull request, and on `main` whenever `dona
 
 1. the unit tests and `build.mjs --check`, and that the version names this file alone (`VERSION` in `build.mjs`: a changed
    file needs a version above every one main has had; a revert to an earlier file keeps that file's version);
-2. the browser checks, e2e and power cut, in Chromium and in Firefox;
+2. the browser checks, e2e and power cut, in Chromium and in Firefox, and what the print window puts on paper
+   (`print.mjs`) in Chromium; the same in Microsoft Edge on a Windows machine, which the deploy does not wait for;
 3. on a pull request, a dry run of the deploy; on `main`, once every check has passed, the deploy to the link
    (`index.html` is the built file, with `donation/deploy/sw.js` and `_headers`), then a comparison of what the link
    serves with what was deployed.
@@ -166,13 +167,14 @@ node donation/build.mjs                         # rebuilds the single file; comm
 node donation/build.mjs --check                 # fails when the committed file is not what the sources build
 node donation/build.mjs --check --since origin/main  # also fails when VERSION was not raised (needs the whole git history)
 node --test donation/tests/*.test.mjs           # rules, and the lookup against 540 typed entries
-node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (265 checks)
+node donation/tests/e2e.mjs                     # the built file opened from disk and driven in Chromium (267 checks)
 BROWSER=firefox node donation/tests/e2e.mjs     # the same in Firefox
 node donation/tests/powercut.mjs                # the browser killed a moment after Add: the product must be there
 BROWSER=firefox node donation/tests/powercut.mjs
+node donation/tests/print.mjs                   # the print window's own PDF: the app's pages only, half an inch of margin
 ```
 
-The browser checks need Playwright where Node can find it, for example `npm install --no-save playwright` at the
+The browser checks need Playwright where Node can find it, for example `npm install --no-save playwright pdfjs-dist` at the
 repository root, then `npx playwright install chromium firefox`. The `donation` workflow runs all of them on every pull
 request. Add a dated entry to [docs/DECISIONS.md](docs/DECISIONS.md) for every change in behaviour. Merging to `main`
 updates the link, and a PC using the link gets the new version the next time it opens the page; a PC using the file

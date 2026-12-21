@@ -1182,6 +1182,59 @@ for (const [w, h, what] of [[1366, 630, "1366 x 768"], [1280, 587, "1280 x 720"]
     await ctx.close();
   });
 }
+await check("real Edge on a 1366 x 768 screen at Windows' 125% (1086 x 483), and 470 and 463 px tall: the whole sign-in card with both lines of its foot is in the window, nothing scrolls, no part of it is smaller; “Sign in” does not move for a refusal or the wait; at 499 px and taller the card is as it was", async () => {
+  const { ctx, page } = await fresh({ signedOut: true, viewport: { width: 1086, height: 483 } });
+  const rect = (sel) => page.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height }; }, sel);
+  const scroll = () => page.evaluate(() => [document.documentElement.scrollHeight - window.innerHeight, window.scrollY].join(" "));
+  const inside = async () => { const card = await rect(".signin-card"); return [card.height, (await rect("#si-user")).top - card.top, (await rect("#signin-submit")).top - card.top, (await rect("#signin-foot")).height].map(Math.round); };
+  const parts = async () => JSON.stringify(await Promise.all(["#si-user", "#si-pw", "#signin-submit", "#signin-error", ".signin-card > h1", "#signin-forgot", "#signin-version"].map(async (q) => Math.round((await rect(q)).height))));
+  const near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= 1);
+  const size = async (w, h) => { await page.setViewportSize({ width: w, height: h }); await page.reload(); };
+  // where the card fitted before 4.2 it is as it was: 454 px tall, the boxes and the button where they were
+  await size(1093, 504);
+  const was = await inside(), whole = await parts();
+  assert.ok(near(was, [454, 100, 310, 73]), "1093 x 504: the card as before (" + was + ")");
+  await size(1086, 499);
+  assert.ok(near(await inside(), was), "499 px tall: the card as at 504 px (" + (await inside()) + ")");
+  assert.equal(await scroll(), "0 0", "499 px tall: nothing to scroll");
+  const button = {};
+  for (const h of [483, 470, 463]) {
+    await size(1086, h);
+    const what = "1086 x " + h, bar = await rect(".top"), card = await rect(".signin-card"), forgot = await rect("#signin-forgot"), version = await rect("#signin-version");
+    assert.equal(await scroll(), "0 0", what + ": nothing to scroll");
+    assert.equal(await sideways(page), 0, what);
+    assert.ok(bar.height > 0 && !(await visible(page, "#signin-logo")), what + ": the green bar names the food bank; no logo");
+    assert.ok(card.top >= bar.bottom + 3.5 && card.bottom <= h - 3.5, what + ": the card at " + card.top + " to " + card.bottom + ", clear of the bar and of the window's edge");
+    assert.ok(forgot.bottom <= version.top + 0.5 && version.bottom <= card.bottom && version.bottom <= h, what + ": both lines of the foot are in the window");
+    assert.match(await text(page, "#signin-version"), /^Version \d+\.\d+$/, what);
+    for (const sel of ["#si-user", "#si-pw", "#signin-submit", "#signin-forgot", "#signin-version", ".signin-card"]) assert.equal(await inWindow(page, sel), true, what + ": " + sel);
+    assert.equal(await parts(), whole, what + ": the boxes, the button, the room for a reason and every line are as tall as at 504 px: only the spacing closed up");
+    assert.ok((await inside())[0] <= 418 + 1, what + ": the card is " + (await inside())[0] + " px tall");
+    button[h] = (await rect("#signin-submit")).top;
+  }
+  // a refusal, then the wait, in the two windows the owner named: the button stays where it was
+  await size(1086, 483);
+  await useTestSignIn(page);
+  const says = (words) => page.waitForFunction((t) => document.getElementById("signin-error").textContent === t, words);
+  const wrongOnce = async (i) => { await page.fill("#si-user", TEST_USER); await page.fill("#si-pw", "wrong " + i); await page.keyboard.press("Enter"); };
+  const same = async (h, when) => {
+    assert.equal((await rect("#signin-submit")).top, button[h], h + " px tall, " + when + ": “Sign in” did not move");
+    assert.equal(await scroll(), "0 0", h + " px tall, " + when + ": nothing to scroll");
+    const card = await rect(".signin-card");
+    assert.ok(card.bottom <= h - 3.5, h + " px tall, " + when + ": the card is whole in the window");
+  };
+  await wrongOnce(1);
+  await says("The username or password is incorrect. Try again.");
+  await same(483, "a refusal");
+  await page.setViewportSize({ width: 1086, height: 470 });
+  await same(470, "a refusal");
+  for (let i = 2; i <= 5; i++) await wrongOnce(i);
+  await says("Too many incorrect tries. Try again in 30 seconds.");
+  await same(470, "the wait");
+  await page.setViewportSize({ width: 1086, height: 483 });
+  await same(483, "the wait");
+  await ctx.close();
+});
 
 // =====================================================================================================================
 // 0d. The owner's review of 2026-12-14 (docs/DECISIONS.md, that date): the eye on a password box, the product list
@@ -3448,6 +3501,32 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     await page.click("#guide-back");
     await page.click("#home-btn");
     if (await visible(page, "#ask")) await no(page);
+  });
+  await check("paper: the page itself sets half an inch of margin on every side and gives each of the six places over and under a page, empty, so Edge and Chrome print nothing of their own there (print.mjs checks that in the print window); the instructions are two pages with those margins", async () => {
+    const rule = await page.evaluate(() => {
+      const found = [];
+      for (const sheet of document.styleSheets) for (const r of sheet.cssRules) if (r instanceof CSSPageRule) found.push({ margin: r.style.margin, selector: r.selectorText, boxes: Array.from(r.cssRules || []).map((m) => m.name + "=" + m.style.content).sort() });
+      return found;
+    });
+    assert.equal(rule.length, 1, "one rule for the paper");
+    assert.deepEqual([rule[0].margin, rule[0].selector], ["0.5in", ""], "every page, every side");
+    const six = ["bottom-center", "bottom-left", "bottom-right", "top-center", "top-left", "top-right"];
+    if (BROWSER === "chromium") assert.deepEqual(rule[0].boxes, six.map((n) => n + '=""'), "the six places, each with nothing in it");
+    const css = readFileSync(file, "utf8");
+    for (const n of six) assert.ok(css.includes("@" + n + ' { content: ""; }'), "@" + n + " is in the file");   // Firefox does not read them: there the file is asked
+    if (BROWSER === "chromium") {
+      await openList(page);
+      await page.click("#guide-btn");
+      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+      await page.emulateMedia({ media: "print" });
+      const pdf = (await page.pdf({ format: "Letter", preferCSSPageSize: true })).toString("latin1");                  // no margins given: the page's own
+      assert.equal((pdf.match(/\/Type\s*\/Page\b(?!s)/g) || []).length, 2, "the instructions print on two pages");
+      await page.emulateMedia({ media: null });
+      await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+      await page.click("#guide-back");
+      await page.click("#home-btn");
+      if (await visible(page, "#ask")) await no(page);
+    }
   });
   await ctx.close();
 }
