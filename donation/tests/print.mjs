@@ -61,6 +61,37 @@ const ctx = await pw.chromium.launchPersistentContext(profile, { headless: false
 const page = ctx.pages()[0] || (await ctx.newPage());
 console.log(NAME + " " + ctx.browser().version());
 
+/**
+ * Windows: a browser that asks where to save the PDF (a "Save As" window of Windows' own, which the page's tools do not
+ * reach) is given the file's name by keyboard. `tell`: the windows on the screen are listed in the run's record.
+ */
+function saveAs(to, tell) {
+  const keys = to.replace(/[+^%~(){}[\]]/g, "{$&}") + "{ENTER}";
+  const script = `
+Add-Type @"
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public class Win { public delegate bool P(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(P p, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  public static List<string> All() { var r = new List<string>(); EnumWindows((h, l) => { if (IsWindowVisible(h)) { var t = new StringBuilder(300); GetWindowText(h, t, 300); var c = new StringBuilder(100); GetClassName(h, c, 100); if (t.Length > 0) r.Add(h.ToInt64() + "|" + c + "|" + t); } return true; }, IntPtr.Zero); return r; } }
+"@
+$all = [Win]::All()
+if ($env:TELL -eq "1") { $all | ForEach-Object { Write-Output ("window: " + $_) } }
+$dialog = $all | Where-Object { $_ -match "^\\d+\\|#32770\\|" } | Select-Object -First 1
+if ($dialog) {
+  [Win]::SetForegroundWindow([IntPtr][long]($dialog.Split("|")[0])) | Out-Null
+  Start-Sleep -Milliseconds 400
+  Add-Type -AssemblyName System.Windows.Forms
+  [System.Windows.Forms.SendKeys]::SendWait($env:KEYS)
+  Write-Output ("typed the file's name into: " + $dialog)
+}`;
+  const r = spawnSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8", env: { ...process.env, KEYS: keys, TELL: tell ? "1" : "0" } });
+  const said = ((r.stdout || "") + (r.status === 0 ? "" : (r.stderr || r.error || ""))).trim();
+  if (said) console.log(said.split(/\r?\n/).map((l) => "     (" + l.trim() + ")").join("\n"));
+}
 /** No PDF came: with PRINT_DEBUG=<folder>, a picture of the screen as it is now (Windows) is put there, for whoever reads the run. */
 let pictures = 0;
 async function evidence() {
@@ -79,6 +110,7 @@ async function printed(print) {
   for (let i = 0; i < 120; i++) {
     await sleep(500);
     const f = readdirSync(out).find((n) => /\.pdf$/i.test(n));
+    if (!f && process.platform === "win32" && i >= 10 && i % 6 === 4) saveAs(path.join(out, "printed.pdf"), i === 10);
     if (!f) continue;
     const s = statSync(path.join(out, f)).size;
     if (s > 0 && s === size) { pdf = path.join(out, f); break; }                // written out: the same size twice
