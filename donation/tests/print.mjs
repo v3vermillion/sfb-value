@@ -3,7 +3,8 @@
 // by default); the app's pages are printed without them (style.css, @page) and with half an inch of margin on every
 // side of every page. e2e.mjs cannot see this: a PDF made by the test tool is not made by the print window.
 // Here the app's own print buttons are clicked in a browser with a window, whose print window prints at once to
-// "Save as PDF" with "Headers and footers" ticked (--kiosk-printing), and the PDF files are read.
+// "Save as PDF" with "Headers and footers" ticked (--kiosk-printing), and the PDF files are read (Chromium writes them into a
+// folder; Edge hands them over as downloads).
 //   node donation/tests/print.mjs                          (Chromium; on Linux without a screen it runs itself under xvfb-run)
 //   PRINT_CHANNEL=msedge node donation/tests/print.mjs     (Microsoft Edge, the food bank's browser; "chrome" for Google Chrome)
 // It needs Playwright and pdfjs-dist (to read the PDF files): npm install --no-save playwright pdfjs-dist
@@ -60,85 +61,25 @@ async function check(name, fn) {
 const ctx = await pw.chromium.launchPersistentContext(profile, { headless: false, ...(CHANNEL ? { channel: CHANNEL } : {}), args: ["--kiosk-printing"], viewport: { width: 1366, height: 630 } });
 const page = ctx.pages()[0] || (await ctx.newPage());
 console.log(NAME + " " + ctx.browser().version());
+const downloads = [];
+ctx.on("page", (p) => p.on("download", (d) => downloads.push(d)));
+page.on("download", (d) => downloads.push(d));
 
-/**
- * Windows: a browser that asks where to save the PDF (a "Save As" window of Windows' own, which the page's tools do not
- * reach) is given the file's name by keyboard. `tell`: the windows on the screen are listed in the run's record.
- */
-function saveAs(to, tell, press) {
-  const keys = to.replace(/[+^%~(){}[\]]/g, "{$&}") + "{ENTER}";
-  const script = `
-Add-Type @"
-using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
-public class Win { public delegate bool P(IntPtr h, IntPtr l);
-  [DllImport("user32.dll")] public static extern bool EnumWindows(P p, IntPtr l);
-  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-  public static List<string> All() { var r = new List<string>(); EnumWindows((h, l) => { if (IsWindowVisible(h)) { var t = new StringBuilder(300); GetWindowText(h, t, 300); var c = new StringBuilder(100); GetClassName(h, c, 100); if (t.Length > 0) r.Add(h.ToInt64() + "|" + c + "|" + t); } return true; }, IntPtr.Zero); return r; } }
-"@
-$all = [Win]::All()
-if ($env:TELL -eq "1") { $all | ForEach-Object { Write-Output ("window: " + $_) } }
-$dialog = $all | Where-Object { $_ -match "^\\d+\\|#32770\\|" } | Select-Object -First 1
-if ($dialog) {
-  [Win]::SetForegroundWindow([IntPtr][long]($dialog.Split("|")[0])) | Out-Null
-  Start-Sleep -Milliseconds 400
-  Add-Type -AssemblyName System.Windows.Forms
-  [System.Windows.Forms.SendKeys]::SendWait($env:KEYS)
-  Write-Output ("typed the file's name into: " + $dialog)
-} elseif ($env:PRESS -eq "1") {
-  $edge = $all | Where-Object { $_ -match "\\|Chrome_WidgetWin_1\\|" } | Select-Object -First 1
-  if ($edge) {
-    [Win]::SetForegroundWindow([IntPtr][long]($edge.Split("|")[0])) | Out-Null
-    Start-Sleep -Milliseconds 400
-    Add-Type -AssemblyName System.Windows.Forms
-    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
-    Write-Output ("pressed Enter in: " + $edge)
-  }
-}
-if ($env:TELL -eq "1") {
-  Get-ChildItem -Path $env:USERPROFILE -Recurse -Filter *.pdf -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-10) } | ForEach-Object { Write-Output ("a new PDF: " + $_.FullName) }
-  Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-  $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
-  $bmp = New-Object System.Drawing.Bitmap $b.Width,$b.Height
-  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Left,$b.Top,0,0,$bmp.Size)
-  $small = New-Object System.Drawing.Bitmap $bmp, ([int]($b.Width*0.6)), ([int]($b.Height*0.6))
-  $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" }
-  $q = New-Object System.Drawing.Imaging.EncoderParameters 1
-  $q.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality, [long]35)
-  $m = New-Object System.IO.MemoryStream; $small.Save($m, $codec, $q)
-  Write-Output ("SCREENJPEG " + [Convert]::ToBase64String($m.ToArray()))
-}`;
-  const r = spawnSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8", env: { ...process.env, KEYS: keys, TELL: tell ? "1" : "0", PRESS: press ? "1" : "0" }, maxBuffer: 1 << 26 });
-  const said = ((r.stdout || "") + (r.status === 0 ? "" : (r.stderr || r.error || ""))).trim();
-  if (said) console.log(said.split(/\r?\n/).map((l) => "     (" + l.trim() + ")").join("\n"));
-}
-/** No PDF came: with PRINT_DEBUG=<folder>, a picture of the screen as it is now (Windows) is put there, for whoever reads the run. */
-let pictures = 0;
-async function evidence() {
-  const dir = process.env.PRINT_DEBUG;
-  if (!dir || process.platform !== "win32") return;
-  mkdirSync(dir, { recursive: true });
-  const to = path.resolve(dir, "screen-" + (++pictures) + ".png").replace(/'/g, "''");
-  const r = spawnSync("powershell", ["-NoProfile", "-Command", "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Left,$b.Top,0,0,$bmp.Size); $bmp.Save('" + to + "')"], { encoding: "utf8" });
-  console.log("     (screen: " + (r.status === 0 ? to : "not taken: " + (r.stderr || r.error)) + ")");
-}
 /** The PDF the print window makes of what `print` prints: every page's size and its words, each with where it stands. */
 async function printed(print) {
   for (const f of readdirSync(out)) rmSync(path.join(out, f), { force: true });
+  downloads.length = 0;
   Promise.resolve(print()).catch(() => {});           // print() holds the page until the print window has closed
   let pdf = "", size = -1;
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 120 && !pdf; i++) {
     await sleep(500);
-    const f = readdirSync(out).find((n) => /\.pdf$/i.test(n));
-    if (!f && process.platform === "win32" && i >= 10 && i % 6 === 4) saveAs(path.join(out, "printed.pdf"), i === 10 && process.env.PRINT_DEBUG, i >= 16);
+    if (downloads.length) { pdf = await downloads[0].path(); break; }           // Edge: the PDF comes as a download
+    const f = readdirSync(out).find((n) => /\.pdf$/i.test(n));                  // Chromium: a file in the folder named above
     if (!f) continue;
     const s = statSync(path.join(out, f)).size;
-    if (s > 0 && s === size) { pdf = path.join(out, f); break; }                // written out: the same size twice
+    if (s > 0 && s === size) pdf = path.join(out, f);                           // written out: the same size twice
     size = s;
   }
-  if (!pdf) await evidence();
   assert.ok(pdf, "the print window saved a PDF (in the folder: " + (readdirSync(out).join(", ") || "nothing") + ")");
   const reading = pdfjs.getDocument({ data: new Uint8Array(readFileSync(pdf)), verbosity: 0 }), doc = await reading.promise;
   const pages = [];
@@ -220,9 +161,6 @@ await check("“Print this donation”, a donation of 40 lines: the same on each
 });
 
 await ctx.close().catch(() => {});
-if (failed.length && process.env.PRINT_DEBUG) {       // what the browser itself wrote down about its print window
-  try { console.log("     (the browser's own record of printing: " + JSON.stringify(JSON.parse(readFileSync(path.join(profile, "Default", "Preferences"), "utf8")).printing) + ")"); } catch (e) { console.log("     (no record: " + e.message + ")"); }
-}
 try { rmSync(work, { recursive: true, force: true }); } catch (e) { /* nothing more to do */ }
 console.log("\n" + NAME + ": " + (done - failed.length) + " of " + done + " checks passed");
 if (failed.length) { console.log("failed:\n  " + failed.join("\n  ")); process.exit(1); }
