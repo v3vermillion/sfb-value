@@ -115,7 +115,15 @@ jobs:
       - name: Paper has the app's pages only, with their margins (Edge's print window)
         env:
           PRINT_CHANNEL: msedge
+          PRINT_DEBUG: print-debug      # when no PDF comes: a picture of the screen, kept with the run
         run: node donation/tests/print.mjs
+      - name: Keep the pictures of the screen
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: edge-print-debug
+          path: print-debug
+          if-no-files-found: ignore
 
   deploy:
     needs: [checks, browsers]

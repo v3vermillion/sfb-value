@@ -61,6 +61,16 @@ const ctx = await pw.chromium.launchPersistentContext(profile, { headless: false
 const page = ctx.pages()[0] || (await ctx.newPage());
 console.log(NAME + " " + ctx.browser().version());
 
+/** No PDF came: with PRINT_DEBUG=<folder>, a picture of the screen as it is now (Windows) is put there, for whoever reads the run. */
+let pictures = 0;
+async function evidence() {
+  const dir = process.env.PRINT_DEBUG;
+  if (!dir || process.platform !== "win32") return;
+  mkdirSync(dir, { recursive: true });
+  const to = path.resolve(dir, "screen-" + (++pictures) + ".png").replace(/'/g, "''");
+  const r = spawnSync("powershell", ["-NoProfile", "-Command", "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Left,$b.Top,0,0,$bmp.Size); $bmp.Save('" + to + "')"], { encoding: "utf8" });
+  console.log("     (screen: " + (r.status === 0 ? to : "not taken: " + (r.stderr || r.error)) + ")");
+}
 /** The PDF the print window makes of what `print` prints: every page's size and its words, each with where it stands. */
 async function printed(print) {
   for (const f of readdirSync(out)) rmSync(path.join(out, f), { force: true });
@@ -74,6 +84,7 @@ async function printed(print) {
     if (s > 0 && s === size) { pdf = path.join(out, f); break; }                // written out: the same size twice
     size = s;
   }
+  if (!pdf) await evidence();
   assert.ok(pdf, "the print window saved a PDF (in the folder: " + (readdirSync(out).join(", ") || "nothing") + ")");
   const reading = pdfjs.getDocument({ data: new Uint8Array(readFileSync(pdf)), verbosity: 0 }), doc = await reading.promise;
   const pages = [];
@@ -115,7 +126,7 @@ await check("a plain page: the print window prints its own lines over and under 
 });
 
 await ctx.addInitScript(SIGNED_IN);
-await page.goto(file.href);
+await page.goto(file.href).catch((e) => console.log("FAIL the app's file did not open: " + String(e.message).split("\n")[0]));
 await check("“Print the list”: the price list alone on paper, half an inch of margin on every side of every page", async () => {
   await page.click("#admin-btn");
   const pages = await printed(() => page.click("#list-print", { noWaitAfter: true }));
@@ -155,6 +166,9 @@ await check("“Print this donation”, a donation of 40 lines: the same on each
 });
 
 await ctx.close().catch(() => {});
+if (failed.length && process.env.PRINT_DEBUG) {       // what the browser itself wrote down about its print window
+  try { console.log("     (the browser's own record of printing: " + JSON.stringify(JSON.parse(readFileSync(path.join(profile, "Default", "Preferences"), "utf8")).printing) + ")"); } catch (e) { console.log("     (no record: " + e.message + ")"); }
+}
 try { rmSync(work, { recursive: true, force: true }); } catch (e) { /* nothing more to do */ }
 console.log("\n" + NAME + ": " + (done - failed.length) + " of " + done + " checks passed");
 if (failed.length) { console.log("failed:\n  " + failed.join("\n  ")); process.exit(1); }
