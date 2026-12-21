@@ -4,7 +4,7 @@
 // side of every page. e2e.mjs cannot see this: a PDF made by the test tool is not made by the print window.
 // Here the app's own print buttons are clicked in a browser with a window, whose print window prints at once to
 // "Save as PDF" with "Headers and footers" ticked (--kiosk-printing), and the PDF files are read (Chromium writes them into a
-// folder; Edge hands them over as downloads).
+// folder; Edge hands them over as downloads, kept in the same folder).
 //   node donation/tests/print.mjs                          (Chromium; on Linux without a screen it runs itself under xvfb-run)
 //   PRINT_CHANNEL=msedge node donation/tests/print.mjs     (Microsoft Edge, the food bank's browser; "chrome" for Google Chrome)
 // It needs Playwright and pdfjs-dist (to read the PDF files): npm install --no-save playwright pdfjs-dist
@@ -58,26 +58,23 @@ async function check(name, fn) {
   catch (e) { failed.push(name); console.log("FAIL " + name + "\n       " + String((e && e.message) || e).split("\n").slice(0, 8).join("\n       ")); }
 }
 
-const ctx = await pw.chromium.launchPersistentContext(profile, { headless: false, ...(CHANNEL ? { channel: CHANNEL } : {}), args: ["--kiosk-printing"], viewport: { width: 1366, height: 630 } });
+const ctx = await pw.chromium.launchPersistentContext(profile, { headless: false, ...(CHANNEL ? { channel: CHANNEL } : {}), args: ["--kiosk-printing"], downloadsPath: out, viewport: { width: 1366, height: 630 } });
 const page = ctx.pages()[0] || (await ctx.newPage());
 console.log(NAME + " " + ctx.browser().version());
-const downloads = [];
-ctx.on("page", (p) => p.on("download", (d) => downloads.push(d)));
-page.on("download", (d) => downloads.push(d));
 
 /** The PDF the print window makes of what `print` prints: every page's size and its words, each with where it stands. */
 async function printed(print) {
-  for (const f of readdirSync(out)) rmSync(path.join(out, f), { force: true });
-  downloads.length = 0;
+  for (const f of readdirSync(out)) { try { rmSync(path.join(out, f), { force: true }); } catch (e) { /* still held: it is not read again (seen) */ } }
+  const seen = new Set(readdirSync(out));
   Promise.resolve(print()).catch(() => {});           // print() holds the page until the print window has closed
   let pdf = "", size = -1;
   for (let i = 0; i < 400 && !pdf; i++) {                // the first print window of a new browser can take a minute to come
     await sleep(500);
-    if (downloads.length) { pdf = await downloads[0].path(); break; }           // Edge: the PDF comes as a download
-    const f = readdirSync(out).find((n) => /\.pdf$/i.test(n));                  // Chromium: a file in the folder named above
+    // Chromium writes "<the page's title>.pdf"; Edge hands the PDF over as a download, which arrives under a name of the test tool's
+    const f = readdirSync(out).find((n) => !seen.has(n) && !/\.crdownload$/i.test(n));
     if (!f) continue;
     const s = statSync(path.join(out, f)).size;
-    if (s > 0 && s === size) pdf = path.join(out, f);                           // written out: the same size twice
+    if (s > 0 && s === size && readFileSync(path.join(out, f)).subarray(0, 5).toString("latin1") === "%PDF-") pdf = path.join(out, f);   // written out: the same size twice
     size = s;
   }
   assert.ok(pdf, "the print window saved a PDF (in the folder: " + (readdirSync(out).join(", ") || "nothing") + ")");
