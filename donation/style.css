@@ -284,6 +284,9 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 /* One line, whatever the zoom: it is the number copied into the log ($1,041.11 never breaks before its last digit). */
 .finish-total { white-space: nowrap; font-size: min(4rem, 16vw, calc((100vw - 3rem) / (var(--n, 9) * .56))); font-weight: 800; margin: 0; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--green-dark); }
 #s-finish .lead { margin: .2rem 0; }
+/* Under the lines: when it was finished and, under that, which prices it was valued with (two lines, close together). */
+#finish-list { margin-bottom: 0; }
+#finish-list:not([hidden]) + #finish-prices { margin-top: .1rem; }
 
 .table { width: 100%; border-collapse: collapse; margin: .7rem 0; }
 .table.narrow { margin: 1rem auto; text-align: left; }
@@ -291,6 +294,15 @@ textarea { font-size: 1.1rem; resize: vertical; display: block; }
 .table td { padding: .4rem; border-bottom: 1px solid var(--line); vertical-align: baseline; }   /* a row's words and its buttons' words stand on one line */
 .table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .table .also { color: var(--quiet); overflow-wrap: anywhere; }
+/* A store's name: "Walmart / Dollar Tree" took three lines at 125% (its rows were twice as tall as the others). Each
+   part of a name is kept whole, so it wraps only after its " /" (two lines at 125%), and in a window as wide as the
+   PC's at 100% the whole name is on one line. The room comes from "Other names", whose words wrap anywhere; at 125%
+   that column is too narrow to give a whole name's width (its longest cells would be half as tall again). ui.js
+   (storeWords) marks the parts. In a narrow window (a page zoomed to 200% and more, a phone) it wraps as before. */
+.table .store .nw { white-space: nowrap; }
+@media (min-width: 1300px) { .table .store .whole { white-space: nowrap; } }
+#admin-table th:nth-child(3) { width: 1%; }      /* no wider than its longest kept-whole name: the rest is for "Other names" */
+@media (max-width: 1000px) { .table .store .nw { white-space: normal; } #admin-table th:nth-child(3) { width: auto; } }
 .table .acts { text-align: right; white-space: nowrap; }
 .table .acts button { margin: 0 0 .25rem .3rem; padding: .25rem .7rem; }
 #admin-table th:first-child { width: 30%; }
@@ -365,6 +377,7 @@ dialog.more .foot::after { content: ""; position: absolute; left: 0; right: 0; b
   #print-area thead { display: table-header-group; }
   #print-area tfoot { display: table-row-group; }      /* a footer group is repeated at the bottom of every page */
   #print-area tfoot td { font-weight: 700; border-top: 1.5pt solid #000; border-bottom: 0; font-size: 14pt; }
+  #print-area .pnote { font-size: 10pt; margin: 6pt 4pt 0; break-before: avoid; }      /* which prices: small, under the total, on its page */
   /* The price list: description and price, in two columns down the page. */
   .plist { column-count: 2; column-gap: 28pt; }
   .prow { display: flex; justify-content: space-between; gap: 10pt; padding: 2.5pt 0; border-bottom: .5pt solid #888; font-size: 12pt; break-inside: avoid; }

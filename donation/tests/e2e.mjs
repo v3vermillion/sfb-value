@@ -483,7 +483,7 @@ const inWindow = (page, sel) => page.evaluate((s) => {
     const d = await download(page, () => yes(page));
     assert.match(d.name, /^SEFB-price-list-backup-\d{4}-\d\d-\d\d-\d{4}\.json$/);
     assert.equal(await visible(page, "#s-home"), true);
-    assert.match(await text(page, "#home-note"), /^Saved a backup copy in the Downloads folder\./);
+    assert.equal(await text(page, "#home-note"), "Backup copy saved to Downloads. Move it to Documents or OneDrive to keep it safe.");
     assert.match(await text(page, "#home-list-info"), /^Price list: \d+ items · last updated [A-Z][a-z]+ \d+, \d{4}$/, "the line is the same once a list is saved on this computer");
     await page.click("#admin-btn");
     assert.equal(await visible(page, "#s-admin"), true, "open again, no password");
@@ -678,10 +678,10 @@ await check("the wait after five incorrect sign-ins at 200% and in a narrow wind
     await page.fill("#e-price", "1.49");
     await page.click("#edit button[type=submit]");
     await page.fill("#admin-q", "");
-    assert.equal(await text(page, "#admin-backup"), "The price list has changes that are not in a backup copy. When you finish your changes, save a backup copy. Then move it from the Downloads folder to Documents or OneDrive.");
+    assert.equal(await text(page, "#admin-backup"), "Changes not yet in a backup copy. Save one when you are done.");
     assert.ok(!/\b(e-?mail|USB)\b/i.test(await page.evaluate(() => document.body.innerText + " " + document.getElementById("s-guide").textContent)), "email and USB are not suggested on the screen or in the instructions");
     await download(page, () => page.click("#list-backup"));
-    assert.equal(await text(page, "#admin-status"), "Saved a backup copy in the Downloads folder. Move the backup copy from the Downloads folder to Documents or OneDrive. A copy in OneDrive remains available if this computer fails.");
+    assert.equal(await text(page, "#admin-status"), "Backup copy saved to Downloads. Move it to Documents or OneDrive to keep it safe.");
     assert.equal(await visible(page, "#admin-backup"), false);
   });
   /** window.print as the browser's print window: it holds the page, and a click made meanwhile is handled after it closes. */
@@ -1885,7 +1885,8 @@ await check("real Edge on a 1366 x 768 screen at Windows' 125% (1086 x 483), and
     assert.equal(await text(page, "#finish-total"), money(sum));
     assert.equal(await text(page, "#finish-count"), "54 items");
     assert.equal(await text(page, "#finish-record"), "Record this total in the donation log.");
-    assert.match(await text(page, "#finish-list"), /^Finished today at .* · price list last updated November 1, 2026$/);
+    assert.match(await text(page, "#finish-list"), /^Finished today at \d+:\d\d [AP]M$/);
+    assert.equal(await text(page, "#finish-prices"), "Prices from the price list of November 1, 2026.");
     assert.equal(await inWindow(page, "#again-btn"), true, "Start Donation is in view without scrolling");
     await shot(page, "04-finish");
     await page.click("#again-btn");
@@ -2615,7 +2616,7 @@ await check("real Edge on a 1366 x 768 screen at Windows' 125% (1086 x 483), and
     assert.equal(data.items.length, 121);
     assert.equal(data.nextId, 123);
     assert.deepEqual(Object.keys(data.items[0]), ["id", "name", "cents", "store", "also"]);
-    assert.match(await text(page, "#admin-status"), /^Saved a backup copy in the Downloads folder\. Move the backup copy from the Downloads folder to Documents or OneDrive\./);
+    assert.equal(await text(page, "#admin-status"), "Backup copy saved to Downloads. Move it to Documents or OneDrive to keep it safe.");
     assert.equal(await visible(page, "#admin-backup"), false);
     assert.match(await text(page, "#admin-info"), /last backup copy: today at /);
   });
@@ -2636,7 +2637,7 @@ await check("real Edge on a 1366 x 768 screen at Windows' 125% (1086 x 483), and
     const d = await download(page, () => page.keyboard.press("Enter"));
     assert.equal(JSON.parse(readFileSync(d.path, "utf8")).items.find((x) => x.name === "Yak Milk 1 qt").cents, 500);
     assert.equal(await visible(page, "#s-home"), true);
-    assert.match(await text(page, "#home-note"), /^Saved a backup copy in the Downloads folder\./);
+    assert.equal(await text(page, "#home-note"), "Backup copy saved to Downloads. Move it to Documents or OneDrive to keep it safe.");
     assert.ok(await stored(page, "sfbdi.list.v1"), "this computer has a list of its own now");
   });
   await check("an item's own 'also found by' words work in the lookup", async () => {
@@ -2809,8 +2810,9 @@ await check("real Edge on a 1366 x 768 screen at Windows' 125% (1086 x 483), and
     await p2.click("#finish-print");
     const out = await p2.evaluate(() => window.printed);
     assert.match(out, /Strongsville Emergency Food Bank: Donation/);
-    assert.match(out, /Finished .* · price list last updated November 1, 2026/);
-    assert.match(out, /Donation total\s*3\s*\$3\.81$/);
+    assert.match(out, /Strongsville Emergency Food Bank: Donation\s*Finished [A-Z][a-z]+ \d+, \d{4} at \d+:\d\d [AP]M\s*Product/, "the heading line says when it was finished, and nothing else");
+    assert.match(out, /Donation total\s*3\s*\$3\.81\s*Prices from the price list of November 1, 2026\.$/, "which prices: under the total");
+    assert.ok(!/last updated/.test(out), "“last updated” is said of the list, not of a donation");
     assert.equal(await p2.locator("#print-area *").count(), 0);
   });
   await check("the browser's data cleared under an open price list: the original list is shown, and the line says how to restore the list", async () => {
@@ -3647,7 +3649,7 @@ const vault = (page, key) => page.evaluate((k) => new Promise((done) => {
     assert.equal(await text(page, "#finish-title"), "Last donation", "the same total: not a new one to record");
     assert.equal(await text(page, "#finish-record"), EARLIER);
     assert.equal(await text(page, "#finish-total"), money(first));
-    assert.match(await text(page, "#finish-list"), new RegExp("^Finished today at " + at + " "), "finished when it was finished");
+    assert.match(await text(page, "#finish-list"), new RegExp("^Finished today at " + at + "$"), "finished when it was finished");
     let d = await stored(page, KEYD);
     assert.equal(d.finished, was.finished);
     assert.equal(d.was, undefined);
@@ -5832,6 +5834,205 @@ await check("125%: a double-click on a row’s “Change” leaves the keyboard 
     await ctx.close();
   });
 }
+// =====================================================================================================================
+// A review in Microsoft Edge on Windows, 4.3 (docs/DECISIONS.md 2026-12-22): which prices a finished donation was valued
+// with, a new item shown at once, quieter Delete buttons, shorter backup lines, a store's name kept whole
+// =====================================================================================================================
+await check("a finished donation says when it was finished and, on a line of its own, “Prices from the price list of <date>.”: on the total screen, in “Show last donation” and on paper (the heading line on one line beside the logo, the prices line small under the total); a donation valued with two states of the list has no such line", async () => {
+  const { ctx, page } = await fresh();
+  const KEY = "sfbdi.donation.v2";
+  const printed = async (btn) => {
+    await page.evaluate(() => { window.print = () => { const a = document.getElementById("print-area"); window.printed = { text: a.innerText, kids: Array.from(a.children).map((e) => e.tagName + (e.className ? "." + e.className : "")), sub: a.querySelector("h1 + p").textContent, note: (a.querySelector(".pnote") || {}).textContent || "" }; window.dispatchEvent(new Event("afterprint")); }; });
+    if (btn) await page.click(btn); else await page.evaluate(() => { window.dispatchEvent(new Event("beforeprint")); window.print(); });
+    return page.evaluate(() => window.printed);
+  };
+  const FINISHED = /^Finished [A-Z][a-z]+ \d+, \d{4} at \d+:\d\d [AP]M$/, PRICES = "Prices from the price list of November 1, 2026.";
+  await page.click("#start-btn");
+  await add(page, "corn", 2); await add(page, "milk", 1);
+  // not finished yet (Ctrl+P on the donation screen): the same line under the total
+  let out = await printed("");
+  assert.match(out.sub, /^Not finished · printed [A-Z][a-z]+ \d+, \d{4} at \d+:\d\d [AP]M$/, "in progress: " + out.sub);
+  assert.equal(out.note, PRICES);
+  await page.click("#finish-btn");
+  const screen = async (why) => {
+    assert.match(await text(page, "#finish-list"), /^Finished today at \d+:\d\d [AP]M$/, why + ": when, and nothing else on that line");
+    assert.equal(await text(page, "#finish-prices"), PRICES, why);
+    const r = await page.evaluate(() => { const a = document.getElementById("finish-list").getBoundingClientRect(), b = document.getElementById("finish-prices").getBoundingClientRect(), t = document.getElementById("finish-lines").getBoundingClientRect(), c = getComputedStyle(document.getElementById("finish-prices")); return { under: a.top >= t.bottom && b.top >= a.bottom - 0.5, gap: b.top - a.bottom, size: parseFloat(c.fontSize), root: parseFloat(getComputedStyle(document.documentElement).fontSize) }; });
+    assert.ok(r.under && r.gap <= 6, why + ": under the lines, the prices line directly under the finish line (" + r.gap + " px)");
+    assert.ok(r.size >= r.root, why + ": no text on a screen is under 1rem");
+    assert.ok(!/last updated/.test(await text(page, "#s-finish")), why + ": “last updated” is not said of a donation");
+  };
+  await screen("the total screen");
+  out = await printed("#finish-print");
+  assert.match(out.sub, FINISHED, "paper, the heading line: " + out.sub);
+  assert.equal(out.note, PRICES, "paper");
+  assert.deepEqual(out.kids, ["IMG.plogo", "H1", "P", "TABLE", "P.pnote"], "paper: the logo, the heading, when, the lines with the total, then which prices");
+  assert.ok(!/last updated|·/.test(out.text), "paper: no “last updated”, no dot between two dates");
+  // on paper (Letter, half-inch margins): the heading line is one line and ends before the logo; the prices line is smaller than the lines
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  await page.setViewportSize({ width: 720, height: 960 });       // 7.5 in of paper between the margins
+  await page.emulateMedia({ media: "print" });
+  const paper = await page.evaluate(() => {
+    const a = document.getElementById("print-area"), sub = a.querySelector("h1 + p"), g = document.createRange(); g.selectNodeContents(sub);
+    const c = getComputedStyle(sub), logo = a.querySelector(".plogo").getBoundingClientRect(), note = a.querySelector(".pnote"), foot = a.querySelector("tfoot").getBoundingClientRect();
+    return { lines: Math.round(g.getBoundingClientRect().height / (parseFloat(c.fontSize) * 1.35)), clear: g.getBoundingClientRect().right < logo.left, noteSize: parseFloat(getComputedStyle(note).fontSize), cellSize: parseFloat(getComputedStyle(a.querySelector("tbody td")).fontSize), under: note.getBoundingClientRect().top >= foot.bottom, avoid: getComputedStyle(note).breakBefore };
+  });
+  assert.deepEqual([paper.lines, paper.clear], [1, true], "paper: “Finished …” is one line, clear of the logo");
+  assert.ok(paper.noteSize < paper.cellSize && paper.under && paper.avoid === "avoid", "paper: the prices line is small (" + paper.noteSize + " of " + paper.cellSize + " px), under the total and on its page");
+  await page.emulateMedia({ media: null });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.setViewportSize(SIZE);
+  // "Show last donation": the same two lines, on the screen and on paper
+  await page.click("#again-btn");
+  await page.click("#don-last-show");
+  assert.equal(await text(page, "#finish-title"), "Last donation");
+  await screen("“Show last donation”");
+  out = await printed("#finish-print");
+  assert.match(out.sub, FINISHED); assert.equal(out.note, PRICES, "“Show last donation” on paper");
+  // valued with two states of the list (a price changed while it was open): it is "the price list of" neither date
+  await page.evaluate((k) => { const d = JSON.parse(localStorage.getItem(k)); d.listDate = ""; localStorage.setItem(k, JSON.stringify(d)); localStorage.setItem("sfbdi.at." + k, String(Date.now() + 5)); }, KEY);
+  await page.reload();
+  await page.click("#home-last-show");
+  assert.match(await text(page, "#finish-list"), /^Finished today at \d+:\d\d [AP]M$/);
+  assert.equal(await visible(page, "#finish-prices"), false, "no prices line");
+  out = await printed("#finish-print");
+  assert.match(out.sub, FINISHED); assert.equal(out.note, "", "nor on paper");
+  assert.deepEqual(out.kids, ["IMG.plogo", "H1", "P", "TABLE"]);
+  await ctx.close();
+});
+await check("the Price list in Edge's window at 125% (1086 x 483): an item added while “Find” holds another word is shown at once (its name in “Find”, marked, the keyboard there, its row in the window); a changed item leaves “Find” as it was; the backup lines are one short line each, and the Instructions still explain", async () => {
+  const { ctx, page } = await fresh({ viewport: { width: 1086, height: 483 } });
+  await openList(page);
+  const rowsOf = () => page.locator("#admin-table tbody tr td:first-child").allInnerTexts();
+  const marked = () => page.evaluate(() => { const q = document.getElementById("admin-q"); return [document.activeElement === q, q.selectionStart, q.selectionEnd, q.value.length].join(" "); });
+  const oneLine = (sel) => page.evaluate((q) => { const e = document.querySelector(q), g = document.createRange(); g.selectNodeContents(e); return g.getClientRects().length ? new Set(Array.from(g.getClientRects()).map((r) => Math.round(r.top))).size : 0; }, sel);
+  await page.fill("#admin-q", "tuna");
+  const tuna = await rowsOf();
+  assert.ok(tuna.length >= 1 && tuna.every((n) => /tuna/i.test(n)), "“tuna” finds the tuna: " + tuna);
+  await page.click("#item-add");
+  await page.fill("#e-name", "Zebra crackers 9 oz"); await page.fill("#e-price", "2"); await page.fill("#e-store", "Walmart / Dollar Tree");
+  await page.click("#edit button[type=submit]");
+  assert.equal(await text(page, "#admin-status"), "Added “Zebra crackers 9 oz” at $2.00.");
+  assert.equal(await page.inputValue("#admin-q"), "Zebra crackers 9 oz", "“Find” holds the new item's name, not “tuna”");
+  assert.equal(await marked(), "true 0 19 19", "the keyboard is in “Find” as before, its words marked: the next ones typed replace them");
+  assert.deepEqual(await rowsOf(), ["Zebra crackers 9 oz"], "the new item's row is the list shown");
+  assert.equal(await inWindow(page, "#admin-table tbody tr"), true, "and its whole row is in the window, under what was said");
+  assert.equal(await inWindow(page, "#admin-status"), true);
+  const find = await page.evaluate(() => { const r = document.getElementById("admin-q").getBoundingClientRect(), bar = document.querySelector(".bar").getBoundingClientRect(); return r.top >= bar.bottom && r.bottom <= innerHeight; });
+  assert.equal(find, true, "“Find” is still in the window, under the green bar");
+  assert.equal(await text(page, "#admin-backup"), "Changes not yet in a backup copy. Save one when you are done.");
+  assert.equal(await oneLine("#admin-backup"), 1, "the amber line is one line at 125%");
+  await page.keyboard.type("tuna");
+  assert.equal(await page.inputValue("#admin-q"), "tuna", "typing replaces the marked name");
+  assert.deepEqual(await rowsOf(), tuna);
+  // a name of 80 characters (the longest there is) is found by its own name too
+  const long = "Extra long description " + "word ".repeat(11) + "end";
+  assert.equal(long.length, 81); const name80 = long.slice(0, 80);
+  await page.click("#item-add");
+  await page.fill("#e-name", name80); await page.fill("#e-price", "1");
+  await page.click("#edit button[type=submit]");
+  assert.equal(await page.inputValue("#admin-q"), name80.trim());
+  assert.ok((await rowsOf()).includes(name80.trim()), "the longest name is shown too");
+  // changing an item: "Find" keeps its words, marked, as before
+  await page.fill("#admin-q", "zebra");
+  await page.click("#admin-table [data-act=edit]");
+  await page.fill("#e-price", "2.10");
+  await page.click("#edit button[type=submit]");
+  assert.equal(await text(page, "#admin-status"), "Saved “Zebra crackers 9 oz” at $2.10.");
+  assert.equal(await page.inputValue("#admin-q"), "zebra", "a changed item leaves “Find” as it was");
+  assert.equal(await marked(), "true 0 5 5");
+  assert.deepEqual(await rowsOf(), ["Zebra crackers 9 oz"]);
+  // saving a backup copy: one short line, and the amber line goes
+  await download(page, () => page.click("#list-backup"));
+  assert.equal(await text(page, "#admin-status"), "Backup copy saved to Downloads. Move it to Documents or OneDrive to keep it safe.");
+  assert.equal(await oneLine("#admin-status"), 1, "one line at 125%");
+  assert.equal(await visible(page, "#admin-backup"), false);
+  assert.equal(await sideways(page), 0);
+  // the full explanation stays in the Instructions
+  await page.click("#guide-btn");
+  const guide = await text(page, "#guide-text");
+  assert.match(guide, /click Save a backup copy\. The file is saved in the Downloads folder\./);
+  assert.match(guide, /Move the file from the Downloads folder to Documents or OneDrive\. A copy in OneDrive remains available if this computer fails\./);
+  await ctx.close();
+});
+await check("“Delete” in the Price list looks like “Change” (no red in 120 rows), is named, large enough to hit and dark enough to read; the question it asks keeps its red “Yes, delete it”", async () => {
+  const { ctx, page } = await fresh();
+  await openList(page);
+  const look = (sel) => page.evaluate((q) => { const e = document.querySelector(q), c = getComputedStyle(e), b = e.getBoundingClientRect(); return { color: c.color, back: c.backgroundColor, border: c.borderTopColor + " " + c.borderTopWidth + " " + c.borderTopStyle, font: c.fontSize + " " + c.fontWeight, w: b.width, h: b.height, cls: e.className, text: e.textContent, name: e.getAttribute("aria-label") }; }, sel);
+  const lum = (rgb) => { const [r, g, b] = rgb.match(/\d+/g).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const change = await look("#admin-table tbody tr [data-act=edit]"), del = await look("#admin-table tbody tr [data-act=delete]");
+  assert.deepEqual([del.color, del.back, del.border, del.font, del.h], [change.color, change.back, change.border, change.font, change.h], "the same colours, frame, letters and height as “Change”");
+  assert.deepEqual([del.text, del.name, del.cls], ["Delete", "Delete Air freshener", "secondary"], "it says what it does, and which item for a screen reader");
+  assert.ok(del.w >= 44 && del.h >= 24, "a target of " + Math.round(del.w) + " x " + Math.round(del.h) + " px");
+  assert.ok(contrast(del.color, del.back) >= 4.5, "its word on its background: " + contrast(del.color, del.back).toFixed(1) + " to 1");
+  assert.match(del.border, /^rgb\(\d+, \d+, \d+\) [1-9][\d.]*px solid$/, "it has a frame: " + del.border);
+  const reds = await page.evaluate(() => Array.from(document.querySelectorAll("#admin-table button")).filter((b) => b.classList.contains("danger") || getComputedStyle(b).color === "rgb(163, 38, 29)").length);
+  assert.deepEqual([reds, await page.locator("#admin-table [data-act=delete]").count()], [0, 120], "no red button in the 120 rows");
+  await page.click("#admin-table tbody tr [data-act=delete]");
+  assert.equal(await text(page, "#ask-title"), "Delete this item?");
+  const sure = await look("#ask-yes");
+  assert.deepEqual([sure.text, sure.color, /\bdanger\b/.test(sure.cls)], ["Yes, delete it", "rgb(163, 38, 29)", true], "the question's answer is red, where it matters");
+  assert.ok(contrast(sure.color, sure.back) >= 4.5, "red on white: " + contrast(sure.color, sure.back).toFixed(1) + " to 1");
+  await no(page);
+  assert.equal(await page.locator("#admin-table [data-act=delete]").count(), 120, "No: nothing was deleted");
+  await page.waitForTimeout(900);
+  await page.click("#admin-table tbody tr [data-act=delete]");
+  await yes(page);
+  assert.equal(await text(page, "#admin-status"), "Deleted “Air freshener”.");
+  await ctx.close();
+});
+await check("the Store column: a store's name is kept whole and wraps only after a “ /” (two lines at 125%, one line in the PC's window at 100%); a long name of the administrator's own still wraps; nothing sideways; a narrow window is as before", async () => {
+  const { ctx, page } = await fresh({ viewport: { width: 1086, height: 483 } });
+  await openList(page);
+  for (const [name, store] of [["Zz three stores", "Walmart / Dollar Tree / Giant Eagle"], ["Zz long store", "The Very Long Named Wholesale Grocery Outlet of Strongsville"]]) {
+    await page.click("#item-add");
+    await page.fill("#e-name", name); await page.fill("#e-price", "1"); await page.fill("#e-store", store);
+    await page.click("#edit button[type=submit]");
+  }
+  await page.fill("#admin-q", "");
+  /** Every Store cell: its words, the lines it takes, and the words each line ends with. */
+  const stores = () => page.evaluate(() => Array.from(document.querySelectorAll("#admin-table tbody td.store")).map((td) => {
+    const lines = new Map(), walk = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) for (let i = 0; i < n.data.length; i++) {
+      const g = document.createRange(); g.setStart(n, i); g.setEnd(n, i + 1);
+      const r = g.getClientRects()[0]; if (!r || !r.width) continue;
+      const top = Math.round(r.top); lines.set(top, (lines.get(top) || "") + n.data[i]);
+    }
+    return { store: td.textContent, lines: Array.from(lines.values()).map((t) => t.trim()), row: Math.round(td.parentNode.getBoundingClientRect().height), width: Math.round(td.getBoundingClientRect().width) };
+  }));
+  const check125 = async (what) => {
+    const all = await stores();
+    assert.equal(all.length, 122, what);
+    for (const c of all) {
+      if (c.store === "Walmart / Dollar Tree") assert.deepEqual(c.lines, ["Walmart /", "Dollar Tree"], what + ": two lines, broken after the “ /” (it was three)");
+      else if (c.store === "Walmart / Dollar Tree / Giant Eagle") assert.deepEqual(c.lines, ["Walmart /", "Dollar Tree /", "Giant Eagle"], what + ": three stores, each whole");
+      else if (/^The Very Long/.test(c.store)) assert.ok(c.lines.length >= 2 && c.lines.join(" ") === c.store, what + ": a long name of one's own wraps between its words: " + c.lines.join(" | "));
+      else assert.ok(c.lines.length <= 1, what + ": “" + c.store + "” is on one line: " + c.lines.join(" | "));
+    }
+    assert.equal(await sideways(page), 0, what);
+    return all;
+  };
+  const at483 = await check125("1086 x 483");
+  assert.equal(await page.evaluate(() => document.querySelectorAll("#admin-table tbody td.store .nw").length >= 120), true);
+  // the room is the Other names column's: the Description column and the buttons are where they were
+  const cols = await page.evaluate(() => Array.from(document.querySelectorAll("#admin-table th")).map((t) => Math.round(t.getBoundingClientRect().width)));
+  assert.ok(Math.abs(cols[0] - 314) <= 2 && cols[3] >= 240, "Description as wide as before, Other names " + cols[3] + " px (columns: " + cols + ")");
+  await page.setViewportSize({ width: 1093, height: 504 });
+  await check125("1093 x 504");
+  await page.setViewportSize(SIZE);                              // the PC's window at 100%: the whole name on one line
+  for (const c of await stores()) {
+    if (c.store === "Walmart / Dollar Tree") assert.deepEqual(c.lines, ["Walmart / Dollar Tree"], "1366 x 630: one line");
+    else if (c.store === "Walmart / Dollar Tree / Giant Eagle") assert.ok(c.lines.every((l) => /(\/|Giant Eagle)$/.test(l)), "1366 x 630: three stores break only after a “ /”: " + c.lines.join(" | "));
+    else if (!/^The Very Long/.test(c.store)) assert.ok(c.lines.length <= 1, "1366 x 630: “" + c.store + "” on one line");
+  }
+  assert.equal(await sideways(page), 0, "1366 x 630");
+  await page.setViewportSize({ width: 683, height: 315 });        // 200%: as before, the words wrap where they must and nothing is sideways
+  assert.equal(await sideways(page), 0, "683 x 315");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#admin-table td.store .nw")).whiteSpace), "normal", "683 x 315: wraps as before");
+  assert.ok(at483.length > 0);
+  await ctx.close();
+});
 await check("the page is closed to the outside: its own rules allow no network, no picture but the one the page carries, and no forms; nothing was requested; no errors", async () => {
   const html = readFileSync(file, "utf8");
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)[1];

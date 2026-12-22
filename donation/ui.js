@@ -1310,8 +1310,15 @@
     const body = $("finish-lines").tBodies[0];
     body.textContent = "";
     for (const l of d.lines) body.appendChild(el("tr", null, [el("td", { text: l.name }), el("td", { class: "num", text: num(l.qty) }), el("td", { class: "num", text: C.formatMoney(l.cents) }), el("td", { class: "num", text: C.formatMoney(C.lineTotal(l)) })]));
-    $("finish-list").textContent = [d.finished ? "Finished " + when(d.finished) : "", d.listDate ? "price list last updated " + longDate(d.listDate) : ""].filter(Boolean).join(" · ");
+    // When it was finished, and under that which prices it was valued with: the list's date then, so the donation still
+    // reads right after prices change (not "last updated", which beside the finish date read as a stamp gone stale).
+    $("finish-list").textContent = d.finished ? "Finished " + when(d.finished) : "";
+    $("finish-list").hidden = !d.finished;
+    $("finish-prices").textContent = pricesFrom(d);
+    $("finish-prices").hidden = !d.listDate;
   }
+  /** "Prices from the price list of November 1, 2026." for a donation priced from one state of the list; otherwise nothing. */
+  function pricesFrom(d) { return d && d.listDate ? "Prices from the price list of " + longDate(d.listDate) + "." : ""; }
   $("finish-back").addEventListener("click", () => {
     reread();                                                  // what another window did in the meantime comes first
     if (current !== "finish") return;
@@ -1351,13 +1358,14 @@
     } else if (job === "donation") {
       const d = current === "finish" && viewLast ? last : don;
       if (d && d.lines.length) {
-        head(d.finished ? "Donation" : "Donation in progress", [d.finished ? "Finished " + new Date(d.finished).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) : "Not finished · printed " + new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }), d.listDate ? "price list last updated " + longDate(d.listDate) : ""].filter(Boolean).join(" · "));
+        head(d.finished ? "Donation" : "Donation in progress", d.finished ? "Finished " + new Date(d.finished).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }) : "Not finished · printed " + new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" }));
         const cell = (tag, text, num) => el(tag, num ? { class: "num", text } : { text });
         area.appendChild(el("table", null, [
           el("thead", null, [el("tr", null, [cell("th", "Product"), cell("th", "Quantity", 1), cell("th", "Each", 1), cell("th", "Total", 1)])]),
           el("tbody", null, d.lines.map((l) => el("tr", null, [cell("td", l.name), cell("td", num(l.qty), 1), cell("td", C.formatMoney(l.cents), 1), cell("td", C.formatMoney(C.lineTotal(l)), 1)]))),
           el("tfoot", null, [el("tr", null, [cell("td", "Donation total"), cell("td", num(C.donationCount(d.lines)), 1), cell("td", ""), cell("td", C.formatMoney(C.donationTotal(d.lines)), 1)])]),
         ]));
+        if (d.listDate) area.appendChild(el("p", { class: "pnote", text: pricesFrom(d) }));     // small, under the total
       }
     }
     document.body.classList.toggle("print-job", area.childNodes.length > 0);   // nothing made: the screen prints as it is
@@ -1432,16 +1440,32 @@
   }
 
   // ---- administrator: the list ----
+  /**
+   * A store's name for its cell (style.css, .store): each of its parts is kept whole, so "Walmart / Dollar Tree" wraps
+   * only after its " /", and in a window with the room the whole name is on one line. A part too long to be kept whole
+   * (a name of the administrator's own) wraps as any words do, and so does a name too long for one line.
+   */
+  const WHOLE = 24;
+  function storeWords(store) {
+    if (!store) return [];
+    const parts = store.split(" / "), out = [];
+    parts.forEach((t, i) => {
+      const words = i < parts.length - 1 ? t + " /" : t;
+      if (i) out.push(document.createTextNode(" "));
+      out.push(words.length <= WHOLE ? el("span", { class: "nw", text: words }) : document.createTextNode(words));
+    });
+    return store.length <= WHOLE ? [el("span", { class: "whole" }, out)] : out;
+  }
   function renderAdmin() {
     const body = $("admin-table").tBodies[0];
     body.textContent = "";
     const found = C.searchAll(list.items, $("admin-q").value);
     for (const it of found) {
       body.appendChild(el("tr", null, [
-        el("td", { text: it.name }), el("td", { class: "num", text: C.formatMoney(it.cents) }), el("td", { text: it.store || "" }), el("td", { class: "also", text: it.also || "" }),
+        el("td", { text: it.name }), el("td", { class: "num", text: C.formatMoney(it.cents) }), el("td", { class: "store" }, storeWords(it.store || "")), el("td", { class: "also", text: it.also || "" }),
         el("td", { class: "acts" }, [
           el("button", { type: "button", class: "secondary", "data-act": "edit", "data-id": String(it.id), "aria-label": "Change " + it.name, text: "Change" }),
-          el("button", { type: "button", class: "danger", "data-act": "delete", "data-id": String(it.id), "aria-label": "Delete " + it.name, text: "Delete" }),
+          el("button", { type: "button", class: "secondary", "data-act": "delete", "data-id": String(it.id), "aria-label": "Delete " + it.name, text: "Delete" }),
         ]),
       ]));
     }
@@ -1527,11 +1551,17 @@
       if (!unlocked || !$("edit").open) return;
       if (!ok) { $("e-price").focus(); $("e-price").select(); return; }
     }
+    let added = 0;
     if (editingId === -1) {
-      const id = C.nextId(list.items, list.nextId);
+      const id = added = C.nextId(list.items, list.nextId);
       list.items.push(Object.assign({ id }, v.item));
       list.nextId = id + 1;
       saveList();
+      // The new item is shown: "Find" may still hold the words of another search ("tuna"), and the list drawn from them
+      // would not have it. Its own name finds it (the words are marked, as before: the next ones typed replace them);
+      // a name the search does not find it by leaves "Find" empty, and the whole list has it.
+      $("admin-q").value = v.item.name;
+      if (!C.searchAll(list.items, v.item.name).some((it) => it.id === id)) $("admin-q").value = "";
       if (notSaved(KEY.list)) said("Added “" + v.item.name + "” at " + price + ONLY_HERE + found, true);
       else said("Added “" + v.item.name + "” at " + price + "." + found);
     } else {
@@ -1544,6 +1574,10 @@
     renderAdmin();
     $("admin-q").focus();                               // the row's buttons were drawn again: the keyboard is not left on nothing
     $("admin-q").select();                              // the words that found this item are replaced by the next ones typed
+    if (added) {                                        // a short window (125%): the new row is brought whole into it, no further
+      const b = $("admin-table").querySelector('button[data-id="' + added + '"]');
+      if (b) b.closest("tr").scrollIntoView({ block: "nearest" });
+    }
   });
   $("admin-table").addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-act]");
@@ -1571,7 +1605,8 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
-  const AWAY = "Move the backup copy from the Downloads folder to Documents or OneDrive. A copy in OneDrive remains available if this computer fails.";
+  // One short line (the Instructions say why: a copy in OneDrive remains available if this computer fails).
+  const SAVED = "Backup copy saved to Downloads. Move it to Documents or OneDrive to keep it safe.";
   function saveBackup() {
     const d = new Date();                // the time is in the name, so two copies of one day can be told apart
     download("SEFB-price-list-backup-" + today() + "-" + p2(d.getHours()) + p2(d.getMinutes()) + ".json", C.makeBackup(list.items, list.changed, list.nextId, list.stamp), "application/json");
@@ -1580,7 +1615,7 @@
     save(KEY.list, list); listStored = true;
   }
   $("list-print").addEventListener("click", (e) => { if (unlocked) printNow("list", e); });
-  $("list-backup").addEventListener("click", () => { if (!unlocked) return; reread(); if (!unlocked) return; saveBackup(); renderAdmin(); said("Saved a backup copy in the Downloads folder. " + AWAY); });
+  $("list-backup").addEventListener("click", () => { if (!unlocked) return; reread(); if (!unlocked) return; saveBackup(); renderAdmin(); said(SAVED); });
   $("list-restore").addEventListener("click", () => { if (unlocked) { said(""); $("restore-file").value = ""; $("restore-file").click(); } });
   const differs = (d) => d.price + d.onlyA + d.onlyB + d.other + d.caps > 0;
   $("restore-file").addEventListener("change", () => {
@@ -1702,7 +1737,7 @@
         text: "The price list has changes that are not in a backup copy. Without a backup copy, these changes will be lost if this computer fails or its browsing data is cleared.",
         yes: "Yes, save backup copy", no: "No, leave without saving", focus: "yes" });
       if (a === null && unlocked) return;                // Esc is neither answer: the price list stays open
-      if (a && unlocked) { saveBackup(); note = "Saved a backup copy in the Downloads folder. " + AWAY; }
+      if (a && unlocked) { saveBackup(); note = SAVED; }
     }
     show("home");
     if (note) { homeNote = note; renderHome(); }
