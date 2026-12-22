@@ -137,7 +137,7 @@ await check("“Print these instructions”: the same", async () => {
   await page.click("#guide-back");
   await page.click("#home-btn");
 });
-await check("“Print this donation”, a donation of 40 lines: the same on each of its pages, and its total once", async () => {
+await check("“Print this donation”, a donation of 40 lines: the same on each of its pages, its total once; the heading line says only when it was finished, on one line, and “Prices from the price list of <date>.” is under the total", async () => {
   await page.click("#start-btn");
   await page.evaluate((items) => {
     const d = JSON.parse(localStorage.getItem("sfbdi.donation.v2"));
@@ -155,6 +155,18 @@ await check("“Print this donation”, a donation of 40 lines: the same on each
   assert.match(pages[0].words.map((w) => w.str).join(" "), /Strongsville Emergency Food Bank: Donation/);
   assert.equal((text.match(/Donation total/g) || []).length, 1, "the total is printed once");
   for (const it of [LIST[0], LIST[39]]) assert.ok(has(text, it.name), "“" + it.name + "” is printed");
+  // 4.3: which prices it was valued with is a line of its own under the total, not a second date beside the finish date
+  const letters = (t) => t.replace(/[^A-Za-z0-9]+/g, "");
+  const first = pages[0].words, head = first.find((w) => /Strongsville Emergency Food Bank/.test(w.str));
+  const under = first.filter((w) => w.y < head.y - 2).sort((a, b) => b.y - a.y || a.left - b.left);
+  const line = under.filter((w) => Math.abs(w.y - under[0].y) < 2).map((w) => w.str).join(" ");      // the line under the heading, whole
+  assert.match(letters(line), /^Finished(January|February|March|April|May|June|July|August|September|October|November|December)\d{1,2}20\d\dat\d{3,4}[AP]M$/, "the heading line: “" + line + "”");
+  assert.ok(!/last\s*updated/i.test(text), "“last updated” is not on a donation");
+  const PRICES = "Prices from the price list of November 1, 2026.";
+  assert.equal(letters(text).split(letters(PRICES)).length - 1, 1, "“" + PRICES + "” is printed once");
+  const last = pages[pages.length - 1].words, total = last.find((w) => /Donation total/.test(w.str)), note = last.find((w) => /Prices from/.test(w.str));
+  assert.ok(total && note, "it is on the page of the total");
+  assert.ok(note.y < total.y - 2 && total.y - note.y < 40, "under the total, close to it (" + Math.round(total.y - note.y) + " pt lower)");
 });
 
 await ctx.close().catch(() => {});

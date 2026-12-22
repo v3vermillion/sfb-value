@@ -4,7 +4,7 @@ Built to the food bank's specification of 12/04/26 ("Donation Inventory APP") an
 look up the standard price of each donated product and keep a running total for the donation log.
 One file, `SEFB-Donation-Inventory.html`. It runs on the food bank's one PC by double-clicking it: no install, no internet.
 The same file is also served at https://sfb-value.forgetraining.workers.dev ("What to know" says what that changes).
-The sign-in screen and the Home screen show its version (for example `Version 4.2`). Each update raises it (4.3, 4.4
+The sign-in screen and the Home screen show its version (for example `Version 4.3`). Each update raises it (4.4, 4.5
 and on); the checks refuse an update that changes the file without raising it, so a version always names one file.
 
 ## Setting up the PC (once)
@@ -67,7 +67,9 @@ Finish stay at the top. Finish shows the total to write in the donation log; Sta
   nothing (it stays the last donation); the first change makes it a donation in progress, a line under the total says
   which total it was finished with, and after Finish the total screen says which total the new one replaces
   (finished again with the same total, it is still the donation that was finished).
-  **Print this donation** on the total screen prints its lines and total. In Edge and Chrome the paper has the app's
+  **Print this donation** on the total screen prints its lines and total. The screen and the paper say when it was
+  finished and which prices it was valued with ("Prices from the price list of November 1, 2026."; on paper, under
+  the total). In Edge and Chrome the paper has the app's
   page only: the browser's own date, title, file location and page number are not printed on it (nor on the price list
   or the Instructions).
 - A second mouse click in the same place within a moment (a double-click, also a slow or unsteady one, and for 1.5 s
@@ -128,7 +130,7 @@ product the list has no item for (flour, crackers) are left out on purpose: thos
   beginnings, misspellings, plurals, word order, other names, brands, dictated entries, products not on the list)
 - `node donation/tests/e2e.mjs [folder for screenshots]`: the built file opened from disk in Chromium and driven through
   the specification, every slip of the hand, every one-computer fault the audit reproduced and every fault the mock
-  shifts and the reviews found, and the sign-in (267 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
+  shifts and the reviews found, and the sign-in (271 checks; `BROWSER=firefox` for Firefox; needs Playwright; the `donation` workflow runs it in both)
 - `node donation/tests/powercut.mjs`: the browser is killed outright a moment after "Add" and the app opened again;
   the product must be there (`BROWSER=firefox` for Firefox; the `donation` workflow runs it in both)
 - `node donation/tests/print.mjs`: the app's print buttons clicked in a browser whose print window saves a PDF with
